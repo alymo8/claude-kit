@@ -76,7 +76,7 @@ takes its handoffs with it.
 ## Definition of done
 
 - A handoff exists whenever a branch is mid-flight at the end of a session.
-- No session ends above the nudge threshold without a handoff.
+- No session ends with a large context without a handoff.
 - A fresh session on the branch can continue from the handoff alone.
 - Findings, decisions and plan changes made during the session are in their
   durable homes, not only in the handoff.

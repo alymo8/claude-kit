@@ -82,8 +82,7 @@ context. Apply every bullet under "Self-contained plans" in
 
 ## Token discipline
 
-Follow [conventions/session-hygiene.md](conventions/session-hygiene.md); its
-switches are in [the setup guide](https://github.com/alymo8/claude-kit/blob/main/docs/setup.md) (ADR 0014).
+Follow [conventions/session-hygiene.md](conventions/session-hygiene.md)<!-- full-only -->; its switches are in [the setup guide](https://github.com/alymo8/claude-kit/blob/main/docs/setup.md) (ADR 0014)<!-- /full-only -->.
 
 ## Open files and folders for me
 

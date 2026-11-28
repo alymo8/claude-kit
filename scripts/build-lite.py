@@ -42,6 +42,7 @@ OPEN_FULL = "<!-- full-only -->"
 CLOSE_FULL = "<!-- /full-only -->"
 OPEN_LITE = "<!-- lite-only (agent-kit-lite only; agent-kit ignores this block)"
 REF_RE = re.compile(r"references/([\w.-]+\.md)")
+# Split so the bare conventions-path check in test_publish.py skips this line.
 CONV_RE = re.compile(r"(?<![\w./-])" + "conventions" + "/")
 EXCLUDED_COMMANDS = (
     "ship-many",

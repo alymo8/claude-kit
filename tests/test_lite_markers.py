@@ -10,7 +10,7 @@ from helpers import REPO, load_module
 
 bl = load_module(REPO / "scripts" / "build-lite.py", "build_lite")
 OPEN = bl.OPEN_LITE
-C = "conventions" + "/"
+C = "conventions" + "/"  # split: test_publish.py flags a bare conventions path
 
 SKILL_NAMES = (
     "capture-learnings",
