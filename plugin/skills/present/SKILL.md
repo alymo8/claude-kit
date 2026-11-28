@@ -9,7 +9,7 @@ argument-hint: "[repo-dir | spec.md [plan.md]]"
 Build a timed HTML deck from a repo, a spec or a plan. The deck is
 `template.html` <!-- lite-only (agent-kit-lite only; agent-kit ignores this block) (shipped as `template.html.txt`) -->
 (next to this file) with its slides replaced; every claim on it
-comes from the sources, and every slide is looked at before hand-over.
+comes from the sources, and every slide is looked at before hand-over<!-- lite-only (agent-kit-lite only; agent-kit ignores this block) , by the user in a browser -->.
 
 ## 1. Sources
 

@@ -88,4 +88,3 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
     In agent-kit-lite, add the line
     `Spec index: not updated (needs the full agent-kit plugin).`
     -->
-

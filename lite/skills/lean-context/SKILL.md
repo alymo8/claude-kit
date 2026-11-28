@@ -28,7 +28,7 @@ then `/clear`) is what limits how long it is carried.
 4. **Long output goes to a file first.** Redirect tests, builds and logs to the
    scratchpad, then look for the *first* failure as well as the summary; the
    root cause is usually the earliest error, not the last.
-   Example: `pytest > <scratchpad>/test.log 2>&1; grep -n -m5 -E 'FAIL|Error' <scratchpad>/test.log; tail -15 <scratchpad>/test.log`.
+   Example: `pytest > "<scratchpad>/test.log" 2>&1; grep -n -m5 -E 'FAIL|Error' "<scratchpad>/test.log"; tail -15 "<scratchpad>/test.log"`.
 5. **Never echo what you just wrote**, and never re-read a file to confirm an
    edit; the tool result already confirmed it.
 6. **Write down what you learned** in the plan or the handoff instead of

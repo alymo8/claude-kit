@@ -70,4 +70,3 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
     (including SDD's rulings and any findings it parked or deferred).
     In agent-kit-lite, add the line
     `Spec index: not updated (needs the full agent-kit plugin).`
-

@@ -11,8 +11,7 @@ the run ends at an open pull request with green CI and the POC running from
 its kept workspace. The user merges it; never merge it yourself. The run
 may be shown live to a client: phrase every question in product terms.
 
-Invoking `/ship-fast` is the user's approval for every step below,
-including creating a private GitHub repository when the spec asks for one.
+Invoking `/ship-fast` is the user's approval for every step below<!-- full-only -->, including creating a private GitHub repository when the spec asks for one<!-- /full-only -->.
 Do not ask for confirmation except in step 0 (its Approval item included),
 step 3b, a product or risky engineering question (see Questions), and the
 Stop rules. Inside step 0,
@@ -209,7 +208,7 @@ and follow it.
    copy is untracked and identical to the committed one, delete it from the
    main checkout, and if it is tracked and its only change is the Status
    bullet item 6 set, restore it with `git -C <main-checkout> checkout --
-   <path>`. In an existing repository, run the full test
+   <path>`. <!-- full-only -->In an existing repository, run<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) Run --> the full test
    suite and lint from the repo's `CLAUDE.md` once; red is a stop rule.
    <!-- full-only -->For a repository created in step 1, skip this baseline run.<!-- /full-only -->
 3. **Task list.** Write `docs/superpowers/plans/<YYYY-MM-DD>-<slug>.md`: a

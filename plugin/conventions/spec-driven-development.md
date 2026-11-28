@@ -49,8 +49,7 @@ and a short spec may be enough — but the *order* holds: decide before you buil
 ```
 
 The `docs/superpowers/` prefix is where the `superpowers:brainstorming` and
-`superpowers:writing-plans` skills write by default, and where the shared spec
-renderer looks; keeping the convention identical to the tooling means nothing has
+`superpowers:writing-plans` skills write by default<!-- full-only -->, and where the shared spec renderer looks<!-- /full-only -->; keeping the convention identical to the tooling means nothing has
 to be moved or configured.
 
 - **Specs and plans are dated:** `YYYY-MM-DD-<slug>.md`.
