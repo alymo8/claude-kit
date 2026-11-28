@@ -255,8 +255,8 @@ findings are fixed; it does not wait for a human approval.
 
 - Install the dev dependencies once:
   `pip install "markdown~=3.10" "pytest>=8" "ruff~=0.16"`.
-- Before pushing: `pytest`, `ruff check plugin tests`,
-  `ruff format --check plugin tests`. CI runs them on Ubuntu and Windows.
+- Before pushing: `pytest`, `ruff check plugin tests scripts`,
+  `ruff format --check plugin tests scripts`. CI runs them on Ubuntu and Windows.
 - Changes go through a feature branch and a pull request
   ([ADR 0006](../knowledge/decisions/0006-kit-main-gate.md)).
 - This repo is public: never write the names of private repos or a

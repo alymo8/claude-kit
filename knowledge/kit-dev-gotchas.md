@@ -200,6 +200,10 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   `agent-kit@agent-kit` in `<config>/plugins/installed_plugins.json`; run
   the SessionStart commands from `<installPath>/hooks/hooks.json` with
   `CLAUDE_PLUGIN_ROOT=<installPath>`. Delete the folder afterwards.
+  `plugin install` works there without a sign-in, but `claude -p` prints
+  `Not logged in`: ask the user to run `claude` once with that
+  `CLAUDE_CONFIG_DIR` and log in, then give each headless run
+  `--allowedTools` (a skill that writes a record needs `Write` and `Bash`).
 - Removing (or renaming) a command also means deleting its generated
   wrapper `plugin/agent-skills/<name>/`; `python plugin/scripts/agent-skills.py
   --check` fails until the two match.
@@ -211,6 +215,16 @@ The commands keep the rules and leave out the reasons; the reasons are here.
 - `python plugin/install.py --agent vibe` run from a worktree keeps the old
   `~/.agents/skills/` links (they point into the main checkout); run it from
   the main checkout to remove them.
+
+## Lite markers (`scripts/build-lite.py`)
+
+- The build trims the spaces around inline lite-only text. Put any space
+  before the full-only opener, and start the lite text with its own
+  punctuation (`hand-over<!-- lite-only ... , by the user -->.`), or the
+  lite copy reads `hand-over(by ...)`. Check with
+  `python scripts/build-lite.py`, then grep the line in `lite/`.
+- An inline block opens and closes on one line; a block that opens
+  mid-line and closes on the next is a build error. Join the lines.
 
 ## Main checkout
 
