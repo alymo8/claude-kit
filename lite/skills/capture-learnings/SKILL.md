@@ -1,7 +1,7 @@
 ---
 name: capture-learnings
 description: Use when /ship or /ship-fast reaches its PR step, or when a feature or change is finished by hand before its branch merges. Writes the session's learnings (gotchas, commands that work, conventions, decisions, the user's corrections) to the repo's CLAUDE.md, knowledge/, an ADR or auto-memory, as one commit on the feature branch, prunes entries the feature made stale, and returns a Learnings summary and hardening proposals for the caller's report.
-argument-hint: [--auto]
+argument-hint: "[--auto]"
 ---
 
 # Capture learnings

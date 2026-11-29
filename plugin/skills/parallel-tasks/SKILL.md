@@ -1,7 +1,7 @@
 ---
 name: parallel-tasks
 description: Use when /ship or /ship-fast (or you) implements a plan whose waves, from parallel-plan.py, hold more than one task. Runs each wave's tasks as concurrent subagents, one git worktree per task, then merges them back in task order with --no-ff and runs the full suite after each wave.
-argument-hint: [path-to-plan.md]
+argument-hint: "[path-to-plan.md]"
 ---
 
 # Parallel tasks

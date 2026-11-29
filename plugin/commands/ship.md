@@ -1,6 +1,6 @@
 ---
 description: Use after a spec is approved to land it on main without further check-ins — plan, implement, CI, review, PR, green CI, squash-merge, verify main, clean up
-argument-hint: [path-to-spec.md]
+argument-hint: "[path-to-spec.md]"
 disable-model-invocation: true
 ---
 

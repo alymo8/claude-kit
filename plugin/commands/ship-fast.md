@@ -1,6 +1,6 @@
 ---
 description: Use for a proof of concept of about an hour - interview the user for the spec (or take an existing one), have the user read and approve it, ask the product decisions out loud, and take it to a tested, smoke-run pull request with green CI, with no gates, no review round and no merge; independent tasks run in parallel
-argument-hint: [spec.md | idea]
+argument-hint: "[spec.md | idea]"
 disable-model-invocation: true
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: grill
 description: Use when the injected spec-grill rule applies (CLAUDE_KIT_GRILL=1), after a brainstorming design summary and before the spec is written, or when the user asks to be grilled on a plan, design or idea. Interviews the user in numbered rounds, each question with a recommended answer, over the design's open decisions plus a coverage checklist, until the user confirms a shared understanding.
-argument-hint: [topic]
+argument-hint: "[topic]"
 ---
 
 # Grill

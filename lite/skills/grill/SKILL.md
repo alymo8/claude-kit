@@ -1,7 +1,7 @@
 ---
 name: grill
 description: "Use when the user asks to be grilled on a plan, design or idea, for example after a design summary and before the spec is written. Interviews the user in numbered rounds, each question with a recommended answer, over the design's open decisions plus a coverage checklist, until the user confirms a shared understanding."
-argument-hint: [topic]
+argument-hint: "[topic]"
 ---
 
 # Grill
