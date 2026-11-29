@@ -2,7 +2,7 @@
 name: audit-deep
 description: Use when the user asks for a deep, multi-area audit of a repository. Runs a phased, read-only pipeline into docs/audit/ - a repo map the user reviews first, then quality, context-engineering, security and design audits in parallel subagents, then an onboarding guide and a self-contained HTML report.
 disable-model-invocation: true
-argument-hint: [path-to-repo]
+argument-hint: "[path-to-repo]"
 ---
 
 # Deep audit

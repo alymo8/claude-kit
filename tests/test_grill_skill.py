@@ -38,7 +38,7 @@ def test_frontmatter():
     assert front["name"] == "grill"
     assert front["description"].startswith("Use when")
     assert len(front["description"]) <= 1024
-    assert front["argument-hint"] == "[topic]"
+    assert front["argument-hint"] == '"[topic]"'
     assert "disable-model-invocation" not in front
 
 

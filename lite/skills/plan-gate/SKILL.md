@@ -1,7 +1,7 @@
 ---
 name: plan-gate
 description: Use when an implementation plan has just been written or revised, before offering an execution choice, or when /ship has written a plan. Lints the plan, runs up to 3 discovery rounds of a fresh-context reviewer subagent that checks it against its spec, then up to 2 verification rounds of its fixes, fixes what it finds, and writes a gate record under docs/superpowers/gates/plans/. The user signs off only on decisions the plan adds that the spec did not settle.
-argument-hint: [path-to-plan.md]
+argument-hint: "[path-to-plan.md]"
 ---
 
 # Plan gate

@@ -1,7 +1,7 @@
 ---
 name: audit
 description: "Use when asked to audit or health-check a whole repository, or the Claude Code setup in it (CLAUDE.md, .claude/, hooks, skills, commands, plugin), in one pass. Read-only; writes one report of cited, checked findings to docs/audit/audit.md."
-argument-hint: [path-to-repo | --user]
+argument-hint: "[path-to-repo | --user]"
 ---
 
 # Audit

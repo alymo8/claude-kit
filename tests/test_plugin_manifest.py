@@ -274,3 +274,13 @@ def test_statusline_command_has_no_wrapper():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
     assert "/statusline" in data["description"]
+
+
+def test_argument_hints_are_quoted_strings():
+    # Unquoted [..] parses as a YAML list; the directory validator flags it.
+    for md in [*PLUGIN.glob("commands/*.md"), *PLUGIN.glob("skills/*/SKILL.md")]:
+        front = md.read_text(encoding="utf-8").split("---", 2)[1]
+        for line in front.splitlines():
+            if line.startswith("argument-hint:"):
+                value = line.split(":", 1)[1].strip()
+                assert value.startswith('"') and value.endswith('"'), md

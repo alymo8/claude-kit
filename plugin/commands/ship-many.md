@@ -1,6 +1,6 @@
 ---
 description: Use to ship several approved specs at once — gates them, groups the ones that share no files, runs each as a headless /ship, and reports one table
-argument-hint: <spec.md> [<spec.md> ...] [--max N] [--dry-run]
+argument-hint: "<spec.md> [<spec.md> ...] [--max N] [--dry-run]"
 disable-model-invocation: true
 ---
 

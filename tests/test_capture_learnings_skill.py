@@ -153,7 +153,7 @@ def test_standards_file_is_never_linked_from_claude_md():
 
 
 def test_mechanical_proposals_are_built_only_on_a_hand_run():
-    assert frontmatter(body())["argument-hint"] == "[--auto]"
+    assert frontmatter(body())["argument-hint"] == '"[--auto]"'
     text = flat()
     for needle in (
         "## Mode",
