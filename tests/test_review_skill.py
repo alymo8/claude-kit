@@ -154,6 +154,7 @@ ADRS = (
     "0043-harden-in-capture-learnings.md",
     "0044-surgical-diffs-and-simplicity.md",
     "0045-merge-danger-in-pr-bodies.md",
+    "0060-review-inputs-and-delta-check.md",
 )
 
 
@@ -252,3 +253,10 @@ def test_gitattributes_marks_lite_as_generated():
     assert "lite/** linguist-generated=true" in attrs.splitlines()
     assert _check_attr("lite/README.md").endswith(": true")
     assert _check_attr("plugin/rules.md").endswith(": unspecified")
+
+
+def test_adr_0041_is_amended_by_0060():
+    decisions = REPO / "knowledge" / "decisions"
+    text = (decisions / ADRS[0]).read_text(encoding="utf-8")
+    assert "- **Status:** accepted" in text
+    assert "Amended by ADR 0060" in text

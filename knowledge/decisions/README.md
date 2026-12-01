@@ -65,3 +65,4 @@ the next number; superseded ones are never deleted.
 | [0057](0057-vibe-remote-install.md) | Vibe users install the kit with a one-line remote bootstrap, no checkout | accepted | 2026-11-25 |
 | [0058](0058-directory-lite-plugin.md) | A Markdown-only agent-kit-lite plugin, generated from plugin/, is what the directory lists | accepted | 2026-11-28 |
 | [0059](0059-graphify-setup-private-by-default.md) | graphify-setup is private and code-only by default | accepted | 2026-12-01 |
+| [0060](0060-review-inputs-and-delta-check.md) | /ship review reads imported and nested rules, leaves out generated files, and adds one delta bug check | accepted | 2026-11-30 |
