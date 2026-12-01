@@ -10,7 +10,6 @@ from helpers import PLUGIN, REPO
 BOOTSTRAP = PLUGIN / "install-vibe.py"
 MANIFEST = PLUGIN / ".claude-plugin" / "plugin.json"
 VERSION = json.loads(MANIFEST.read_text(encoding="utf-8"))["version"]
-SKIP = {".git", "__pycache__", ".worktrees"}
 
 
 def bootstrap_module():
@@ -26,14 +25,23 @@ def run_bootstrap(home, *extra):
     return subprocess.run(command, capture_output=True, text=True, timeout=180)
 
 
+def tracked_files():
+    """The repo's tracked files, as GitHub's tarball holds them.
+
+    Walking the folder instead would also pack whatever untracked folders sit
+    in the checkout, such as sibling repos in a workspace root.
+    """
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True
+    ).stdout.decode("utf-8")
+    return sorted(name for name in listed.split("\0") if (REPO / name).is_file())
+
+
 def write_repo_tarball(path, top="agent-kit-main"):
     """A tarball in the shape GitHub serves: one top-level folder."""
     with tarfile.open(path, "w:gz") as tar:
-        for file in sorted(REPO.rglob("*")):
-            if file.is_file():
-                relative = file.relative_to(REPO)
-                if not any(part in SKIP for part in relative.parts):
-                    tar.add(file, arcname=f"{top}/{relative.as_posix()}")
+        for name in tracked_files():
+            tar.add(REPO / name, arcname=f"{top}/{name}")
 
 
 @pytest.fixture(scope="module")
