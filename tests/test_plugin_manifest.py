@@ -207,10 +207,16 @@ def test_description_mentions_pr_review_respond():
     assert "pr-review-respond" in data["description"]
 
 
-def test_version_is_1_2_0():
+def test_version_is_1_3_0():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
-    assert data["version"] == "1.2.0"
+    assert data["version"] == "1.3.0"
+
+
+def test_description_names_graphify_setup():
+    plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
+    data = json.loads(plugin_json.read_text(encoding="utf-8"))
+    assert "graphify-setup" in data["description"]
 
 
 def test_homepage_repository_and_keywords():
