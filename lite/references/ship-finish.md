@@ -64,6 +64,7 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
     (and why not, if not), the review findings you fixed (from the review
     in step 4 or step 6) and, per `agent-kit-lite:review` axis (Standards,
     Spec), the findings fixed and the `judgement` findings left, the
+    `Delta review:` line from step 6 with its left findings, the
     `Plan decisions (auto-approved)` (or `Plan decisions`) list from step 7, if
     any, the Learnings summary from step 7,
     and anything left out and why

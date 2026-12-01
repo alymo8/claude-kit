@@ -223,8 +223,18 @@ rerun before pushing; it is not a stop rule.
    creep (b) unless removing it breaks a requirement. Fix a `judgement`
    finding when the fix is small and clearly better; keep the rest for the PR
    body and the report. A `frozen: changed` finding is not fixed here: it is
-   the frozen stop rule. Commit, re-run the full test suite and lint, run the
-   frozen check, push. A finding from any of these reviews that needs a
+   the frozen stop rule. Commit, re-run the full test suite and lint. Then,
+   once per run, the delta check: `<reviewed-sha>` is the `HEAD_SHA` of this
+   run's last whole-branch bug review (step 4's final review or the one
+   above). If `git diff --name-only <reviewed-sha>..HEAD` has no path left
+   once process files and generated paths (per `agent-kit-lite:review`) are
+   dropped, skip it: `Delta review: skipped (no code changed after the final
+   review)`. Else use `superpowers:requesting-code-review` from
+   `<reviewed-sha>` to `HEAD`, with the spec and plan, the dropped paths
+   named as not to review, then `superpowers:receiving-code-review`; fix the
+   Critical and Important findings you can verify; the rest go to the PR
+   body and the report. Its fixes are not reviewed again. Commit, re-run the
+   full test suite and lint, run the frozen check, push. A finding from any of these reviews that needs a
    scope, product or behaviour decision the spec does not settle is a stop
    rule.
 7. **PR.** First run the `agent-kit-lite:capture-learnings` skill with the
