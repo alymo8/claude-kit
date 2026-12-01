@@ -47,3 +47,7 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
 - A skill step that later reads a hashed file back (`git cat-file -p
   <hash>`) must hash it with `git hash-object -w`: plain `hash-object`
   stores nothing, so the diff or restore of an uncommitted file fails.
+- A prose step with a skip or else branch must say which closing actions
+  run on both branches ("Either way: commit, ..."). A closing sentence
+  placed after the else clause reads as part of it, so the skip path never
+  pushes.
