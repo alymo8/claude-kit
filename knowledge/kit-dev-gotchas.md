@@ -228,6 +228,16 @@ The commands keep the rules and leave out the reasons; the reasons are here.
 
 ## Main checkout
 
+- In the main checkout, `REPO` (`tests/helpers.py`) is the workspace root,
+  which also holds the sibling repos the kit ignores, `node_modules` and
+  all. A test must never walk `REPO` with `rglob` or `os.walk`: it is quick
+  in a `/ship` worktree and hangs in the main checkout, worst under
+  `pytest -n auto`. List the kit's files with `git ls-files -z`, as
+  `tracked_files()` in `tests/test_install_vibe.py` does.
+- Several sessions running the full suite at once share the machine's
+  cores: the serial suite takes about 5 minutes alone and over 11 with two
+  other runs going.
+
 - The spec-index hook rewrites `docs/superpowers/README.md` in the main
   checkout with LF endings, which shows as modified and makes
   `git pull --ff-only` abort. If `git diff --ignore-cr-at-eol --stat
