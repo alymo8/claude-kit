@@ -224,6 +224,7 @@ rerun before pushing; it is not a stop rule.
    settled by a ruling: it is a stop rule, as in step 6. SDD's closing
    `superpowers:finishing-a-development-branch` is not run: step 11 does the
    clean-up. The plan's review checkpoints are progress notes, not pauses.
+   When the final review returns, write a `Reviewed: <HEAD_SHA>` ledger line.
    After each task SDD marks complete, the main session runs the full test
    suite and lint from `CLAUDE.md` with quiet output and confirms the task's
    commit is on the branch; a red suite is debugged and fixed in the main
@@ -245,19 +246,28 @@ rerun before pushing; it is not a stop rule.
    (retry every 15 s until it appears), then `gh run watch <id> --exit-status`.
    On red: `gh run view <id> --log-failed`, use `superpowers:systematic-debugging`,
    fix, commit, run the frozen check, push, count one attempt.
-6. **Review.** If this session did not receive, during step 4 of this run,
+6. **Review.** If this session did not get, in step 4 of this run,
    the report of that step's final whole-branch review
-   (SDD's<!-- full-only --> or `parallel-tasks`'<!-- /full-only -->), for example on a run resumed in another session, first
+   (SDD's<!-- full-only --> or `parallel-tasks`'<!-- /full-only -->), as on a resumed run, first
    use `superpowers:requesting-code-review` on `origin/main..HEAD`, then
-   `superpowers:receiving-code-review`, and fix every finding you can verify.
-   Then, on every run, run the `agent-kit:review` skill with base
+   `superpowers:receiving-code-review`, fix every finding you can verify, and
+   write a `Reviewed: <HEAD_SHA>` ledger line. Then, on every run, run the `agent-kit:review` skill with base
    `origin/main`, the spec and the plan. Fix every `hard` standards finding
    and every spec finding of kind (a) or (c) you can verify; remove scope
    creep (b) unless removing it breaks a requirement. Fix a `judgement`
    finding when the fix is small and clearly better; keep the rest for the PR
    body and the report. A `frozen: changed` finding is not fixed here: it is
-   the frozen stop rule. Commit, re-run the full test suite and lint, run the
-   frozen check, push. A finding from any of these reviews that needs a
+   the frozen stop rule. Commit, re-run the full test suite and lint. Then,
+   once per run, the delta check: `<reviewed-sha>` is the `HEAD_SHA` on the last
+   `Reviewed:` ledger line. If `git diff --name-only <reviewed-sha>..HEAD` has no path left
+   once process files and generated paths (per `agent-kit:review`) are
+   dropped, skip it: `Delta review: skipped (no code changed after the final
+   review)`. Else use `superpowers:requesting-code-review` from
+   `<reviewed-sha>` to `HEAD`, with the spec and plan, the dropped paths
+   marked not to review, then `superpowers:receiving-code-review`; fix the
+   Critical and Important findings you can verify; the rest go to the PR
+   body and report. Its fixes are not reviewed again. Either way: commit, re-run the
+   full test suite and lint, run the frozen check, push. A finding from any of these reviews that needs a
    scope, product or behaviour decision the spec does not settle is a stop
    rule.
 7. **PR.** First run the `agent-kit:capture-learnings` skill with the

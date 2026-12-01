@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-11-10
 
+Amended by ADR 0060 ([0060-review-inputs-and-delta-check.md](0060-review-inputs-and-delta-check.md)): the review skill reads imported and nested rule files and leaves out generated paths, and step 6 adds one delta bug check.
+
 ## Context
 `/ship` step 6 ran the superpowers final review, one broad bug hunt. It did
 not check the diff line by line against the repo's written review rules

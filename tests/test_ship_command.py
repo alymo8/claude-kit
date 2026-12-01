@@ -271,6 +271,12 @@ def test_step_four_always_implements_in_subagents():
     assert "finishing-a-development-branch" in step and "not run" in step
 
 
+def test_reviewed_sha_is_recorded_as_a_ledger_line():
+    for n in (4, 6):
+        assert "`Reviewed: <HEAD_SHA>` ledger line" in " ".join(_step(n).split())
+    assert "last `Reviewed:` ledger line" in " ".join(_step(6).split())
+
+
 def test_step_six_reuses_step_four_final_review():
     step = _step(6)
     assert "final whole-branch review" in step
@@ -375,3 +381,37 @@ def test_report_lists_review_axes():
 
 def test_ship_md_stays_under_its_size_budget():
     assert len((PLUGIN / "commands" / "ship.md").read_bytes()) <= 18_500
+
+
+DELTA_SKIP = "Delta review: skipped (no code changed after the final review)"
+
+
+def test_step_six_runs_one_delta_check_after_the_two_axis_review():
+    step = _step(6)
+    for needle in (
+        "`<reviewed-sha>`",
+        "once per run",
+        "`git diff --name-only <reviewed-sha>..HEAD`",
+        "process files and generated paths",
+        DELTA_SKIP,
+        "Its fixes are not reviewed again.",
+        "Critical and Important",
+    ):
+        assert needle in step, needle
+    two_axis = step.index("on every run, run the `agent-kit:review` skill")
+    delta = step.index("`<reviewed-sha>`")
+    assert two_axis < delta < step.rindex("run the frozen check, push")
+    assert step.count("push") == 1
+
+
+def test_pr_body_and_report_carry_the_delta_review_line():
+    body = (PLUGIN / "references" / "pr-body.md").read_text(encoding="utf-8")
+    body = " ".join(body.split())
+    for needle in (
+        "`Delta review: <n> fixed, <n> left (<reviewed-sha short>..<head short>)`",
+        DELTA_SKIP,
+        "`unverified`",
+    ):
+        assert needle in body, needle
+    report = _step(12)
+    assert "`Delta review:` line" in report

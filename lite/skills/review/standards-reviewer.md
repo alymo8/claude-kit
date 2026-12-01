@@ -5,6 +5,8 @@ Repo root: `<repo root>`
 Standards files: `<standards files>`
 Commits: `<commit list>`
 Frozen check: `<frozen-check output>`
+Left out (generated): `<generated paths>`
+These changed, but are build output: do not review them, and do not report them as missing or unregenerated.
 
 Read the standards files, then run `<diff command>` in `<repo root>`.
 
@@ -48,4 +50,4 @@ Frozen rule: each `frozen: changed <path>` line in `<frozen-check output>` is a
 `hard` finding, and nothing else about frozen paths is. Never judge a frozen
 path from the raw diff.
 
-Under 400 words.
+Under 400 words. List `hard` findings first; if findings do not fit, end with `Left out: <n> lower-priority findings`.

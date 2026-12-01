@@ -4,6 +4,19 @@ Things that cost time in past runs and are not obvious from the code.
 
 ## Tests and lint
 
+- The full `pytest` run takes 10 to 17 minutes, past the Bash tool's
+  600-second limit: run it with `run_in_background: true` and wait for the
+  completion notice. Tell subagents the same.
+- The root `.gitignore` ignores every top-level path (`/*`) and lists the
+  kept ones (`!/CLAUDE.md`, ...). A new top-level file such as
+  `.gitattributes` stays untracked until you add a `!/<file>` line.
+- Git Bash's `sed -i` rewrites a CRLF working-copy file with LF endings.
+  Patch CRLF files with the Edit tool or a Python script that reads and
+  writes bytes. To restore CRLF after committing, delete the file and run
+  `git checkout -- <file>`.
+- The secret-scan workflow downloads gitleaks from GitHub releases, and a
+  `curl: (22) ... 403` there is a download failure, not a finding: rerun
+  it with `gh run rerun <id> --failed`.
 - `pyproject.toml` already sets `addopts = "-q"`, so `pytest -q` runs at
   `-qq` and prints no summary line. Run plain `pytest` (or
   `pytest -o addopts=""`) when you need the pass count.

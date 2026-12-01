@@ -1,3 +1,5 @@
+import subprocess
+
 from helpers import CONVENTIONS, PLUGIN, REPO
 
 REVIEW = PLUGIN / "skills" / "review"
@@ -152,6 +154,7 @@ ADRS = (
     "0043-harden-in-capture-learnings.md",
     "0044-surgical-diffs-and-simplicity.md",
     "0045-merge-danger-in-pr-bodies.md",
+    "0060-review-inputs-and-delta-check.md",
 )
 
 
@@ -167,3 +170,93 @@ def test_adrs_exist_and_are_indexed():
 def test_readme_names_the_review_skill_and_frozen_check():
     readme = " ".join((REPO / "README.md").read_text(encoding="utf-8").split())
     assert "`review`" in readme and "frozen-check.py" in readme
+
+
+def test_standards_follow_imports_and_nested_files():
+    text = flat("SKILL.md")
+    for phrase in (
+        "root `CLAUDE.md` and `AGENTS.md`",
+        "`@<path>`",
+        "outside code spans and code fences",
+        "importing file's folder",
+        "5 import hops",
+        "each listed once",
+        "repo root (excluded)",
+        "not a generated path",
+        "outside the repo root",
+        "Only files that exist",
+    ):
+        assert phrase in text, phrase
+    assert text.index("generated paths") < text.index("**Find the standards.**")
+
+
+def test_generated_paths_are_left_out_of_both_diffs():
+    text = flat("SKILL.md")
+    for phrase in (
+        "git check-attr --stdin linguist-generated",
+        "`set` or `true`",
+        "git diff <base>...HEAD -- . ':(exclude)<path>'",
+        "one exclude per generated path",
+        "or the plain command when there are none",
+        "<generated paths>",
+        "never out of the frozen check",
+    ):
+        assert phrase in text, phrase
+    assert text.index("linguist-generated") < text.index("in one message")
+    for name in ("standards-reviewer.md", "spec-reviewer.md"):
+        prompt = flat(name)
+        assert "Left out (generated): `<generated paths>`" in prompt, name
+        assert (
+            "These changed, but are build output: do not review them, and do "
+            "not report them as missing or unregenerated."
+        ) in prompt, name
+
+
+def test_both_prompts_rank_findings_under_the_word_limit():
+    for name, first in (
+        ("standards-reviewer.md", "List `hard` findings first"),
+        ("spec-reviewer.md", "List (a) and (c) findings first"),
+    ):
+        prompt = flat(name)
+        assert "Under 400 words" in prompt, name
+        assert first in prompt, name
+        assert "end with `Left out: <n> lower-priority findings`" in prompt, name
+
+
+def test_spec_reviewer_gets_the_plan_record():
+    skill = flat("SKILL.md")
+    assert "`<plan record>`" in skill
+    assert "`docs/superpowers/gates/plans/<plan file name>`" in skill
+    assert "else `none`" in skill
+    prompt = flat("spec-reviewer.md")
+    for phrase in (
+        "Plan record: `<plan record>`",
+        "When the plan record has a `Decisions approved:` line, behaviour that "
+        "a decision under its `## Plan-introduced decisions` adds is not scope "
+        "creep (b).",
+    ):
+        assert phrase in prompt, phrase
+
+
+def _check_attr(path):
+    return subprocess.run(
+        ["git", "check-attr", "linguist-generated", "--", path],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def test_gitattributes_marks_lite_as_generated():
+    attrs = (REPO / ".gitattributes").read_text(encoding="utf-8")
+    assert "lite/** linguist-generated=true" in attrs.splitlines()
+    assert _check_attr("lite/README.md").endswith(": true")
+    assert _check_attr("plugin/rules.md").endswith(": unspecified")
+
+
+def test_adr_0041_is_amended_by_0060():
+    decisions = REPO / "knowledge" / "decisions"
+    text = (decisions / "0041-two-axis-review-in-ship.md").read_text(encoding="utf-8")
+    assert "- **Status:** accepted\n" in text
+    assert "Amended by ADR 0060" in text

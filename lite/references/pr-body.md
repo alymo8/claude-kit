@@ -32,7 +32,11 @@ Read by `commands/ship.md` step 7 and `references/ship-fast-finish.md` step 7 wh
 - Merge danger.
 - Review: per `agent-kit-lite:review` axis (Standards, Spec), one line on the
   findings fixed and one on the `judgement` findings left; plus the findings
-  the final whole-branch review fixed.
+  the final whole-branch review fixed; plus one line `Delta review: <n> fixed,
+  <n> left (<reviewed-sha short>..<head short>)` (`<head short>` the `HEAD` the
+  delta check reviewed), or `Delta review: skipped (no code changed after the
+  final review)`, with each left finding listed under it: Minor ones, and
+  Critical or Important ones that could not be verified, marked `unverified`.
 - Hardening proposals.
 - Verification: the exact commands and their results.
 - The attribution line the session requires.
