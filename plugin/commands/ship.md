@@ -224,7 +224,7 @@ rerun before pushing; it is not a stop rule.
    settled by a ruling: it is a stop rule, as in step 6. SDD's closing
    `superpowers:finishing-a-development-branch` is not run: step 11 does the
    clean-up. The plan's review checkpoints are progress notes, not pauses.
-   When SDD's final review returns, write a `Reviewed: <HEAD_SHA>` ledger line.
+   When the final review returns, write a `Reviewed: <HEAD_SHA>` ledger line.
    After each task SDD marks complete, the main session runs the full test
    suite and lint from `CLAUDE.md` with quiet output and confirms the task's
    commit is on the branch; a red suite is debugged and fixed in the main
