@@ -19,7 +19,8 @@ repository root.
   content to an LLM.
 - Exclude Graphify's files only in the repository's `info/exclude`; never
   edit `.gitignore`.
-- `graphify install --project` only; never `graphify install` alone, which runs only on the user's yes.
+- Run only `graphify install --project`.
+  Plain `graphify install` (global) runs only on the user's yes.
 - Use only the `graphify` CLI and git; no `/graphify` slash command.
 - Never change a tracked file or an agent setup file without a yes, and
   undo only paths that were clean before the run.
@@ -39,10 +40,10 @@ repository root.
    not show, so Check can diff or restore it); record `absent` for any
    listed path that does not exist as a file (for example ` D`, `D `,
    `AD`). Mark every listed path "dirty before".
-4. Also hash (`git hash-object -w -- <path>`) each of `CLAUDE.md`, `AGENTS.md`, `.claude/CLAUDE.md`,
-   `.claude/settings.json` and `.claude/settings.local.json` that exists,
-   ignored or not, and record the others as `absent`. These are the agent
-   setup files.
+4. Also hash (`git hash-object -w -- <path>`) each of `CLAUDE.md`,
+   `AGENTS.md`, `.claude/CLAUDE.md`, `.claude/settings.json` and
+   `.claude/settings.local.json` that exists, ignored or not, and record
+   the others as `absent`. These are the agent setup files.
 5. Keep the baseline (status plus hashes) in a temporary file outside the
    repository.
 
@@ -85,7 +86,7 @@ repository root.
 2. Build from the repository root, with `GRAPHIFY_BACKEND=none` set for
    this one command only:
    - PowerShell:
-     `$env:GRAPHIFY_BACKEND='none'; graphify extract . --code-only; Remove-Item Env:GRAPHIFY_BACKEND`
+     `$old=$env:GRAPHIFY_BACKEND; $env:GRAPHIFY_BACKEND='none'; graphify extract . --code-only; $env:GRAPHIFY_BACKEND=$old`
    - POSIX shell: `GRAPHIFY_BACKEND=none graphify extract . --code-only`
 3. If `graphify-out/graph.json` is missing afterwards, stop with the
    command's output. A code-only build writes `graph.json`, `manifest.json`
@@ -95,7 +96,8 @@ repository root.
 
 ## Agent hint
 
-1. Run `graphify install --project`. Never `graphify install` alone, which runs only on the user's yes.
+1. Run `graphify install --project` (plain `graphify install` is an Ask
+   first offer, run only on the user's yes).
 2. In graphify 0.9.x it writes:
    - `.claude/skills/graphify/` (`SKILL.md`, `references/`,
      `.graphify_version`): Graphify's project skill, accepted and excluded
@@ -111,6 +113,8 @@ repository root.
    hook: the Check section asks about each one; never accept it silently.
 4. Ignore the Graphify Cloud signup link and the
    "Add to version control" advice it prints.
+5. The new hooks may take effect at once. Run Check with git only; if a
+   `graphify hook-guard` hook blocks a command, stop and report it.
 
 ## Check
 
@@ -181,7 +185,9 @@ Commands:
 - `graphify path "<A>" "<B>"`
 - `graphify update .` after a pull or a branch switch.
 - Removal: `graphify uninstall --purge` (it also deletes `graphify-out/`),
-  then delete the `# graphify (local only)` block from the exclude file;
+  then delete the `# graphify (local only)` block from the exclude file
+  and check `git status` (uninstall may also edit `CLAUDE.md` or
+  `.claude/settings.json`);
   optionally `uv tool uninstall graphifyy` (or `pipx uninstall graphifyy`)
   when no other repository uses it.
 
