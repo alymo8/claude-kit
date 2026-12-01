@@ -95,11 +95,13 @@ fixes), the `audit-deep` skill (`gh run list`, when `gh` is signed in) and the
 `present` skill (`gh pr view` for pull-request sources). `/new-project` leaves
 creating a remote (`gh repo create`) to you.
 
-Two more reach other services, only on your say-so: the `supabase-cli` skill
+Three more reach other services, only on your say-so: the `supabase-cli` skill
 guides Claude through `supabase` CLI commands (`login`, `link`, `db push`,
-`functions deploy`) that talk to your Supabase project, and the projects
+`functions deploy`) that talk to your Supabase project, the projects
 `/new-project` scaffolds carry CI workflows that, in your own CI, download
-gitleaks from GitHub and install the project's packages.
+gitleaks from GitHub and install the project's packages, and the
+`graphify-setup` skill installs the `graphifyy` package from PyPI with `uv`
+or `pipx` when you say yes, and builds the graph locally with no LLM.
 
 There is no telemetry. Nothing is sent to the plugin's authors or any third
 party: GitHub calls go through your own `gh` and `git`.

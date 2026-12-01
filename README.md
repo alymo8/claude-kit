@@ -138,8 +138,10 @@ is in [`plugin/`](plugin/).
     per-branch handoff file, a context meter, lean exploration.
 - **[`plugin/`](plugin/)** — a Claude Code plugin: the `supabase-cli`,
   `lean-context`, `grill` (opt-in, `CLAUDE_KIT_GRILL=1`), `audit`,
-  `audit-deep`, `pr-review-respond`, `capture-learnings` and `review` skills (`review` is a standards reviewer and a
-  spec reviewer side by side, run by `/ship`'s review step; the audits share
+  `audit-deep`, `pr-review-respond`, `capture-learnings`, `review` and `graphify-setup` skills (`review` is a standards reviewer and a
+  spec reviewer side by side, run by `/ship`'s review step; `graphify-setup`
+  builds a private, code-only Graphify graph of the current repository,
+  installing `graphifyy` only on your yes; the audits share
   a citation checker, `check-findings.py`, and a duplicate-intent pass that
   lists functions with `function-catalog.py` and compares them by domain;
   `audit --user` audits the user-scope setup outside any repo (settings, MCP
