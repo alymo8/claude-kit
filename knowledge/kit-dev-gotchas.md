@@ -7,6 +7,8 @@ Things that cost time in past runs and are not obvious from the code.
 - `pyproject.toml` already sets `addopts = "-q"`, so `pytest -q` runs at
   `-qq` and prints no summary line. Run plain `pytest` (or
   `pytest -o addopts=""`) when you need the pass count.
+- The full suite takes 15 to 18 minutes on Windows: run it with
+  `run_in_background` and keep working; targeted files run in seconds.
 - Test code written in a plan is copied verbatim into `tests/`, so it must
   fit ruff's 88-character line limit; a longer line fails
   `ruff format --check plugin tests`. `ruff format` never splits a long
@@ -119,6 +121,13 @@ Things that cost time in past runs and are not obvious from the code.
 - A plan task that changes no repo file but dispatches its own subagent
   or writes auto-memory (a scenario check) runs in the main session, not
   as a `parallel-tasks` task subagent.
+- Scenario runs through a sandbox wrapper (with and without a new skill):
+  the "without" subagent can find the new skill in the worktree and follow
+  it, so its prompt must forbid reading the skill's files. Say that every
+  Bash call starts with the wrapper (`bash <sandbox.sh> bash -c '...'`), or
+  subagents run `cd`, `printf` or `tee` outside it and void the run. Keep
+  the builder's records in a folder the run never writes to: a skill's own
+  temp file of the same name overwrote one.
 
 ## Why `/ship` and `/ship-fast` say what they say
 
