@@ -16,17 +16,30 @@ your view of the work.
 1. **Pin the diff.** Base = the first argument, else `origin/main`.
    `git rev-parse <base>` must resolve and `git diff <base>...HEAD` must be
    non-empty; otherwise report that and stop. Record
-   `git log <base>..HEAD --oneline`.
+   `git log <base>..HEAD --oneline`. Then find the **generated paths**: pipe
+   `git diff --name-only <base>...HEAD` into
+   `git check-attr --stdin linguist-generated` and keep each path whose value
+   is `set` or `true` (the same answer as
+   `git check-attr linguist-generated -- <path>`). They are left out of both
+   reviewers' diffs, never out of the frozen check.
 2. **Find the spec.** Use the arguments. Else a plan under
    `docs/superpowers/plans/` changed on the branch whose `**Spec:**` line
    names a spec. Else the newest (by file name) spec in
    `git diff --name-only <base>...HEAD -- docs/superpowers/specs/`. If none,
    skip the spec reviewer and report `Spec: no spec found`.
-3. **Find the standards.** The root `CLAUDE.md`, `knowledge/review-standards.md`,
-   `CONTRIBUTING.md`, any `CODING_STANDARDS.md`, and the engineering-practices
-   playbook (the repo's
+3. **Find the standards.** Only files that exist, each listed once:
+   - the root `CLAUDE.md` and `AGENTS.md`;
+   - for each folder between the repo root (excluded) and the folder of a
+     changed file (included), its `CLAUDE.md` and `AGENTS.md`; a changed file
+     is a path in `git diff --name-only <base>...HEAD` that is not a generated
+     path;
+   - every file the files above import: an `@<path>` reference outside code
+     spans and code fences, resolved against the importing file's folder,
+     followed recursively up to 5 import hops. Skip an import that resolves
+     outside the repo root (`@~/` and absolute paths included);
+   - `knowledge/review-standards.md`, `CONTRIBUTING.md`, any
+     `CODING_STANDARDS.md`, and the engineering-practices playbook (the repo's
    `./conventions/engineering-practices.md`<!-- full-only -->, else the path from the kit map<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) , else `<plugin root>/conventions/engineering-practices.md` with `<plugin root>` two folders above this skill's directory -->).
-   Only files that exist.
 4. **Frozen check.**
    <!-- full-only -->
    Run
@@ -46,9 +59,13 @@ your view of the work.
    subagents, no `model` override, no conversation context. Each prompt is its
    file's content (`standards-reviewer.md`, `spec-reviewer.md`, in this
    skill's directory) with the placeholders filled: `<repo root>`,
-   `<diff command>` (`git diff <base>...HEAD`), `<commit list>`; for the
-   standards reviewer also `<standards files>` and `<frozen-check output>`; for
-   the spec reviewer also `<spec path>` and `<plan path or none>`. Tell both
+   `<diff command>` (`git diff <base>...HEAD -- . ':(exclude)<path>' ...`, one
+   exclude per generated path, or the plain command when there are none:
+   `git diff <base>...HEAD`), `<commit list>`, `<generated paths>` (the
+   generated paths, or `none`); for the standards reviewer also `<standards files>` and `<frozen-check output>`; for
+   the spec reviewer also `<spec path>`, `<plan path or none>` and
+   `<plan record>` (`docs/superpowers/gates/plans/<plan file name>` when a plan
+   is given and that file exists, else `none`). Tell both
    that process files are never scope creep: the spec, the plan, gate
    records, ADRs, `docs/superpowers/README.md`, and files changed by the
    branch's `Capture learnings` commit.

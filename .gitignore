@@ -11,6 +11,7 @@
 
 # ...but keep the workspace-preference files:
 !/.gitignore
+!/.gitattributes
 !/CLAUDE.md
 !/README.md
 !/LICENSE
