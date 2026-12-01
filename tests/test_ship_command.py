@@ -271,6 +271,12 @@ def test_step_four_always_implements_in_subagents():
     assert "finishing-a-development-branch" in step and "not run" in step
 
 
+def test_reviewed_sha_is_recorded_as_a_ledger_line():
+    for n in (4, 6):
+        assert "`Reviewed: <HEAD_SHA>` ledger line" in " ".join(_step(n).split())
+    assert "last `Reviewed:` ledger line" in " ".join(_step(6).split())
+
+
 def test_step_six_reuses_step_four_final_review():
     step = _step(6)
     assert "final whole-branch review" in step

@@ -9,7 +9,7 @@ Commits: `<commit list>`
 Left out (generated): `<generated paths>`
 These changed, but are build output: do not review them, and do not report them as missing or unregenerated.
 
-Read `<spec path>` (and the plan, when given), then run `<diff command>` in
+Read `<spec path>` (and the plan and the plan record, when given), then run `<diff command>` in
 `<repo root>`.
 
 Report:
