@@ -257,6 +257,6 @@ def test_gitattributes_marks_lite_as_generated():
 
 def test_adr_0041_is_amended_by_0060():
     decisions = REPO / "knowledge" / "decisions"
-    text = (decisions / ADRS[0]).read_text(encoding="utf-8")
-    assert "- **Status:** accepted" in text
+    text = (decisions / "0041-two-axis-review-in-ship.md").read_text(encoding="utf-8")
+    assert "- **Status:** accepted\n" in text
     assert "Amended by ADR 0060" in text

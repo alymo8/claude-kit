@@ -246,7 +246,7 @@ rerun before pushing; it is not a stop rule.
    (retry every 15 s until it appears), then `gh run watch <id> --exit-status`.
    On red: `gh run view <id> --log-failed`, use `superpowers:systematic-debugging`,
    fix, commit, run the frozen check, push, count one attempt.
-6. **Review.** If this session did not receive, during step 4 of this run,
+6. **Review.** If this session did not get, in step 4 of this run,
    the report of that step's final whole-branch review
    (SDD's<!-- full-only --> or `parallel-tasks`'<!-- /full-only -->), as on a resumed run, first
    use `superpowers:requesting-code-review` on `origin/main..HEAD`, then
@@ -266,7 +266,7 @@ rerun before pushing; it is not a stop rule.
    `<reviewed-sha>` to `HEAD`, with the spec and plan, the dropped paths
    marked not to review, then `superpowers:receiving-code-review`; fix the
    Critical and Important findings you can verify; the rest go to the PR
-   body and the report. Its fixes are not reviewed again. Commit, re-run the
+   body and report. Its fixes are not reviewed again. Either way: commit, re-run the
    full test suite and lint, run the frozen check, push. A finding from any of these reviews that needs a
    scope, product or behaviour decision the spec does not settle is a stop
    rule.
