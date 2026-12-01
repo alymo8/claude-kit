@@ -7,6 +7,7 @@
 | Date | Spec | Status |
 |---|---|---|
 | 2026-11-30 | [A `graphify-setup` skill: a private, code-only Graphify graph in any repo](specs/2026-11-30-graphify-setup-design.md) | approved |
+| 2026-11-30 | [`/ship` review: full repo rules, no generated files, approved plan decisions, and a bug check on late fixes](specs/2026-11-30-review-inputs-and-delta-check-design.md) | approved |
 | 2026-11-27 | [A Markdown-only `agent-kit-lite` plugin for Anthropic's plugin directory](specs/2026-11-27-directory-lite-design.md) | approved |
 | 2026-11-24 | [Directory-ready plugin, a sibling default for `/new-project`, and a `git mv` plan check](specs/2026-11-24-directory-ready-design.md) | approved |
 | 2026-11-24 | [Quote hook commands safely and harden the Vibe installer](specs/2026-11-24-hook-quoting-design.md) | approved |
