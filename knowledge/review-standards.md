@@ -1,7 +1,7 @@
 ---
 title: Review standards
 status: stable
-last_updated: 2026-11-24
+last_updated: 2026-12-01
 sources: []
 ---
 
@@ -44,3 +44,6 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
   against every step that ran before it (a restored backup, a written
   file, a removed link); and a `finally` that deletes a staging or backup
   folder must not run on an interrupt that left a plugin folder missing.
+- A skill step that later reads a hashed file back (`git cat-file -p
+  <hash>`) must hash it with `git hash-object -w`: plain `hash-object`
+  stores nothing, so the diff or restore of an uncommitted file fails.
