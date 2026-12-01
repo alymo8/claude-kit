@@ -6,6 +6,7 @@
 
 | Date | Spec | Status |
 |---|---|---|
+| 2026-12-01 | [`/ship` asks nothing mid-run, batches your checks before the merge, and opens its report with one status line](specs/2026-12-01-ship-without-midrun-waits-design.md) | approved |
 | 2026-11-30 | [A `graphify-setup` skill: a private, code-only Graphify graph in any repo](specs/2026-11-30-graphify-setup-design.md) | approved |
 | 2026-11-30 | [`/ship` review: full repo rules, no generated files, approved plan decisions, and a bug check on late fixes](specs/2026-11-30-review-inputs-and-delta-check-design.md) | approved |
 | 2026-11-27 | [A Markdown-only `agent-kit-lite` plugin for Anthropic's plugin directory](specs/2026-11-27-directory-lite-design.md) | approved |
