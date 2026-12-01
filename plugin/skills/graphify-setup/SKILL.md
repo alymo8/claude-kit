@@ -28,14 +28,18 @@ repository root.
 
 1. Run `git rev-parse --show-toplevel`. If it fails, stop with
    `Not inside a git repository.` Otherwise work from that folder.
-2. Record `git status --porcelain --untracked-files=all` verbatim.
+2. Record
+   `git -c core.quotePath=false status --porcelain --untracked-files=all`
+   verbatim (`core.quotePath=false` keeps non-ASCII paths unescaped).
 3. For each status line, take the path after the two status characters and
    the space; strip surrounding double quotes. For a rename `old -> new`
    the path is `new`, and record `old` as `absent`. Run
-   `git hash-object -- <path>` on each path that exists as a file; record
-   `absent` for a deleted path (` D` or `D `). Mark every listed path
-   "dirty before".
-4. Also hash each of `CLAUDE.md`, `AGENTS.md`, `.claude/CLAUDE.md`,
+   `git hash-object -w -- <path>` on each path that exists as a file
+   (`-w` stores the content in git's object store, which git status does
+   not show, so Check can diff or restore it); record `absent` for any
+   listed path that does not exist as a file (for example ` D`, `D `,
+   `AD`). Mark every listed path "dirty before".
+4. Also hash (`git hash-object -w -- <path>`) each of `CLAUDE.md`, `AGENTS.md`, `.claude/CLAUDE.md`,
    `.claude/settings.json` and `.claude/settings.local.json` that exists,
    ignored or not, and record the others as `absent`. These are the agent
    setup files.
@@ -110,8 +114,8 @@ repository root.
 
 ## Check
 
-Rerun `git status --porcelain --untracked-files=all` and every hash of the
-baseline, then handle the differences in this order:
+Rerun `git -c core.quotePath=false status --porcelain --untracked-files=all`
+and every hash of the baseline, then handle the differences in this order:
 
 1. A new untracked path that is Graphify's own (under `graphify-out/`, on
    the Exclude list, or another Graphify-owned path that is not an agent
@@ -127,7 +131,9 @@ baseline, then handle the differences in this order:
    - Undo only for a path that was not dirty before, and only on a yes:
      `git restore --staged --worktree -- <path>` for a tracked file; for a
      new staged path, `git rm --cached --force -- <path>`, then delete the
-     file; for a new unstaged path, delete it.
+     file; for a new unstaged path, delete it; for an untracked or ignored
+     file that existed before, write `git cat-file -p <baseline hash>` back
+     to `<path>`.
    - For a dirty-before path, offer no undo: write
      `git cat-file -p <baseline hash>` to a temporary file outside the
      repository, show `git diff --no-index <temp file> <path>`, and leave
