@@ -57,5 +57,5 @@ to #78 (2026-11-30) found four gaps:
 - `/ship-fast` is unchanged: its step 6 uses the `code-review` skill.
 - `.gitattributes` is new and `.gitignore` gained a `!/.gitattributes` line,
   because the root `.gitignore` whitelists top-level files.
-- Amends ADR 0041, which stays accepted. The plugin version is 1.3.0 and
+- Amends ADR 0041, which stays accepted. The plugin version is 1.4.0 and
   `lite/` is rebuilt.
