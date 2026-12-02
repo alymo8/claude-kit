@@ -183,3 +183,32 @@ def test_frozen_field_is_documented():
         "ADR 0042",
     ):
         assert phrase in section, phrase
+
+
+def test_rubric_checks_build_time_choices():
+    rubric = read("rubric.md")
+    item9 = rubric.index("9. **Frozen evaluator.**")
+    item10 = rubric.index("10. **Build-time choices.**")
+    severity = rubric.index("## Severity")
+    assert item9 < item10 < severity
+    check = " ".join(rubric[item10:severity].split())
+    for needle in ("`blocking`", "`open-what`", "`## Your checks`", "icon"):
+        assert needle in check, needle
+    tail = " ".join(rubric[severity:].split())
+    assert (
+        "that the spec does not answer, including a choice deferred to the "
+        "build (check 10)."
+    ) in tail
+
+
+def test_convention_keeps_waiting_steps_out_of_plans():
+    path = REPO / "plugin" / "conventions" / "spec-driven-development.md"
+    sdd = " ".join(path.read_text(encoding="utf-8").split())
+    plans = sdd.split("## Self-contained plans", 1)[1]
+    plans = plans.split("## Rendered views", 1)[0]
+    for needle in (
+        "No step waits for the user.",
+        "the plan's `## Your checks` section, after the last task",
+        "`/ship` asks for all of them at once, before the merge.",
+    ):
+        assert needle in plans, needle
