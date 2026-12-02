@@ -48,7 +48,12 @@ P10-depends (each task has at most one ``**Depends on:**`` line, valued
 ``none`` or ``Task N`` items, comma-separated, naming distinct earlier tasks);
 P11-git-mv-add (no ``git add`` after a ``git mv`` in the same task names a
 source the move took away; bare ``git mv``/``git add`` in fence lines and
-backtick spans, split on ``&&`` and ``;``).
+backtick spans, split on ``&&`` and ``;``);
+P12-waits-on-user (inside a task, no line outside fences and backtick spans
+contains, as whole words in any case: ask(s) the user, wait(s) for the user,
+wait for their, the user approves/confirms/chooses/picks/signs in/logs in,
+or AskUserQuestion; ``## Your checks`` and text outside tasks are not
+checked).
 
 --hash prints the SHA-256 of the spec with line endings normalised and its
 first Status bullet removed, so approving a spec keeps the same hash.
@@ -97,6 +102,13 @@ DATE_RE = re.compile(r"^- \*\*Date:\*\*\s*(.*?)\s*$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 SPAN_RE = re.compile(r"`([^`\n]+)`")
+WAITS_RE = re.compile(
+    r"\b(?:asks? the user|waits? for the user|wait for their"
+    r"|the user (?:approves|confirms|chooses|picks|signs in|logs in)"
+    r"|AskUserQuestion)\b",
+    re.IGNORECASE,
+)
+WAITS_MESSAGE = "step waits for the user; move it to '## Your checks'"
 QUOTED_RE = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”")
 OUT_RE = re.compile(r"\*\*Out\b[^*\n]*:\*\*")
 PLACEHOLDER_RE = re.compile(r"\b(TBD|TODO|FIXME)\b|\?\?\?|\b(?i:as discussed)\b")
@@ -758,6 +770,19 @@ def git_mv_add_problems(
     return out
 
 
+def waits_on_user(
+    tasks: list[tuple[int, int, list[Line]]],
+) -> list[tuple[int, str]]:
+    """(line, message) for each task line, outside fences and backtick spans,
+    that has the run wait on the user; one per line at most."""
+    out = []
+    for _, _, body in tasks:
+        for number, line, code in body:
+            if not code and WAITS_RE.search(SPAN_RE.sub("", line)):
+                out.append((number, WAITS_MESSAGE))
+    return out
+
+
 def lint_plan(text: str, root: Path) -> list[tuple[int, str, str]]:
     """All violations in a plan, as (line, rule, message), sorted by line."""
     lines = parse(text)
@@ -774,6 +799,7 @@ def lint_plan(text: str, root: Path) -> list[tuple[int, str, str]]:
         + check_plan_paths(tasks, root)
         + [(n, "P10-depends", m) for n, _, m in depends_problems(tasks)]
         + [(n, "P11-git-mv-add", m) for n, m in git_mv_add_problems(tasks)]
+        + [(n, "P12-waits-on-user", m) for n, m in waits_on_user(tasks)]
     )
     return sorted(found, key=lambda v: (v[0], v[1]))
 

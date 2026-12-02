@@ -58,6 +58,15 @@ Files in a folder named `plans` get these rules instead.
 - **P11-git-mv-add:** no `git add` after a `git mv` in the same task names a
   source the move took away (bare `git mv` and `git add` in fence lines and
   backtick spans, split on `&&` and `;`).
+- **P12-waits-on-user:** inside a task (from its `### Task N:` heading to
+  the next heading of level 3 or less), no line outside code fences and
+  backtick spans contains, as whole words in any case, `ask the user`,
+  `asks the user`, `wait for the user`, `waits for the user`,
+  `wait for their`, `the user approves`, `the user confirms`,
+  `the user chooses`, `the user picks`, `the user signs in`,
+  `the user logs in` or `AskUserQuestion`. Message:
+  `step waits for the user; move it to '## Your checks'`. Text under
+  `## Your checks`, or anywhere outside the tasks, is not checked.
 
 ## Lite document id
 
