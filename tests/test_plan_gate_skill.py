@@ -90,3 +90,11 @@ def test_docs_and_manifest_wire_the_gate():
     version = tuple(int(part) for part in manifest["version"].split("."))
     assert version >= (0, 7, 0)
     assert "spec and plan gates" in manifest["description"]
+
+
+def test_rubric_moves_user_only_steps_to_your_checks():
+    rubric = " ".join(read("rubric.md").split())
+    assert "8. **Your checks.**" in rubric
+    for needle in ("approve, sign in", "moves it to `## Your checks`"):
+        assert needle in rubric, needle
+    assert "missing from `## Your checks`" in rubric

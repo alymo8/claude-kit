@@ -108,13 +108,13 @@ rerun before pushing; it is not a stop rule.
    the spec, steps 1–6 (skip step 7's question: invoking `/ship` is the
    approval), then set the Status to `approved`; a fail verdict is a stop
    rule.
-1. **Pre-flight.** With a `checks:` answer, first: `git fetch origin`; if
-   `gh pr view feat/<slug> --json state,headRefOid` shows `OPEN`,
-   `gh pr checks feat/<slug>` exits 0, and the `feat/<slug>` worktree
-   (re-added from `origin/feat/<slug>` if gone) has `HEAD` at `headRefOid`,
-   enter that worktree, read `references/ship-finish.md` under the plugin
-   root and go straight to its step 8b, skipping steps 2 to 8; otherwise go
-   on as below and apply the answer at step 8b.
+1. **Pre-flight.** With a `checks:` answer (`<slug>` as in step 2), first:
+   `git fetch origin`; if `gh pr view feat/<slug> --json state,headRefOid`
+   shows `OPEN`, `gh pr checks feat/<slug>` exits 0, and the `feat/<slug>`
+   worktree (re-added from `origin/feat/<slug>` if gone) has `HEAD` at
+   `headRefOid`, enter that worktree, read `references/ship-finish.md`
+   under the plugin root and go to its step 8b, skipping steps 2 to 8;
+   otherwise go on as below and apply the answer at step 8b.
    If you are already in a worktree on a feature branch created
    for this spec, do only step 2's spec hand-off, then go to step 3.
    Otherwise: `git fetch origin`.
@@ -153,7 +153,7 @@ rerun before pushing; it is not a stop rule.
    > If the existing plan is `none`, write the implementation plan for the
    > spec using the `superpowers:writing-plans` skill, saved as
    > `docs/superpowers/plans/<YYYY-MM-DD>-<slug>.md`. Where the spec leaves a
-   > choice open, prefer one the spec, its ADRs or the existing code already
+   > choice open, prefer one the spec, its ADRs or the existing code
    > imply. Answer every question under `## Plan questions` in the spec gate
    > record in the task it affects (none if the section is missing). Copy the
    > spec's `- **Frozen:**` bullet (with the `- `) into the plan header,
@@ -165,7 +165,8 @@ rerun before pushing; it is not a stop rule.
    > the earlier tasks whose results it uses (`Task 1, Task 3`); a task whose
    > only link to earlier tasks is shared files gets `none`. Do not write a
    > new plan over an existing one; the plan gate's own fixes to it are
-   > expected.
+   > expected. A check only the user can do goes under a closing
+   > `## Your checks` section, never in a task.
    >
    > Then run the `agent-kit:plan-gate` skill on the plan, steps 1–6 only (do
    > not run step 7 and do not ask anything). Do not commit and do not offer

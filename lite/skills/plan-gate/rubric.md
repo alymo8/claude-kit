@@ -40,6 +40,10 @@ about. Flag problems only; never edit the plan or the spec.
    answers it, as a `## Coverage` line `- Plan question: <question> → Task
    <n> | UNMAPPED`. An unmapped question is `blocking`. A missing section or
    `- none` means there is nothing to check.
+8. **Your checks.** A task step that needs the user (to approve, sign in,
+   look at or judge something) is `blocking`; its fix moves it to `## Your checks`,
+   the plan's closing section. So is a success criterion only the user
+   can judge that is missing from `## Your checks`.
 
 ## Severity
 

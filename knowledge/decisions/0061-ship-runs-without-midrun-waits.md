@@ -12,6 +12,10 @@ whether the run had finished.
 
 ## Decision
 
+The D-numbers are the spec's
+([2026-12-01-ship-without-midrun-waits-design.md](../../docs/superpowers/specs/2026-12-01-ship-without-midrun-waits-design.md));
+only the decisions recorded here are listed.
+
 - **D1: one stop just before the merge for every user-only check.** Rejected:
   merging first and listing the checks afterwards, which lets an unchecked
   change reach `main`.

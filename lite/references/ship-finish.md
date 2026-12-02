@@ -18,7 +18,7 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
    numbers that fail and what was seen; after the session ends, by rerunning
    `/ship <spec> checks: all pass` or
    `/ship <spec> checks: fail <numbers> <what was seen>` (a rerun's
-   `checks:` answer counts as the user's answer). When the user says all
+   `checks:` answer counts once as the user's answer). When the user says all
    pass, the main session, never a subagent, runs `git commit --allow-empty`
    with the subject `Your checks passed` and the trailer line
    `Checks-passed: <today>`, runs the frozen check, pushes, and returns to
@@ -107,5 +107,9 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
     any, the Learnings summary from step 7,
     and anything left out and why
     (including SDD's rulings and any findings it parked or deferred).
+    On a `checks:` jump (step 1 skipped steps 2 to 8), take the review
+    findings, the `Delta review:` line, the plan decisions and Your
+    questions from the PR body, and the Learnings summary from the
+    `Capture learnings` commit (`git show`), if any.
     In agent-kit-lite, add the line
     `Spec index: not updated (needs the full agent-kit plugin).`

@@ -510,3 +510,31 @@ def test_pr_body_lists_your_questions_after_plan_decisions():
     part = body.split("## /ship body", 1)[1].split("## /ship-fast body", 1)[0]
     assert part.index("Plan decisions") < part.index("`Your questions`")
     assert part.index("`Your questions`") < part.index("Merge danger")
+
+
+def test_plan_prompt_sends_user_only_checks_to_your_checks():
+    step = _step(3).replace(" > ", " ")
+    needle = "goes under a closing `## Your checks` section, never in a task"
+    assert needle in step
+
+
+def test_checks_jump_names_where_the_slug_comes_from():
+    assert "(`<slug>` as in step 2)" in _step(1)
+
+
+def test_checks_answer_counts_once():
+    step = " ".join(SHIP[SHIP.index("8b. **Your checks.**") :].split())
+    assert "counts once as the user's answer" in step
+
+
+def test_report_after_a_checks_jump_reads_the_pr_body():
+    step = _step(12)
+    assert "On a `checks:` jump" in step
+    assert "from the PR body" in step
+
+
+def test_adr_0061_links_its_spec():
+    name = "0061-ship-runs-without-midrun-waits.md"
+    adr = PLUGIN.parent / "knowledge" / "decisions" / name
+    spec = "docs/superpowers/specs/2026-12-01-ship-without-midrun-waits-design.md"
+    assert f"(../../{spec})" in adr.read_text(encoding="utf-8")
