@@ -42,7 +42,7 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
    resolved at least one conflict, drop every `Checks-passed:` commit from
    the branch: until `git log --format=%H --grep='^Checks-passed: '
    origin/main..HEAD` prints nothing, run `git rebase --onto <c>^ <c>` with
-   `<c>` its first line, so step 8b stops again. Then re-run
+   `<c>` its first line, so step 8b stops again. Either way, re-run
    tests, run the frozen check, `git push --force-with-lease`, return to
    step 8. Then add each `Question:` ledger line not yet in the PR body to
    its `Your questions` part (`gh pr edit --body-file <file>`), and run

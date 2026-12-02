@@ -41,5 +41,8 @@ only the decisions recorded here are listed.
 A run needing user checks still pauses, but once, at the end, with every check
 in one list. `/ship-many` children that reach the stop end as `stopped`, with no
 runner change. P12 misses rephrasings (the gates' reviewers still read every
-step). `ship.md`'s size budget in `tests/test_ship_command.py` moves from 18,500
+step): so that the plan gate's reviewer does, its rubric gains check 8, which
+makes a task step that needs the user, or a user-only success criterion
+missing from `## Your checks`, a blocking finding, and `/ship`'s step 3
+plan-writing prompt tells the plan writer to put such checks there. `ship.md`'s size budget in `tests/test_ship_command.py` moves from 18,500
 to 19,800 bytes, under the 20,000 compaction limit.
