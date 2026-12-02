@@ -29,6 +29,8 @@ Read by `commands/ship.md` step 7 and `references/ship-fast-finish.md` step 7 wh
   `## Plan-introduced decisions` (omitted when that list is `none`), titled
   `Plan decisions (auto-approved)` when the record has
   `- **Approved by:** /ship (auto)` and `Plan decisions` otherwise.
+- `Your questions`, only when the run took at least one open question: each
+  `Question:` ledger line, with the answer taken and how to reverse it.
 - Merge danger.
 - Review: per `agent-kit-lite:review` axis (Standards, Spec), one line on the
   findings fixed and one on the `judgement` findings left; plus the findings
