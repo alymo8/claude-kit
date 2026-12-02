@@ -113,9 +113,10 @@ every answered question and every product choice "assumed (not asked)";
 ## Stop rules
 
 These are the only reasons to stop. When one fires: write the handoff with
-the `agent-kit:handoff` skill, state the blocker and what you tried, and
-end your turn. A stop after step 5 launched the app leaves it running and
-gives its stop command.
+the `agent-kit:handoff` skill, start the stop message with
+`Stopped: <the stop rule, in a few words>; handoff at <path>.`, then state
+the blocker and what you tried, and end your turn. A stop after step 5
+launched the app leaves it running and gives its stop command.
 <!-- full-only -->
 Every stop after step 0 also states the absolute path of the
 spec to pass on the rerun, in the stop message and in the handoff: for a
@@ -128,8 +129,10 @@ the rerun, in the stop message and in the handoff.
 -->
 
 The first three stops below happen before any repository or branch exists:
-they end the run without a handoff, printing the blocker and the corrected
-invocation (for example `/ship-fast <path to an existing spec.md>`).
+they end the run without a handoff. The stop message starts with
+`Stopped: <the stop rule, in a few words>; no handoff written.`, then
+prints the blocker and the corrected invocation (for example
+`/ship-fast <path to an existing spec.md>`).
 
 - `$ARGUMENTS` is a single token ending in `.md` that names no existing
   file.
@@ -220,6 +223,10 @@ and follow it.
    that proves it is done; and its commit message, `<slug>: task N <name>`.
    No step-by-step code. Split the work along file boundaries so that
    independent tasks share no file. Commit the task list. No gate runs.
+   The task list may end with an optional `## Your checks` section, after
+   its last task: one bullet per check only the user can do, giving what to
+   run or open, the expected result, and the acceptance criterion it
+   covers. The step 9 report lists them.
 
    3b. **Decisions round.** After the task list is committed and before
    step 4: one round in the question format, in two labelled parts, then
