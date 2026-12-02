@@ -48,11 +48,15 @@ Part of `commands/ship-fast.md`, which reads this file when it reaches it. That 
    command to stop it, and the command to start it again (a background
    process ends with the session; containers keep running). Stop any other
    process the smoke run left behind.
-9. **Report.** One message: the PR link; each acceptance criterion with its
+9. **Report.** One message, starting with the status line
+   `Ready: PR #<PR> is yours to merge.` and nothing before it: the PR link; each acceptance criterion with its
    evidence; Decisions (answered, then assumed) and Assumptions; the review
    fixes; the Learnings summary from step 7; the CI result (and, for a new
    repository, that its first `main` run was red because it had no tests
-   yet); the wall-clock minutes of steps 2 to 7 (each, and in total); and
+   yet); the wall-clock minutes of steps 2 to 7 (each, and in total);
+   **Your checks**: the bullets of the task list's `## Your checks`
+   section, since the user merges this PR (none when it has no such
+   section); and
    **Try it**: the running app's URL or entry command, how to stop and
    restart it, and the worktree path.
    Do not suggest cleaning up in the report. Once the user says they have

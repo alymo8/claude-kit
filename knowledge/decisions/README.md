@@ -66,3 +66,4 @@ the next number; superseded ones are never deleted.
 | [0058](0058-directory-lite-plugin.md) | A Markdown-only agent-kit-lite plugin, generated from plugin/, is what the directory lists | accepted | 2026-11-28 |
 | [0059](0059-graphify-setup-private-by-default.md) | graphify-setup is private and code-only by default | accepted | 2026-12-01 |
 | [0060](0060-review-inputs-and-delta-check.md) | /ship review reads imported and nested rules, leaves out generated files, and adds one delta bug check | accepted | 2026-11-30 |
+| [0061](0061-ship-runs-without-midrun-waits.md) | /ship asks nothing mid-run: one stop for your checks before the merge, recommended answers to open questions, a status line first | accepted | 2026-12-01 |

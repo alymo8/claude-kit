@@ -232,3 +232,23 @@ def test_cleanup_reports_docker_disk_line():
     assert cleanup.index("docker buildx rm <slug>") < cleanup.index("docker-disk.py")
     assert "never run a prune without a" in cleanup
     assert "If the task used Docker" in cleanup[cleanup.index("never run a prune") :]
+
+
+def test_report_opens_with_ready_and_lists_your_checks():
+    step = _step(9)
+    assert "`Ready: PR #<PR> is yours to merge.`" in step
+    assert "nothing before it" in step
+    assert "**Your checks**" in step
+
+
+def test_stop_messages_start_with_a_status_line():
+    stops = " ".join(SHIP_FAST.split("## Stop rules", 1)[1].split())
+    for needle in (
+        "`Stopped: <the stop rule, in a few words>; handoff at <path>.`",
+        "`Stopped: <the stop rule, in a few words>; no handoff written.`",
+    ):
+        assert needle in stops, needle
+
+
+def test_task_list_may_end_with_your_checks():
+    assert "optional `## Your checks` section" in _step(3)

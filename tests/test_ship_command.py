@@ -380,7 +380,7 @@ def test_report_lists_review_axes():
 
 
 def test_ship_md_stays_under_its_size_budget():
-    assert len((PLUGIN / "commands" / "ship.md").read_bytes()) <= 18_500
+    assert len((PLUGIN / "commands" / "ship.md").read_bytes()) <= 19_800
 
 
 DELTA_SKIP = "Delta review: skipped (no code changed after the final review)"
@@ -415,3 +415,126 @@ def test_pr_body_and_report_carry_the_delta_review_line():
         assert needle in body, needle
     report = _step(12)
     assert "`Delta review:` line" in report
+
+
+def _invoking():
+    start = SHIP.index("Invoking `/ship`")
+    return " ".join(SHIP[start : SHIP.index("\n\n", start)].split())
+
+
+def test_open_questions_take_the_recommended_answer():
+    para = _invoking()
+    for needle in (
+        "recommended (else the simplest) answer",
+        "keeps the change reversible",
+        "`Question:` ledger line",
+        "**Your questions**",
+    ):
+        assert needle in para, needle
+
+
+def test_your_checks_is_a_stop_rule():
+    stops = " ".join(_stops().split())
+    assert "`## Your checks` section has at least one bullet" in stops
+    assert "no `Checks-passed:` trailer covers `HEAD` (step 8b)" in stops
+
+
+def test_stop_message_starts_with_a_status_line():
+    stops = " ".join(_stops().split())
+    needle = "`Stopped: <the stop rule, in a few words>; handoff at <path>.`"
+    assert needle in stops
+
+
+def test_step_8b_sits_between_green_ci_and_merge():
+    green = SHIP.index("8. **Green CI.**")
+    checks = SHIP.index("8b. **Your checks.**")
+    merge = SHIP.index("9. **Merge.**")
+    assert green < checks < merge
+    step = " ".join(SHIP[checks:merge].split())
+    for needle in (
+        "no bullet under `## Your checks`",
+        "`Checks-passed: <YYYY-MM-DD>`",
+        "touches no file (`git commit --allow-empty`)",
+        "no commit after it touches a file",
+        "`git log --format= --name-only <c>..HEAD`",
+        "--grep='^Checks-passed: ' origin/main..HEAD`",
+        "prints nothing, no trailer covers `HEAD`",
+        "every check as written in the plan, numbered",
+        "`/ship <spec> checks: all pass`",
+        "never a subagent",
+        "returns to step 8",
+        "no delta review",
+    ):
+        assert needle in step, needle
+
+
+def test_rebase_with_conflicts_drops_checks_passed_commits():
+    step = _step(9)
+    assert "resolved at least one conflict" in step
+    assert "drop every `Checks-passed:` commit" in step
+    assert "`git rebase --onto <c>^ <c>`" in step
+
+
+def test_questions_reach_the_pr_body_before_the_merge():
+    step = _step(9)
+    assert "`Question:` ledger line" in step
+    assert step.index("gh pr edit") < step.index("gh pr merge --squash")
+
+
+def test_rerun_carries_the_checks_answer():
+    front = SHIP.split("---", 2)[1]
+    hint = '"[path-to-spec.md] [checks: all pass | fail <n> <seen>]"'
+    assert f"argument-hint: {hint}" in front
+    head = " ".join(SHIP.split("## Stop rules", 1)[0].split())
+    assert "first token of `$ARGUMENTS`" in head
+    assert "`checks: all pass`" in head and "`checks: fail" in head
+    step = _step(1)
+    for needle in ("`checks:` answer", "headRefOid", "step 8b", "steps 2 to 8"):
+        assert needle in step, needle
+
+
+def test_report_opens_with_a_status_line():
+    step = _step(12)
+    for needle in (
+        "nothing before it",
+        "`Done: merged #<PR> (<short sha>), cleaned up, no questions for you.`",
+        "question(s) for you below.",
+        "first 7 characters of the squash commit",
+        "**Your questions**",
+    ):
+        assert needle in step, needle
+
+
+def test_pr_body_lists_your_questions_after_plan_decisions():
+    body = (PLUGIN / "references" / "pr-body.md").read_text(encoding="utf-8")
+    part = body.split("## /ship body", 1)[1].split("## /ship-fast body", 1)[0]
+    assert part.index("Plan decisions") < part.index("`Your questions`")
+    assert part.index("`Your questions`") < part.index("Merge danger")
+
+
+def test_plan_prompt_sends_user_only_checks_to_your_checks():
+    step = _step(3).replace(" > ", " ")
+    needle = "goes under a closing `## Your checks` section, never in a task"
+    assert needle in step
+
+
+def test_checks_jump_names_where_the_slug_comes_from():
+    assert "(`<slug>` as in step 2)" in _step(1)
+
+
+def test_checks_answer_counts_once():
+    step = " ".join(SHIP[SHIP.index("8b. **Your checks.**") :].split())
+    assert "counts once as the user's answer" in step
+
+
+def test_report_after_a_checks_jump_reads_the_pr_body():
+    step = _step(12)
+    assert "On a `checks:` jump" in step
+    assert "from the PR body" in step
+
+
+def test_adr_0061_links_its_spec():
+    name = "0061-ship-runs-without-midrun-waits.md"
+    adr = PLUGIN.parent / "knowledge" / "decisions" / name
+    spec = "docs/superpowers/specs/2026-12-01-ship-without-midrun-waits-design.md"
+    assert f"(../../{spec})" in adr.read_text(encoding="utf-8")

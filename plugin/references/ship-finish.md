@@ -4,6 +4,31 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
 
 8. **Green CI.** `gh pr checks --watch --fail-fast`. On red, repeat the step-5 fix
    loop.
+   8b. **Your checks.** If the plan has no bullet under `## Your checks`, go
+   to step 9. A `Checks-passed: <YYYY-MM-DD>` trailer covers `HEAD` when it
+   sits on a commit that touches no file (`git commit --allow-empty`) and no
+   commit after it touches a file: with `<c>` the output of
+   `git log -1 --format=%H --grep='^Checks-passed: ' origin/main..HEAD`,
+   both `git show --format= --name-only <c>` and
+   `git log --format= --name-only <c>..HEAD` print nothing. If that search
+   prints nothing, no trailer covers `HEAD`. If one covers
+   `HEAD`, go to step 9. Otherwise the Your checks stop rule fires: the stop
+   message and the handoff list every check as written in the plan,
+   numbered, plus the PR link, and say how to answer: "all pass", or the
+   numbers that fail and what was seen; after the session ends, by rerunning
+   `/ship <spec> checks: all pass` or
+   `/ship <spec> checks: fail <numbers> <what was seen>` (a rerun's
+   `checks:` answer counts once as the user's answer). When the user says all
+   pass, the main session, never a subagent, runs `git commit --allow-empty`
+   with the subject `Your checks passed` and the trailer line
+   `Checks-passed: <today>`, runs the frozen check, pushes, and returns to
+   step 8, so CI runs on the new `HEAD` before the merge. A failed check is
+   fixed like a review finding: fix, run the full suite and lint, run the
+   frozen check, push, then step 8, then step 8b again; like a CI fix, it
+   gets no delta review. The fix commit touches files, so no earlier trailer
+   covers the new `HEAD` and the stop fires again with every check. A
+   failure that needs a scope, product or behaviour decision the spec does
+   not settle is the review stop rule.
 9. **Merge.** `gh pr view --json mergeStateStatus`. If `BEHIND` or `DIRTY`:
    `git fetch origin && git rebase origin/main`, resolve every conflict (a
    conflict in `docs/superpowers/README.md`
@@ -21,9 +46,14 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
    file from the `Capture learnings` commit keeps one copy of each
    duplicate entry, and an ADR whose number `origin/main` already uses is
    renumbered to the next free one, with its file name and index row;
-   other files as before), then `git rebase --continue`, re-run
+   other files as before), then `git rebase --continue`. If that rebase
+   resolved at least one conflict, drop every `Checks-passed:` commit from
+   the branch: until `git log --format=%H --grep='^Checks-passed: '
+   origin/main..HEAD` prints nothing, run `git rebase --onto <c>^ <c>` with
+   `<c>` its first line, so step 8b stops again. Either way, re-run
    tests, run the frozen check, `git push --force-with-lease`, return to
-   step 8. Then
+   step 8. Then add each `Question:` ledger line not yet in the PR body to
+   its `Your questions` part (`gh pr edit --body-file <file>`), and run
    `gh pr merge --squash --delete-branch`. Run from a worktree this exits
    non-zero *after* merging, because it cannot check out `main` here; confirm
    with `gh pr view --json state,mergeCommit` — `MERGED` means continue, and
@@ -74,7 +104,15 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
     `feat/<slug>`; if the task used Docker,
     `docker ps -a --filter label=claude-kit.task=<slug> -q` is empty and
     `docker buildx ls` has no `<slug>`.
-12. **Report.** One message: the PR link, the squash commit on `main`, the
+12. **Report.** One message, starting with one status line and nothing
+    before it: `Done: merged #<PR> (<short sha>), cleaned up, no questions for you.`
+    or, with at least one item under Your questions,
+    `Done: merged #<PR> (<short sha>), cleaned up; <N> question(s) for you below.`
+    (`<short sha>` is the first 7 characters of the squash commit; `<N>`
+    and "no questions" count only Your questions items). Then
+    **Your questions**, when there is any: each `Question:` ledger line,
+    with the answer taken and how to reverse it. Then the PR link,
+    the squash commit on `main`, the
     verification output from step 10, whether local `main` was fast-forwarded
     (and why not, if not), the review findings you fixed (from the review
     in step 4 or step 6) and, per `agent-kit:review` axis (Standards,
@@ -85,6 +123,10 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
     <!-- full-only -->the `docker disk:` line from step 11 if the task used Docker,<!-- /full-only -->
     and anything left out and why
     (including SDD's rulings and any findings it parked or deferred).
+    On a `checks:` jump (step 1 skipped steps 2 to 8), take the review
+    findings, the `Delta review:` line, the plan decisions and Your
+    questions from the PR body, and the Learnings summary from the
+    `Capture learnings` commit (`git show`), if any.
     <!-- lite-only (agent-kit-lite only; agent-kit ignores this block)
     In agent-kit-lite, add the line
     `Spec index: not updated (needs the full agent-kit plugin).`

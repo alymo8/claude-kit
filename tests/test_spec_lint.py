@@ -408,6 +408,7 @@ def test_valid_plan_is_clean(root):
         ("", "", False, 8, "P4-spec-gated"),
         ("- Modify: `src/new.py`", "- Modify: `src/other.py`", True, 38, "P9-path"),
         ("Done.", "```bash\ngit mv a b\ngit add a\n```", True, 51, "P11-git-mv-add"),
+        ("Done.", "Ask the user to approve the icon.", True, 49, "P12-waits-on-user"),
     ],
 )
 def test_each_plan_rule_alone(root, old, new, record, line, rule):
@@ -882,6 +883,69 @@ def test_p11_message_names_src_and_dst(root):
     assert len(messages) == 1
     assert "`git add` names `old`" in messages[0]
     assert "`git add -A new ...`" in messages[0]
+
+
+P12_PHRASES = [
+    "ask the user",
+    "asks the user",
+    "wait for the user",
+    "waits for the user",
+    "wait for their",
+    "the user approves",
+    "the user confirms",
+    "the user chooses",
+    "the user picks",
+    "the user signs in",
+    "the user logs in",
+    "AskUserQuestion",
+]
+
+
+def p12(text, root):
+    return [n for n, r in plan_rules(text, root) if r == "P12-waits-on-user"]
+
+
+@pytest.mark.parametrize("phrase", P12_PHRASES)
+def test_p12_catches_each_phrase(root, phrase):
+    plan_root(root)
+    assert p12(PLAN.replace("Done.", f"Then {phrase.upper()} here."), root) == [49]
+
+
+def test_p12_message(root):
+    plan_root(root)
+    text = PLAN.replace("Done.", "Ask the user to approve the icon.")
+    found = [m for _, r, m in sl.lint_plan(text, root) if r == "P12-waits-on-user"]
+    assert found == ["step waits for the user; move it to '## Your checks'"]
+
+
+def test_p12_your_checks_section_is_skipped(root):
+    plan_root(root)
+    text = PLAN + "\n## Your checks\n\n- Ask the user to approve the icon.\n"
+    assert p12(text, root) == []
+
+
+def test_p12_text_outside_tasks_is_skipped(root):
+    plan_root(root)
+    text = PLAN.replace("Build the thing.", "Build it; ask the user later.")
+    assert p12(text, root) == []
+
+
+def test_p12_code_span_is_skipped(root):
+    plan_root(root)
+    text = PLAN.replace("Done.", "Write `ask the user` into the file.")
+    assert p12(text, root) == []
+
+
+def test_p12_code_fence_is_skipped(root):
+    plan_root(root)
+    text = PLAN.replace("Done.", "```text\nAsk the user to approve the icon.\n```")
+    assert p12(text, root) == []
+
+
+def test_p12_needs_whole_words(root):
+    plan_root(root)
+    text = PLAN.replace("Done.", "Unmask the user list; task the user table.")
+    assert p12(text, root) == []
 
 
 AREAS = [

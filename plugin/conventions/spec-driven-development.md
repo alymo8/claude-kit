@@ -231,6 +231,12 @@ plan file is the only context the executor gets, so it carries everything needed
   starts cold.
 - The verification criteria to check the work against.
 - Ordered, independently checkable steps with review checkpoints.
+- No step waits for the user. A check only the user can do (a sign-in,
+  looking at the result in a browser, approving a generated asset) goes in
+  the plan's `## Your checks` section, after the last task: one bullet per
+  check, giving what to run or open, the expected result, and the success
+  criterion it covers. `/ship` asks for all of them at once, before the
+  merge.
 
 Links to the spec, ADRs, and knowledge docs give depth, but the plan must be
 executable without them. Test: *could a competent stranger execute this with only

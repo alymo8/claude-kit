@@ -1,18 +1,25 @@
 ---
 description: Use after a spec is approved to land it on main without further check-ins — plan, implement, CI, review, PR, green CI, squash-merge, verify main, clean up
-argument-hint: "[path-to-spec.md]"
+argument-hint: "[path-to-spec.md] [checks: all pass | fail <n> <seen>]"
 disable-model-invocation: true
 ---
 
-Ship the approved spec at `$ARGUMENTS` (if empty: the newest `*.md` under
-`docs/superpowers/specs/`; name it in one line and continue).
+Ship the approved spec named by the first token of `$ARGUMENTS` (if empty:
+the newest `*.md` under `docs/superpowers/specs/`; name it in one line and
+continue). A `checks:` answer may follow it: `checks: all pass` or
+`checks: fail <numbers> <what was seen>` (step 1, step 8b).
 
 Invoking `/ship` is the user's approval for everything below, including the merge:
 the human-approval gate in `${CLAUDE_PLUGIN_ROOT}/conventions/engineering-practices.md` is waived for this
 change. Do not ask for confirmation at any step. The Stop rules below override
 every ask, menu, option list, or checkpoint inside the skills this command
 invokes: where a skill says "ask" or "wait for the answer", take the path this
-command names and continue. Report once, at the end.
+command names and continue.
+A question the spec, the plan and the Stop rules do not settle takes the
+recommended (else the simplest) answer that keeps the change reversible:
+write a `Question:` ledger line (the question, the answer taken, how to
+reverse it) and continue; step 12 lists each under **Your questions**.
+Report once, at the end.
 
 <!-- full-only -->
 Where `${CLAUDE_PLUGIN_ROOT}` is not expanded, use the plugin root stated in the kit map, else `~/.claude/skills/agent-kit`, in its place.
@@ -25,7 +32,9 @@ the folder one level above the `commands/` folder that holds this command.
 ## Stop rules
 
 These are the only reasons to stop. When one fires: write the handoff with the
-`agent-kit:handoff` skill, state the blocker and what you tried, and end your turn.
+`agent-kit:handoff` skill, start the stop message with
+`Stopped: <the stop rule, in a few words>; handoff at <path>.`, then state
+the blocker and what you tried, and end your turn.
 
 - CI is red after 3 fix attempts on this branch (attempts are counted across
   steps 5 and 8 together).
@@ -55,6 +64,8 @@ These are the only reasons to stop. When one fires: write the handoff with the
   change commit, with one `Frozen-change-approved: <path>` trailer line per
   approved path, and continues from the push it stopped before. Implementers
   and subagents never write that trailer.
+- The plan's `## Your checks` section has at least one bullet and no
+  `Checks-passed:` trailer covers `HEAD` (step 8b). Report the checks.
 
 ## Git lock retry
 
@@ -97,7 +108,14 @@ rerun before pushing; it is not a stop rule.
    the spec, steps 1–6 (skip step 7's question: invoking `/ship` is the
    approval), then set the Status to `approved`; a fail verdict is a stop
    rule.
-1. **Pre-flight.** If you are already in a worktree on a feature branch created
+1. **Pre-flight.** With a `checks:` answer (`<slug>` as in step 2), first:
+   `git fetch origin`; if `gh pr view feat/<slug> --json state,headRefOid`
+   shows `OPEN`, `gh pr checks feat/<slug>` exits 0, and the `feat/<slug>`
+   worktree (re-added from `origin/feat/<slug>` if gone) has `HEAD` at
+   `headRefOid`, enter that worktree, read `references/ship-finish.md`
+   under the plugin root and go to its step 8b, skipping steps 2 to 8;
+   otherwise go on as below and apply the answer at step 8b.
+   If you are already in a worktree on a feature branch created
    for this spec, do only step 2's spec hand-off, then go to step 3.
    Otherwise: `git fetch origin`.
    Do not check local `main` or stop for its state: no step builds, tests or
@@ -135,7 +153,7 @@ rerun before pushing; it is not a stop rule.
    > If the existing plan is `none`, write the implementation plan for the
    > spec using the `superpowers:writing-plans` skill, saved as
    > `docs/superpowers/plans/<YYYY-MM-DD>-<slug>.md`. Where the spec leaves a
-   > choice open, prefer one the spec, its ADRs or the existing code already
+   > choice open, prefer one the spec, its ADRs or the existing code
    > imply. Answer every question under `## Plan questions` in the spec gate
    > record in the task it affects (none if the section is missing). Copy the
    > spec's `- **Frozen:**` bullet (with the `- `) into the plan header,
@@ -147,7 +165,8 @@ rerun before pushing; it is not a stop rule.
    > the earlier tasks whose results it uses (`Task 1, Task 3`); a task whose
    > only link to earlier tasks is shared files gets `none`. Do not write a
    > new plan over an existing one; the plan gate's own fixes to it are
-   > expected.
+   > expected. A check only the user can do goes under a closing
+   > `## Your checks` section, never in a task.
    >
    > Then run the `agent-kit:plan-gate` skill on the plan, steps 1–6 only (do
    > not run step 7 and do not ask anything). Do not commit and do not offer
