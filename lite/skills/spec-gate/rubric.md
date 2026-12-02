@@ -55,6 +55,14 @@ never edit the spec.
    `minor` finding. Its fix is to add the bullet with those paths, or a
    Decisions entry saying why nothing is frozen.
 
+10. **Build-time choices.** Find any requirement that leaves a choice for
+    the user to make while the feature is built, such as approving a
+    generated asset (icon, image, copy), picking a name, colour or wording,
+    or "the user decides during implementation". Each one is a `blocking`
+    finding of class `open-what`. Its **Fix** settles the choice in the
+    spec or, when it can only be judged on the built result, turns it into
+    a check under the plan's `## Your checks` section.
+
 ## Severity
 
 - `blocking`: only when the finding fits one of these six classes, named in
@@ -67,7 +75,8 @@ never edit the spec.
      behaviour is untrue.
   4. `uncheckable`: a success criterion has no objective check.
   5. `open-what`: a question about *what* to build (behaviour, scope,
-     interface, data) that the spec does not answer.
+     interface, data) that the spec does not answer, including a choice
+     deferred to the build (check 10).
   6. `too-large`: check 6 (scope size) fires; the finding proposes the split.
 - `plan`: a *how* question the plan can settle without changing what gets
   built. Test: if two implementers answered it differently, would both still
