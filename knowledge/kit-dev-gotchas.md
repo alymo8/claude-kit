@@ -78,6 +78,11 @@ Things that cost time in past runs and are not obvious from the code.
 - Measure a tracked file's size with `git show HEAD:<path> | wc -c`, not
   `wc -c <path>`: the working copy is checked out with CRLF and reads a
   few hundred bytes larger than the stored LF file.
+- Since v1.5.0, `plugin/commands/ship.md` sits within about 10 bytes of
+  its 19,800-byte budget in `tests/test_ship_command.py`. An edit that adds
+  text there must trim nearby wording or raise the budget (it must stay
+  under the 20,000-byte hard limit), or move the text to
+  `plugin/references/ship-finish.md`.
 - Appending to a CRLF file with a bash heredoc mixes line endings, and
   `ruff format --check` then flags the file. Run `ruff format <file>`.
 - Git before 2.32 ignores `GIT_CONFIG_GLOBAL`, so a test that hides the
@@ -247,6 +252,10 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   `python scripts/build-lite.py`, then grep the line in `lite/`.
 - An inline block opens and closes on one line; a block that opens
   mid-line and closes on the next is a build error. Join the lines.
+- `python scripts/build-lite.py` rewrites every `lite/` file with LF
+  endings, so all of them show as modified. Stage only the files
+  `git diff --ignore-cr-at-eol --name-only -- lite` lists, commit, then
+  `git checkout -- lite`; never `git add lite` wholesale.
 
 ## Main checkout
 

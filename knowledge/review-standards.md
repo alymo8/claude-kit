@@ -1,7 +1,7 @@
 ---
 title: Review standards
 status: stable
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 sources: []
 ---
 
@@ -51,3 +51,7 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
   run on both branches ("Either way: commit, ..."). A closing sentence
   placed after the else clause reads as part of it, so the skip path never
   pushes.
+- When a spec, ADR or instruction file names another step, skill or
+  reviewer as the backstop for a check ("the plan gate's reviewer still
+  reads every step"), that component's own instructions must ask it to do
+  the check; otherwise the backstop does not exist.
