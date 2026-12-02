@@ -52,6 +52,7 @@
 | Date | Plan | Status |
 |---|---|---|
 | 2026-12-01 | [graphify-setup skill Implementation Plan](plans/2026-12-01-graphify-setup.md) | approved |
+| 2026-12-01 | [`/ship` asks nothing mid-run Implementation Plan](plans/2026-12-01-ship-without-midrun-waits.md) | approved |
 | 2026-11-30 | [Review inputs and delta check Implementation Plan](plans/2026-11-30-review-inputs-and-delta-check.md) | approved |
 | 2026-11-28 | [agent-kit-lite Implementation Plan](plans/2026-11-28-directory-lite.md) | approved |
 | 2026-11-24 | [Directory-ready plugin Implementation Plan](plans/2026-11-24-directory-ready.md) | approved |
