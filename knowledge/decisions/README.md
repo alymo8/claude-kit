@@ -24,7 +24,7 @@ the next number; superseded ones are never deleted.
 | [0016](0016-plan-gate-signs-off-on-new-decisions-only.md) | A plan gate, with sign-off only on decisions the plan adds | accepted; amended by 0036 | 2026-09-30 |
 | [0017](0017-parallel-plan-tasks.md) | Independent plan tasks run as concurrent subagents | accepted; amended by 0037 | 2026-10-01 |
 | [0018](0018-ship-many-headless-children.md) | `/ship-many` runs independent specs as headless `/ship` children | accepted | 2026-10-01 |
-| [0019](0019-spec-grill-opt-in.md) | An opt-in grill runs between the design and the spec | superseded by 0062 | 2026-10-01 |
+| [0019](0019-spec-grill-opt-in.md) | An opt-in grill runs between the design and the spec | superseded by 0063 | 2026-10-01 |
 | [0020](0020-gates-end-with-verification.md) | Gates end with a verification round; blocking is a fixed set of classes | accepted | 2026-10-02 |
 | [0021](0021-ship-fast-skips-gates.md) | `/ship-fast` takes a POC spec to a PR with no gates | accepted; amended by 0022 | 2026-10-06 |
 | [0022](0022-ship-fast-user-driven-spec.md) | `/ship-fast` interviews the user for the spec and asks product decisions | accepted | 2026-10-07 |
@@ -67,4 +67,5 @@ the next number; superseded ones are never deleted.
 | [0059](0059-graphify-setup-private-by-default.md) | graphify-setup is private and code-only by default | accepted | 2026-12-01 |
 | [0060](0060-review-inputs-and-delta-check.md) | /ship review reads imported and nested rules, leaves out generated files, and adds one delta bug check | accepted | 2026-11-30 |
 | [0061](0061-ship-runs-without-midrun-waits.md) | /ship asks nothing mid-run: one stop for your checks before the merge, recommended answers to open questions, a status line first | accepted | 2026-12-01 |
-| [0062](0062-grill-and-teach-from-mattpocock-skills.md) | Grilling and teaching come from mattpocock/skills, not the kit | accepted | 2026-12-04 |
+| [0062](0062-executable-criteria-and-behaviour-evals.md) | Success criteria are a table of executable checks, written first, with behaviour evals for prompt changes | accepted | 2026-12-03 |
+| [0063](0063-grill-and-teach-from-mattpocock-skills.md) | Grilling and teaching come from mattpocock/skills, not the kit | accepted | 2026-12-04 |

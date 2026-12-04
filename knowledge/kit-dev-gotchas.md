@@ -78,11 +78,22 @@ Things that cost time in past runs and are not obvious from the code.
 - Measure a tracked file's size with `git show HEAD:<path> | wc -c`, not
   `wc -c <path>`: the working copy is checked out with CRLF and reads a
   few hundred bytes larger than the stored LF file.
-- Since v1.5.0, `plugin/commands/ship.md` sits within about 10 bytes of
-  its 19,800-byte budget in `tests/test_ship_command.py`. An edit that adds
-  text there must trim nearby wording or raise the budget (it must stay
-  under the 20,000-byte hard limit), or move the text to
-  `plugin/references/ship-finish.md`.
+- Since v1.6.0, `plugin/commands/ship.md` sits within 2 bytes of its
+  19,800-byte budget in `tests/test_ship_command.py`, which measures the
+  CRLF working copy (about 300 bytes more than the LF blob CI sees). An
+  edit that adds text there must trim nearby wording or raise the budget
+  (it must stay under the 20,000-byte hard limit), or move the text to
+  `plugin/references/ship-finish.md` or `plugin/references/eval-rows.md`.
+- `claude plugin eval` refuses the git bundled with Git Bash (2.30). Put
+  a newer git first on `PATH` for the run, e.g.
+  `PATH="$HOME/scoop/apps/git/current/cmd:$PATH" claude plugin eval plugin
+  --case "plan-gate-checks-first*" --no-publish --trust-plugin --scaffold
+  --ablation none --output-dir <scratchpad>/eval`. That suite takes about
+  4 minutes and $1.20 for its 6 runs.
+- A Python script that rewrites a Markdown file must open it with
+  `encoding="utf-8"` (and `newline=""` to keep CRLF): the Windows default
+  is cp1252, which fails mid-write on the rubrics' non-ASCII characters
+  and leaves the file truncated.
 - Appending to a CRLF file with a bash heredoc mixes line endings, and
   `ruff format --check` then flags the file. Run `ruff format <file>`.
 - Git before 2.32 ignores `GIT_CONFIG_GLOBAL`, so a test that hides the

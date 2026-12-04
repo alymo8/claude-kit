@@ -224,6 +224,7 @@ it to `vibe`, `codex` or `cursor` for the hooks it runs.
 | `CLAUDE_KIT_PRECOMPACT` | on | `0` stops steering the compaction summary toward dead ends and open problems |
 | `CLAUDE_KIT_KIT_MAP` | on | `0` stops injecting the kit map |
 | `CLAUDE_KIT_WORKSPACE_RULES` | on | `0` stops injecting the workspace rules in repos outside the kit folder |
+| `CLAUDE_KIT_EVAL_MAX_USD` | unset | a number of US dollars: `/ship` passes it to `claude plugin eval` as `--max-cost-usd`, a hard cost ceiling for each eval row it runs |
 | `CLAUDE_KIT_NUDGE_AT` | 300000 | context tokens at which the first `/handoff` nudge fires |
 | `CLAUDE_KIT_NUDGE_STEP` | 100000 | tokens between later nudges |
 

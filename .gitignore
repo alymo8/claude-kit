@@ -35,5 +35,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
+# claude plugin eval's default results folder, for eval runs made by hand
+plugin/evals/results/
+
 # Rendered spec/plan views are local only (see CLAUDE.md)
 docs/superpowers/**/*.html

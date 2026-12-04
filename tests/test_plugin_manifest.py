@@ -151,7 +151,7 @@ def test_handoff_command_has_focus_skills_and_redaction():
 
 
 def test_grill_and_teach_are_gone():
-    # ADR 0062: mattpocock/skills provides grilling and teach.
+    # ADR 0063: mattpocock/skills provides grilling and teach.
     assert not (PLUGIN / "skills" / "grill").exists()
     assert not (PLUGIN / "skills" / "teach").exists()
     assert not (PLUGIN / "hooks" / "grill_inject.py").exists()

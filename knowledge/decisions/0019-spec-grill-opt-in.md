@@ -1,6 +1,6 @@
 # ADR 0019: An opt-in grill runs between the design and the spec
 
-- **Status:** superseded by [ADR 0062](0062-grill-and-teach-from-mattpocock-skills.md)
+- **Status:** superseded by [ADR 0063](0063-grill-and-teach-from-mattpocock-skills.md)
 - **Date:** 2026-10-01
 
 ## Context

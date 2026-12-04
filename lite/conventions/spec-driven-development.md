@@ -60,7 +60,10 @@ A good spec answers, in roughly this order:
 - **Scope** — what is in, and (just as important) what is deliberately **out**.
 - **Structure / design** — the shape of the solution.
 - **Decisions** — the choices made and the alternatives rejected, with reasons.
-- **Success criteria** — how we will know it is done and correct.
+- **Success criteria** — how we will know it is done and correct. From
+  2026-12-04, one table with the header
+  `| # | Criterion | Check | Command | Pass | When |`; see
+  [Executable checks](#executable-checks).
 - **Frozen** (optional) — see [Frozen files](#frozen-files).
 
 ## Spec gate
@@ -137,6 +140,64 @@ the open items go to the user as questions. The gate writes
 either makes the record stale. Under `/ship`, `/ship` approves a
 `pass-with-decisions` itself unless a decision is irreversible, and a `fail`
 stops the run.
+
+## Executable checks
+
+For specs dated 2026-12-04 or later, `## Success criteria` is one table
+(prose may come before or after it), and the linter's `L7-table` rule checks
+it ([ADR 0062](https://github.com/alymo8/claude-kit/blob/main/knowledge/decisions/0062-executable-criteria-and-behaviour-evals.md)):
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+
+- **#**: 1, 2, 3 in order; plans and reviews cite criteria by it.
+- **Check**: `test` (a unit or integration test), `eval` (a
+  `claude plugin eval` case: the behaviour of a skill, command or hook),
+  `measure` (a number from a command against a threshold), `ui` (a browser
+  test, screenshot comparison, accessibility or performance budget),
+  `judge` (an LLM grading against a rubric file named in Command) or
+  `manual` (only a person can do it; with When `before merge` it becomes a
+  bullet under the plan's `## Your checks`).
+- **Command**: a backticked command, except for `manual`, which says what
+  to open or do.
+- **Pass**: an exit code, an expected output, or a number with a
+  comparison; for `eval` always `all runs pass (threshold 1.0)`.
+- **When**: `before merge`, or `after merge:` and its trigger
+  (`after merge: after 3 /ship runs`, `after merge: on 2027-01-15`). Until
+  the follow-up ledger exists, plans do not check `after merge` rows, and
+  `/ship` lists them in the PR body under **After-merge checks**.
+
+**Checks first.** The plan's Task 1 creates every check the `before merge`
+rows name that does not exist yet, runs them and states that they fail;
+later tasks make them pass. The plan gate blocks a plan without this.
+
+**Frozen by default.** The eval cases and test files a `before merge` row
+runs go in the `- **Frozen:**` bullet, or `## Decisions` says why not. The
+spec gate blocks an unfrozen eval case.
+
+**When to use `eval`.** A spec that changes a skill, command or hook of a
+plugin (`skills/**/SKILL.md`, `skills/**/*.md`, `commands/*.md` or
+`hooks/**` under a folder holding `.claude-plugin/plugin.json`) has at least
+one `before merge` `eval` row of the feature's core behaviour, or a
+`## Decisions` entry starting `No eval:` with the reason (lint rule
+`L10-eval-row`). Other criteria use the cheaper types.
+
+## Behaviour evals
+
+- Cases live in `<plugin root>/evals/<case>/`: `prompt.md` or `case.yaml`,
+  plus `graders/` (or graders inside `case.yaml`). Run them with
+  `claude plugin eval <plugin root>`.
+- Each case runs 3 times and every run must pass (the tool's defaults). An
+  eval that passes only sometimes is a failure to fix in the prompt or the
+  eval.
+- Anything touching GitHub runs against a local bare repository, with `gh`
+  replaced by a stub on `PATH`.
+- Always pass `--no-publish`: the report would otherwise be published to
+  claude.ai, and transcripts can hold repository content.
+- Evals cover a command's steps in parts, never a full end-to-end `/ship`.
+- `/ship` runs every `before merge` `eval` row before each push it makes
+  and stops when it cannot run one (`references/eval-rows.md` under the
+  plugin root).
 
 ## Frozen files
 

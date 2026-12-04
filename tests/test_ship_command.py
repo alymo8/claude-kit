@@ -1,6 +1,6 @@
 import re
 
-from helpers import PLUGIN, command_text
+from helpers import PLUGIN, REPO, command_text
 
 SHIP = command_text("ship")
 
@@ -538,3 +538,56 @@ def test_adr_0061_links_its_spec():
     adr = PLUGIN.parent / "knowledge" / "decisions" / name
     spec = "docs/superpowers/specs/2026-12-01-ship-without-midrun-waits-design.md"
     assert f"(../../{spec})" in adr.read_text(encoding="utf-8")
+
+
+EVAL_ROWS = PLUGIN / "references" / "eval-rows.md"
+
+
+def test_step_5_runs_eval_rows_before_each_push():
+    step = _step(5)
+    assert "references/eval-rows.md" in step
+    assert "steps 5 to 9" in step
+
+
+def test_eval_rows_reference_names_the_run_rules():
+    text = " ".join(EVAL_ROWS.read_text(encoding="utf-8").split())
+    for needle in (
+        "--no-publish",
+        "--trust-plugin",
+        "--ablation none",
+        "--scaffold",
+        "--output-dir",
+        "--report",
+        "CLAUDE_KIT_EVAL_MAX_USD",
+        "`Eval-passed: <row #> <HEAD_SHA>`",
+        "`git diff --name-only <sha> HEAD`",
+        "`Eval-fix: <row #> <attempt> <HEAD_SHA>`",
+        "`Stopped: eval rows below threshold after 3 fix attempts`",
+        "`Stopped: eval rows could not run (no plugin root)`",
+        "(threshold below 1.0 or fewer than 3 runs)",
+        "separate from the CI counter",
+    ):
+        assert needle in text, needle
+    assert "Evals not run" not in text
+
+
+def test_eval_rows_is_a_stop_rule():
+    stops = " ".join(_stops().split())
+    assert (
+        "Eval rows could not run, or stay below threshold after 3 fix attempts "
+        "(see `references/eval-rows.md`)."
+    ) in stops
+    assert "These are the only reasons to stop" in stops
+
+
+def test_pr_body_lists_after_merge_checks():
+    body = (PLUGIN / "references" / "pr-body.md").read_text(encoding="utf-8")
+    ship = body.split("## /ship body, in this order", 1)[1]
+    ship = ship.split("## /ship-fast body", 1)[0]
+    assert "**After-merge checks**" in ship
+    assert ship.index("**After-merge checks**") < ship.index("Verification")
+
+
+def test_gitignore_ignores_eval_results():
+    lines = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "plugin/evals/results/" in lines

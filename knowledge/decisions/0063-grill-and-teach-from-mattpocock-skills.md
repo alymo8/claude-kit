@@ -1,4 +1,4 @@
-# ADR 0062: Grilling and teaching come from mattpocock/skills, not the kit
+# ADR 0063: Grilling and teaching come from mattpocock/skills, not the kit
 
 - **Status:** accepted
 - **Date:** 2026-12-04

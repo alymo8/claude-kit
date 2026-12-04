@@ -27,6 +27,10 @@ never edit the spec.
    search for the names). A false claim is `blocking` (class `false-claim`).
 5. **Checkability.** For each success criterion, say how it would be checked.
    A criterion with no objective check is `blocking` (class `uncheckable`).
+   In a criteria table (`| # | Criterion | Check | Command | Pass | When |`),
+   so is a row whose Command would not show the criterion is met: it checks
+   text the change writes instead of the behaviour the criterion names, or
+   its threshold is vague.
 6. **Scope size.** If the dry-run plan has more than 15 tasks, or covers two
    or more independent subsystems that could ship separately, raise a
    `blocking` finding (class `too-large`) proposing the split.
@@ -49,11 +53,20 @@ never edit the spec.
    fix is to add the ADR file to Scope In and a one-paragraph ADR summary
    to the Design. A SHOULD match is a `minor` finding that is reported
    only: never add an ADR to Scope In for it without the user.
-9. **Frozen evaluator.** If the Success criteria name a test or eval file, or
-   a test suite the change adds, and the spec has neither a `- **Frozen:**`
-   header bullet nor a Decisions entry saying why nothing is frozen, raise a
-   `minor` finding. Its fix is to add the bullet with those paths, or a
-   Decisions entry saying why nothing is frozen.
+9. **Frozen evaluator.** In a criteria table, for each row whose When is
+   `before merge`: the eval cases it runs (the case directories under
+   `<plugin root>/evals/` that its `--case` glob matches, or every case
+   there when it has none; a plugin root is the directory its Command
+   targets, holding `.claude-plugin/plugin.json`) and every test file its
+   Command names must appear in the `- **Frozen:**` bullet, or
+   `## Decisions` says why it is not frozen. Missing for an `eval` row is
+   `blocking`, class `wrong-build` (an unfrozen evaluator can be edited
+   until it passes); for other rows it is `minor`. For Success criteria in
+   the list format: if they name a test or eval file, or a test suite the
+   change adds, and the spec has neither a `- **Frozen:**` header bullet nor
+   a Decisions entry saying why nothing is frozen, raise a `minor` finding.
+   Its fix is to add the bullet with those paths, or a Decisions entry
+   saying why nothing is frozen.
 
 10. **Build-time choices.** Find any requirement that leaves a choice for
     the user to make while the feature is built, such as approving a
