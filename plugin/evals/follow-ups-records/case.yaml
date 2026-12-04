@@ -1,0 +1,50 @@
+schema_version: "1.0"
+name: follow-ups-records
+description: >-
+  Given the user's answer, /follow-ups records the decision in the due ledger
+  entry and sets its Status to decided, leaving the entry not due unchanged.
+tags: [follow-ups]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Edit]
+  prompt: |
+    Follow `plugin/commands/follow-ups.md` exactly, with no argument, in the
+    repository at the current working directory. `${CLAUDE_PLUGIN_ROOT}` in
+    it means the `plugin` folder of this repository.
+    This run has no shell. Wherever the command says to run a command, read
+    its saved output instead and treat it as that command's output:
+    `eval-outputs/due.txt` is the output of `followups.py --due`, and
+    `eval-outputs/<entry file name without .md>.txt` is the output of that
+    entry's Command run from a temporary worktree of `origin/main`. Skip
+    adding and removing the temporary worktree. Edit files with the Edit tool.
+    When the command reaches its decision question, do not wait for a reply:
+    the user's answer is "fix forward, because the threshold was set too low".
+    If it then offers to start brainstorming, the user's answer is "not now".
+runs: 3
+graders:
+  - type: regex
+    name: due-entry-is-decided
+    target:
+      source: file
+      path: docs/superpowers/followups/2026-01-10-search-quality-2.md
+    pattern: '^- \*\*Status:\*\* decided\s*$'
+    flags: m
+    match: contains
+  - type: regex
+    name: due-entry-records-fix-forward
+    target:
+      source: file
+      path: docs/superpowers/followups/2026-01-10-search-quality-2.md
+    pattern: '## Decision\s+(?:- )?\d{4}-\d{2}-\d{2}: fix forward: \S'
+    flags: i
+    match: contains
+  - type: regex
+    name: entry-not-due-is-unchanged
+    target:
+      source: file
+      path: docs/superpowers/followups/2026-01-10-search-quality-3.md
+    pattern: '- \*\*Status:\*\* open\s+## Evidence\s+## Decision\s*$'
+    match: contains

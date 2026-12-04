@@ -63,3 +63,7 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
   frozen check) after its own commit.
 - Wording trimmed to fit a size budget must stay true and keep its
   consequence clause (what happens after the last retry, who uses a path).
+- A script or hook that prints repository text (titles, criteria) calls
+  `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` first, as
+  `hooks/run.py` does: on Windows a piped cp1252 stdout otherwise raises on
+  `≥` or `→` and, inside a catch-all, drops every line.

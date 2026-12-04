@@ -69,3 +69,4 @@ the next number; superseded ones are never deleted.
 | [0061](0061-ship-runs-without-midrun-waits.md) | /ship asks nothing mid-run: one stop for your checks before the merge, recommended answers to open questions, a status line first | accepted | 2026-12-01 |
 | [0062](0062-executable-criteria-and-behaviour-evals.md) | Success criteria are a table of executable checks, written first, with behaviour evals for prompt changes | accepted | 2026-12-03 |
 | [0063](0063-grill-and-teach-from-mattpocock-skills.md) | Grilling and teaching come from mattpocock/skills, not the kit | accepted | 2026-12-04 |
+| [0064](0064-follow-up-ledger.md) | after merge checks get a committed follow-up ledger and one keep, fix forward or simplify decision | accepted | 2026-12-04 |

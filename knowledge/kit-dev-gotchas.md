@@ -234,7 +234,8 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   `test_real_hooks_json_commands` in `tests/test_run_hooks.py` also pins
   the SessionStart command count; adding or removing a SessionStart hook
   changes it too.
-- Adding or removing a skill also changes hand-kept lists: `len(kit)` in
+- Adding or removing a skill, or a command (each command gets a wrapper skill
+  under `plugin/agent-skills/`), changes hand-kept lists: `len(kit)` in
   `tests/test_vibe_plugin.py`, and, for a lite skill, `SKILLS` in
   `scripts/build-lite.py`, `LITE_SKILLS` in `tests/test_lite_build.py`,
   `SKILL_NAMES` in `tests/test_lite_markers.py` and the skills line in

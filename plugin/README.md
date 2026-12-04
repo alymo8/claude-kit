@@ -43,6 +43,7 @@ blocks your work. The `CLAUDE_KIT_*` switches named below turn a hook off or on.
 | SessionStart | `hooks/kit_map_inject.py` | the playbook table in this plugin's `./conventions/README.md` | nothing | the plugin root and the absolute path of each playbook (off with `CLAUDE_KIT_KIT_MAP=0`) |
 | SessionStart | `hooks/workspace_rules_inject.py` | `rules.md` in this plugin, `CLAUDE_PROJECT_DIR` or the event's `cwd`, and `git rev-parse --git-common-dir` | nothing | the workspace rules as session context when the project is outside a kit checkout (off with `CLAUDE_KIT_WORKSPACE_RULES=0`) |
 | SessionStart (startup, clear) | `hooks/handoff_inject.py` | `.claude/handoffs/<branch>.md` in the current repo and `git` branch state | nothing | the current branch's handoff when it is under seven days old, else one line naming fresh handoffs for other branches, or nothing |
+| SessionStart (startup, clear) | `hooks/followups_due.py` | the follow-up ledger entries in `docs/superpowers/followups/` of the current repo and git history on its default branch's local remote-tracking ref (no fetch) | nothing | the entries whose trigger has fired, and any with an unreadable trigger, with a pointer to `/follow-ups`, or nothing |
 | PreCompact | `hooks/precompact_keep.py` | `CLAUDE_KIT_PRECOMPACT` | nothing | one instruction for the compaction summary (off with `CLAUDE_KIT_PRECOMPACT=0`) |
 | SessionEnd | `hooks/handoff_snapshot.py` | the tail of the session transcript (your last few prompts), `git` status, log and upstream, and the open PR's URL through `gh pr view` | creates `.claude/handoffs/<branch>.md` (with your last few prompts), or replaces only its State section; writes a `.gitignore` of `*` in `.claude/handoffs/` so handoffs stay out of git | nothing, except errors |
 | Stop | `scripts/spec-index.py` | the specs and plans under `$CLAUDE_PROJECT_DIR/docs/superpowers/` (else the current folder's) | `docs/superpowers/README.md`, only when its content changed and it carries the generated marker | nothing, except errors |
@@ -62,7 +63,10 @@ and the spec and plan gates run `git`, `gh`, `python` (the scripts in
 branches and worktrees, commit, push branches to your `origin` remote and open
 pull requests; `/ship` and `/ship-many` also merge them (squash-merge on
 `main`). `/ship-many` starts one headless `claude -p` session per spec
-(`scripts/ship-child.py`). `/new-project` and `/adopt-conventions` write files
+(`scripts/ship-child.py`). `/follow-ups` runs `scripts/followups.py` and
+each due ledger entry's Command in a temporary worktree of the default branch,
+and edits only the ledger files under `docs/superpowers/followups/`; it commits
+nothing unless you ask. `/new-project` and `/adopt-conventions` write files
 into the folder you choose, and `install.py` (run by hand from a checkout)
 creates a link in your skills folder (none when the plugin came from the
 marketplace) and edits your settings file for the status line; with

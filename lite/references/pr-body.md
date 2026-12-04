@@ -41,8 +41,10 @@ Read by `commands/ship.md` step 7 and `references/ship-fast-finish.md` step 7 wh
   Critical or Important ones that could not be verified, marked `unverified`.
 - Hardening proposals.
 - **After-merge checks**, only when the spec's criteria table has rows whose
-  When starts with `after merge`: one line per row, `#<row>: <criterion>
-  (<trigger>)`, the trigger being the text after `after merge:`.
+  When starts with `after merge`: first write and push one follow-up ledger
+  entry per row by `references/followups.md`; then one line per row,
+  `#<row>: <criterion> (<trigger>) → <entry path>`, the trigger being the
+  text after `after merge:`.
 - Verification: the exact commands and their results.
 - The attribution line the session requires.
 

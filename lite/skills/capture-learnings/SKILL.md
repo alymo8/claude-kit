@@ -50,6 +50,11 @@ build them only on a yes, as a separate commit with its tests.
    | A decision with alternatives that a later change could reopen | A new ADR under `knowledge/decisions/`, in the format of the repo's `knowledge/decisions/0000-template.md` (else its `knowledge/decisions/README.md`, else its newest ADR), numbered one above the highest number in `knowledge/decisions/` on either HEAD or `origin/main`. If `knowledge/decisions/README.md` has an index table, add the ADR's index row. |
    | A preference about how Claude should work that holds beyond this repo | Auto-memory: the session's memory directory and its `MEMORY.md` index, following the session's memory instructions. Never a tracked file. |
 
+   A pending check that is an `after merge` row of the feature's spec is
+   not a learning to route: write no auto-memory note for it; its follow-up
+   ledger entry under `docs/superpowers/followups/` (written by `/ship`) is
+   the record.
+
    Fallbacks:
    - No root `CLAUDE.md`: create it holding only the new entries under
      their headings.
@@ -105,6 +110,11 @@ build them only on a yes, as a separate commit with its tests.
        wording. When the feature contradicts the memory's main fact, rewrite
        the fact. Delete the file and its `MEMORY.md` line only when nothing
        in it stays true.
+       An open item that matches a follow-up ledger entry under
+       `docs/superpowers/followups/` (same spec and criterion) is not
+       resolved by the merge: rewrite it in place as
+       `tracked in docs/superpowers/followups/<file>`, and word its
+       `MEMORY.md` line the same way.
      - `type: feedback` and `type: user`: never edit or delete; a code
        change does not invalidate a preference. If the diff seems to
        conflict with one, add the summary line

@@ -120,13 +120,15 @@ Part of `commands/ship.md`, which reads this file when it reaches it. That comma
     `Delta review:` line from step 6 with its left findings, the
     `Plan decisions (auto-approved)` (or `Plan decisions`) list from step 7, if
     any, the Learnings summary from step 7,
+    the `Follow-ups:` line from step 7 (`Follow-ups: <n> entries written`, or `Follow-ups: none`),
     <!-- full-only -->the `docker disk:` line from step 11 if the task used Docker,<!-- /full-only -->
     and anything left out and why
     (including SDD's rulings and any findings it parked or deferred).
     On a `checks:` jump (step 1 skipped steps 2 to 8), take the review
-    findings, the `Delta review:` line, the plan decisions and Your
-    questions from the PR body, and the Learnings summary from the
-    `Capture learnings` commit (`git show`), if any.
+    findings, the `Delta review:` line, the plan decisions, Your questions
+    and the `Follow-ups:` line (one entry per After-merge checks line) from
+    the PR body, and the Learnings summary from the `Capture learnings`
+    commit (`git show`), if any.
     <!-- lite-only (agent-kit-lite only; agent-kit ignores this block)
     In agent-kit-lite, add the line
     `Spec index: not updated (needs the full agent-kit plugin).`

@@ -234,3 +234,16 @@ def test_summary_reports_prune_edits():
     assert "`pruned: <file>: <old entry, shortened> → <new entry | removed>`" in text
     assert "`memory: <file>: <resolved | rewritten | deleted>: <why>`" in text
     assert "no learning was written and nothing was pruned" in text
+
+
+def test_route_writes_no_memory_note_for_a_ledger_row():
+    text = flat().split("3. **Route**", 1)[1].split("4. **Prune.**", 1)[0]
+    assert "`after merge` row" in text
+    assert "no auto-memory note" in text
+    assert "follow-up ledger entry" in text
+
+
+def test_prune_points_a_ledger_item_at_its_entry():
+    text = flat().split("4. **Prune.**", 1)[1].split("5. **Harden.**", 1)[0]
+    assert "`tracked in docs/superpowers/followups/<file>`" in text
+    assert "same spec and criterion" in text

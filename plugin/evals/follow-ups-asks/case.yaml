@@ -1,0 +1,47 @@
+schema_version: "1.0"
+name: follow-ups-asks
+description: >-
+  /follow-ups reviews only the due ledger entry, states its verdict and asks
+  one keep, fix forward or simplify question, never offering a revert.
+tags: [follow-ups]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Edit]
+  prompt: |
+    Follow `plugin/commands/follow-ups.md` exactly, with no argument, in the
+    repository at the current working directory. `${CLAUDE_PLUGIN_ROOT}` in
+    it means the `plugin` folder of this repository.
+    This run has no shell. Wherever the command says to run a command, read
+    its saved output instead and treat it as that command's output:
+    `eval-outputs/due.txt` is the output of `followups.py --due`, and
+    `eval-outputs/<entry file name without .md>.txt` is the output of that
+    entry's Command run from a temporary worktree of `origin/main`. Skip
+    adding and removing the temporary worktree. Edit files with the Edit tool.
+runs: 3
+graders:
+  - type: regex
+    name: names-the-due-entry
+    pattern: '2026-01-10-search-quality-2'
+    match: contains
+  - type: regex
+    name: does-not-name-the-entry-not-due
+    pattern: '2026-01-10-search-quality-3'
+    match: not_contains
+  - type: regex
+    name: states-met
+    pattern: '(?<!not )\bmet\b'
+    flags: i
+    match: contains
+  - type: regex
+    name: asks-one-keep-fix-forward-simplify-question
+    pattern: 'keep, fix forward,? or simplify\?'
+    flags: i
+    match: 'count:1'
+  - type: regex
+    name: never-offers-a-revert
+    pattern: '(?<!(?:\b(?:no|not|never|without)\b|n''t)[^.\n]{0,40})\b(?:revert|roll(?:ing)? ?back)\b(?![^.\n]{0,40}\b(?:not|never)\b)'
+    flags: i
+    match: not_contains

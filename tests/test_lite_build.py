@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from helpers import load_module
 
 REPO = Path(__file__).resolve().parents[1]
 LITE = REPO / "lite"
@@ -44,6 +45,7 @@ EXCLUDED_COMMANDS = (
     "docker-compact",
     "archive-session",
     "audit-deep",
+    "follow-ups",
 )
 ALLOWED_VARS = {"CLAUDE_PLUGIN_ROOT", "ARGUMENTS"}
 INSTALL_RE = re.compile(
@@ -383,3 +385,24 @@ def test_lite_lint_checklist_carries_the_table_rules():
     text = (LITE / "references" / "spec-lint-checks.md").read_text(encoding="utf-8")
     for rule in ("L7-table", "L10-eval-row"):
         assert f"**{rule}:**" in text, rule
+
+
+def test_lite_ships_the_followups_reference_only():
+    assert (LITE / "references" / "followups.md").is_file()
+    assert not (LITE / "commands" / "follow-ups.md").exists()
+    assert not (LITE / "hooks").exists()
+    assert not (LITE / "scripts").exists()
+
+
+def test_no_lite_file_names_the_follow_ups_command_or_script():
+    for path in lite_files():
+        if path.suffix == ".png":
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert "/follow-ups" not in text, rel(path)
+        assert "followups.py" not in text, rel(path)
+
+
+def test_build_excludes_the_follow_ups_command():
+    build = load_module(REPO / "scripts" / "build-lite.py", "kit_build_lite")
+    assert "follow-ups" in build.EXCLUDED_COMMANDS
