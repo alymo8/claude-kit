@@ -1,10 +1,8 @@
 import re
 
-import pytest
 from helpers import PLUGIN, REPO, command_text
 
 SHIP = command_text("ship")
-TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
 
 
 def _step(n):
@@ -545,14 +543,12 @@ def test_adr_0061_links_its_spec():
 EVAL_ROWS = PLUGIN / "references" / "eval-rows.md"
 
 
-@TASK_4
 def test_step_5_runs_eval_rows_before_each_push():
     step = _step(5)
     assert "references/eval-rows.md" in step
     assert "steps 5 to 9" in step
 
 
-@TASK_4
 def test_eval_rows_reference_names_the_run_rules():
     text = " ".join(EVAL_ROWS.read_text(encoding="utf-8").split())
     for needle in (
@@ -575,7 +571,6 @@ def test_eval_rows_reference_names_the_run_rules():
     assert "Evals not run" not in text
 
 
-@TASK_4
 def test_eval_rows_is_a_stop_rule():
     stops = " ".join(_stops().split())
     assert (
@@ -585,7 +580,6 @@ def test_eval_rows_is_a_stop_rule():
     assert "These are the only reasons to stop" in stops
 
 
-@TASK_4
 def test_pr_body_lists_after_merge_checks():
     body = (PLUGIN / "references" / "pr-body.md").read_text(encoding="utf-8")
     ship = body.split("## /ship body, in this order", 1)[1]
@@ -594,7 +588,6 @@ def test_pr_body_lists_after_merge_checks():
     assert ship.index("**After-merge checks**") < ship.index("Verification")
 
 
-@TASK_4
 def test_gitignore_ignores_eval_results():
     lines = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "plugin/evals/results/" in lines
