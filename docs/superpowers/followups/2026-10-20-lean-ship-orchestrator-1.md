@@ -1,0 +1,15 @@
+# Follow-up: median `/ship` total cost at least 30% below the baseline, with peak main context under 250k
+
+- **Spec:** docs/superpowers/specs/2026-10-20-lean-ship-orchestrator-design.md
+- **Row:** 1
+- **Check:** measure
+- **Command:** `python plugin/scripts/token-report.py --ship --project <repo-root>`
+- **Pass:** median total ≤ 70% of the 4.5M baseline; peak main context < 250k
+- **Trigger:** on 2026-12-04
+- **Status:** open
+
+## Evidence
+
+- 2026-11-30: ran `python plugin/scripts/token-report.py --ship` over 4 full `/ship` runs (2026-11-24 to 2026-11-28): median total 5.6M cost-weighted tokens (main 1.9M, subagents 3.7M); peak main context median 202k, with two runs at 274k and 264k. Verdict: missed.
+
+## Decision
