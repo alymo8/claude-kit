@@ -9,7 +9,6 @@ from helpers import PLUGIN, clean_env, load_module, run_script
 
 SCRIPT = PLUGIN / "scripts" / "spec-lint.py"
 sl = load_module(SCRIPT, "spec_lint")
-TASK_2 = pytest.mark.xfail(strict=True, reason="checks first: Task 2 removes this mark")
 
 VALID = """\
 # Thing
@@ -88,7 +87,6 @@ def test_l1_superseded_with_link_is_fine(root):
     assert sl.lint(text, root) == []
 
 
-@TASK_2
 def test_l2_bad_date(root):
     text = VALID.replace("2026-09-30", "30/09/2026")
     assert rules(text, root) == [(4, "L2-date"), (29, "L7-table")]
@@ -360,24 +358,20 @@ def test_l7_table_valid_table_is_clean(root):
     assert sl.lint(TABLE_SPEC, root) == []
 
 
-@TASK_2
 def test_l7_table_missing_table(root):
     assert table_rules(NO_TABLE, root) == ["L7-table"]
 
 
-@TASK_2
 def test_l7_table_wrong_column(root):
     text = with_row("| Command |", "| Cmd |")
     assert table_rules(text, root) == ["L7-table"]
 
 
-@TASK_2
 def test_l7_table_unknown_check_type(root):
     text = with_row("| test |", "| unit |")
     assert table_rules(text, root) == ["L7-table"]
 
 
-@TASK_2
 def test_l7_table_non_manual_row_needs_a_command(root):
     text = with_row("`pytest`", "run the tests")
     assert table_rules(text, root) == ["L7-table"]
@@ -387,13 +381,11 @@ def test_l7_table_manual_row_needs_no_command(root):
     assert table_rules(TABLE_SPEC, root) == []
 
 
-@TASK_2
 def test_l7_table_after_merge_needs_a_trigger(root):
     text = with_row("after merge: on 2027-01-15", "after merge")
     assert table_rules(text, root) == ["L7-table"]
 
 
-@TASK_2
 def test_l7_table_eval_row_pass_is_fixed(root):
     row = EVAL_ROW.replace("all runs pass (threshold 1.0)", "2 of 3 runs pass")
     assert table_rules(TABLE_SPEC + row, root) == ["L7-table"]
@@ -403,19 +395,16 @@ def test_l7_table_eval_row_with_fixed_pass_is_clean(root):
     assert table_rules(TABLE_SPEC + EVAL_ROW, root) == []
 
 
-@TASK_2
 def test_l7_table_numbers_have_no_gaps(root):
     text = with_row("| 2 | A person", "| 3 | A person")
     assert table_rules(text, root) == ["L7-table"]
 
 
-@TASK_2
 def test_l7_table_empty_cell(root):
     text = with_row("| exit 0 |", "|  |")
     assert table_rules(text, root) == ["L7-table"]
 
 
-@TASK_2
 def test_l7_table_only_one_table(root):
     text = TABLE_SPEC + "\nMore:\n\n" + TABLE
     assert "L7-table" in table_rules(text, root)
@@ -431,7 +420,6 @@ def test_l7_table_backticked_check_type_counts(root):
     assert table_rules(text, root) == []
 
 
-@TASK_2
 def test_l7_table_applies_when_the_date_is_unparseable(root):
     text = VALID.replace("2026-09-30", "soon")
     assert table_rules(text, root) == ["L7-table"]
@@ -443,7 +431,6 @@ def test_l7_criterion_still_applies_before_2026_12_04(root):
     assert table_rules(text, root) == ["L7-criterion"]
 
 
-@TASK_2
 def test_l7_table_crlf_lints_like_lf(root):
     clean = TABLE_SPEC.replace("\n", "\r\n")
     broken = with_row("| test |", "| unit |").replace("\n", "\r\n")
@@ -454,7 +441,6 @@ def test_l7_table_crlf_lints_like_lf(root):
 SCOPED = TABLE_SPEC.replace("- `src/app.py`: the app.\n", SKILL_SCOPE)
 
 
-@TASK_2
 @pytest.mark.parametrize(
     "path",
     [
@@ -473,7 +459,6 @@ def test_l10_before_merge_eval_row_passes(plugin_root):
     assert table_rules(SCOPED + EVAL_ROW, plugin_root) == []
 
 
-@TASK_2
 def test_l10_after_merge_eval_row_does_not_count(plugin_root):
     row = EVAL_ROW.replace("| before merge |", "| after merge: after 3 /ship runs |")
     assert table_rules(SCOPED + row, plugin_root) == ["L10-eval-row"]
@@ -491,7 +476,6 @@ def test_l10_no_eval_decision_passes(plugin_root, line):
     assert table_rules(text, plugin_root) == []
 
 
-@TASK_2
 def test_l10_no_eval_without_a_reason_does_not_count(plugin_root):
     text = SCOPED.replace("## Decisions\n\n", "## Decisions\n\n- No eval:\n")
     assert table_rules(text, plugin_root) == ["L10-eval-row"]
