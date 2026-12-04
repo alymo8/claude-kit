@@ -163,9 +163,9 @@ it ([ADR 0062](https://github.com/alymo8/claude-kit/blob/main/knowledge/decision
 - **Pass**: an exit code, an expected output, or a number with a
   comparison; for `eval` always `all runs pass (threshold 1.0)`.
 - **When**: `before merge`, or `after merge:` and its trigger
-  (`after merge: after 3 /ship runs`, `after merge: on 2027-01-15`). Until
-  the follow-up ledger exists, plans do not check `after merge` rows, and
-  `/ship` lists them in the PR body under **After-merge checks**.
+  (`after merge: after 3 /ship runs`, `after merge: on 2027-01-15`). Plans
+  do not check `after merge` rows; `/ship` writes one ledger entry per row
+  (Follow-up ledger).
 
 **Checks first.** The plan's Task 1 creates every check the `before merge`
 rows name that does not exist yet, runs them and states that they fail;
@@ -198,6 +198,23 @@ one `before merge` `eval` row of the feature's core behaviour, or a
 - `/ship` runs every `before merge` `eval` row before each push it makes
   and stops when it cannot run one (`references/eval-rows.md` under the
   plugin root).
+
+## Follow-up ledger
+
+Every `after merge` row gets an entry: one file per row at
+`docs/superpowers/followups/<spec-slug>-<row>.md`, written and committed by
+`/ship` before it opens the pull request (format: `references/followups.md`
+under the plugin root). A trigger is `on <YYYY-MM-DD>` or `after <N> /ship
+runs`, optionally followed by a qualifier (`after 3 /ship runs of specs with a
+before merge eval row`). Its clock starts at the commit that added the entry
+on the default branch, and one `/ship` run is one plan file added under
+`docs/superpowers/plans/` since then. A due entry gets one decision: keep, fix
+forward or simplify. A merged feature is never reverted. Fix forward and
+simplify close the entry and lead to a follow-up spec whose own `after merge`
+rows enter the ledger when it ships.
+
+In agent-kit-lite, `/ship` writes the entries and you review them by hand when
+their trigger fires; the review command needs the full agent-kit plugin.
 
 ## Frozen files
 
