@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from helpers import PLUGIN, REPO
 
 GATE = PLUGIN / "skills" / "plan-gate"
 LINTER_REL = "../../scripts/spec-lint.py"
+TASK_3 = pytest.mark.xfail(strict=True, reason="checks first: Task 3 removes this mark")
 
 
 def read(name):
@@ -98,3 +100,30 @@ def test_rubric_moves_user_only_steps_to_your_checks():
     for needle in ("approve, sign in", "moves it to `## Your checks`"):
         assert needle in rubric, needle
     assert "missing from `## Your checks`" in rubric
+
+
+def _check(n, next_n):
+    rubric = " ".join(read("rubric.md").split())
+    return rubric.split(f"{n}. **", 1)[1].split(f"{next_n}. **", 1)[0]
+
+
+@TASK_3
+def test_rubric_requires_checks_first():
+    check = _check(5, 6)
+    for needle in (
+        "Task 1 creates every check",
+        "`before merge`",
+        "states that they fail",
+        "Later tasks make them pass",
+        "`Checks not written first`",
+        "Docs-only and config-only specs are exempt",
+    ):
+        assert needle in check, needle
+
+
+@TASK_3
+def test_rubric_exempts_after_merge_rows():
+    rubric = " ".join(read("rubric.md").split())
+    check8 = rubric.split("8. **Your checks.**", 1)[1].split("## Severity", 1)[0]
+    for check in (_check(1, 2), _check(5, 6), check8):
+        assert "`after merge`" in check

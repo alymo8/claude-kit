@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from helpers import PLUGIN, REPO
 
 GATE = PLUGIN / "skills" / "spec-gate"
 LINTER_REL = "../../scripts/spec-lint.py"
+TASK_3 = pytest.mark.xfail(strict=True, reason="checks first: Task 3 removes this mark")
 
 
 def read(name):
@@ -212,3 +214,35 @@ def test_convention_keeps_waiting_steps_out_of_plans():
         "`/ship` asks for all of them at once, before the merge.",
     ):
         assert needle in plans, needle
+
+
+def _between(text, start, end):
+    return " ".join(text.split(start, 1)[1].split(end, 1)[0].split())
+
+
+@TASK_3
+def test_rubric_checkability_flags_rows_that_check_text():
+    check = _between(read("rubric.md"), "5. **Checkability.**", "6. **Scope size.**")
+    for needle in (
+        "checks text the change writes instead of the behaviour the criterion names",
+        "threshold is vague",
+        "`uncheckable`",
+    ):
+        assert needle in check, needle
+
+
+@TASK_3
+def test_rubric_frozen_evaluator_blocks_unfrozen_eval_cases():
+    check = _between(
+        read("rubric.md"), "9. **Frozen evaluator.**", "10. **Build-time choices.**"
+    )
+    for needle in (
+        "`before merge`",
+        "`<plugin root>/evals/`",
+        "`--case` glob",
+        "`blocking`, class `wrong-build`",
+        "can be edited until it passes",
+        "`minor`",
+        "- **Frozen:**",
+    ):
+        assert needle in check, needle

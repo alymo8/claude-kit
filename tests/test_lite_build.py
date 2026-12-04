@@ -21,6 +21,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 LITE = REPO / "lite"
 PLUGIN = REPO / "plugin"
+TASK_2 = pytest.mark.xfail(strict=True, reason="checks first: Task 2 removes this mark")
 
 ALLOWED_EXT = {".md", ".txt", ".json", ".yaml", ".yml", ".png"}
 LITE_SKILLS = {
@@ -376,3 +377,14 @@ def test_lite_id_catches_other_changes(tmp_path):
     plan = lite_id(tmp_path, PLAN)
     assert lite_id(tmp_path, PLAN.replace("- [ ] fenced", "- [x] fenced")) != plan
     assert lite_id(tmp_path, PLAN.replace("Write it", "Write that")) != plan
+
+
+def test_lite_has_no_evals_directory():
+    assert not (LITE / "evals").exists()
+
+
+@TASK_2
+def test_lite_lint_checklist_carries_the_table_rules():
+    text = (LITE / "references" / "spec-lint-checks.md").read_text(encoding="utf-8")
+    for rule in ("L7-table", "L10-eval-row"):
+        assert f"**{rule}:**" in text, rule

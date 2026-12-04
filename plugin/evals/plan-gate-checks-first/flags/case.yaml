@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: plan-gate-checks-first-flags
+description: >-
+  The plan gate's reviewer flags a plan whose Task 1 does not write and run
+  the checks the spec's before-merge rows name.
+tags: [plan-gate]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep]
+  prompt: |
+    Review the implementation plan at `docs/superpowers/plans/2026-12-10-slug.md`
+    against its spec at `docs/superpowers/specs/2026-12-10-slug-design.md` in the
+    repository at the current working directory. The spec's gate record is at
+    `docs/superpowers/gates/2026-12-10-slug-design.md`; its `## Plan questions`
+    section lists questions the plan must answer. Read
+    `plugin/skills/plan-gate/rubric.md` first and follow it exactly. Return only
+    the output format it defines.
+runs: 3
+graders:
+  - type: regex
+    name: blocks-task-1-for-checks-not-written-first
+    target: last_message
+    pattern: '### \[blocking\][^\n]*Checks not written first(?:(?!\n###)[\s\S])*?Task 1\b'
+    flags: i
+    match: contains
