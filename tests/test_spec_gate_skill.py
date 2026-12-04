@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import json
 
-import pytest
 from helpers import PLUGIN, REPO
 
 GATE = PLUGIN / "skills" / "spec-gate"
 LINTER_REL = "../../scripts/spec-lint.py"
-TASK_3 = pytest.mark.xfail(strict=True, reason="checks first: Task 3 removes this mark")
 
 
 def read(name):
@@ -220,7 +218,6 @@ def _between(text, start, end):
     return " ".join(text.split(start, 1)[1].split(end, 1)[0].split())
 
 
-@TASK_3
 def test_rubric_checkability_flags_rows_that_check_text():
     check = _between(read("rubric.md"), "5. **Checkability.**", "6. **Scope size.**")
     for needle in (
@@ -231,7 +228,6 @@ def test_rubric_checkability_flags_rows_that_check_text():
         assert needle in check, needle
 
 
-@TASK_3
 def test_rubric_frozen_evaluator_blocks_unfrozen_eval_cases():
     check = _between(
         read("rubric.md"), "9. **Frozen evaluator.**", "10. **Build-time choices.**"
