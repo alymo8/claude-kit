@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from helpers import PLUGIN, REPO
 
 GATE = PLUGIN / "skills" / "plan-gate"
 LINTER_REL = "../../scripts/spec-lint.py"
+
+TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
 
 
 def read(name):
@@ -123,3 +126,12 @@ def test_rubric_exempts_after_merge_rows():
     check8 = rubric.split("8. **Your checks.**", 1)[1].split("## Severity", 1)[0]
     for check in (_check(1, 2), _check(5, 6), check8):
         assert "`after merge`" in check
+
+
+@TASK_5
+def test_check_1_exempts_after_merge_rows_through_the_ledger():
+    check = _check(1, 2)
+    assert "`after merge`" in check
+    assert "follow-up ledger entry" in check
+    assert "until the follow-up ledger exists" not in check
+    assert "`<row> → after merge, not checked by this plan`" in check

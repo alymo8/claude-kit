@@ -1,8 +1,12 @@
 import re
 
+import pytest
 from helpers import PLUGIN, REPO, command_text
 
 SHIP = command_text("ship")
+
+TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
+TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
 
 
 def _step(n):
@@ -591,3 +595,53 @@ def test_pr_body_lists_after_merge_checks():
 def test_gitignore_ignores_eval_results():
     lines = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "plugin/evals/results/" in lines
+
+
+FOLLOWUPS = PLUGIN / "references" / "followups.md"
+FULL_ONLY_RE = re.compile(r"<!-- full-only -->.*?<!-- /full-only -->", re.S)
+
+
+@TASK_4
+def test_followups_reference_holds_the_entry_format_and_commit():
+    raw = FOLLOWUPS.read_text(encoding="utf-8")
+    text = " ".join(raw.split())
+    for needle in (
+        "`docs/superpowers/followups/<spec-slug>-<row>.md`",
+        "- **Trigger:**",
+        "- **Status:** open",
+        "## Evidence",
+        "## Decision",
+        "`Add follow-up ledger entries`",
+        "before `gh pr create`",
+        "left as it is",
+    ):
+        assert needle in text, needle
+    assert "/follow-ups" in raw
+    lite = FULL_ONLY_RE.sub("", raw)
+    assert "/follow-ups" not in lite
+    assert "followups.py" not in lite
+
+
+@TASK_5
+def test_pr_body_writes_entries_and_names_their_paths():
+    body = (PLUGIN / "references" / "pr-body.md").read_text(encoding="utf-8")
+    ship = body.split("## /ship body, in this order", 1)[1]
+    ship = " ".join(ship.split("## /ship-fast body", 1)[0].split())
+    assert "references/followups.md" in ship
+    assert "`#<row>: <criterion> (<trigger>) → <entry path>`" in ship
+
+
+@TASK_5
+def test_report_carries_the_follow_ups_line():
+    step = _step(12)
+    assert "`Follow-ups: <n> entries written`" in step
+    assert "`Follow-ups: none`" in step
+
+
+@TASK_5
+def test_eval_rows_grants_edit_and_write_but_no_shell():
+    text = " ".join(EVAL_ROWS.read_text(encoding="utf-8").split())
+    assert "`--allow-tools`" in text
+    assert "`Edit`" in text
+    assert "`Write`" in text
+    assert "never `Bash` or `PowerShell`" in text

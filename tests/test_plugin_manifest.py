@@ -1,7 +1,11 @@
 import json
 import re
 
+import pytest
 from helpers import PLUGIN
+
+TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
+TASK_7 = pytest.mark.xfail(strict=True, reason="checks first: Task 7 removes this mark")
 
 
 def test_plugin_manifest_is_valid():
@@ -188,10 +192,11 @@ def test_description_mentions_pr_review_respond():
     assert "pr-review-respond" in data["description"]
 
 
-def test_version_is_2_0_1():
+@TASK_7
+def test_version_is_2_1_0():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
-    assert data["version"] == "2.0.1"
+    assert data["version"] == "2.1.0"
 
 
 def test_description_names_graphify_setup():
@@ -271,3 +276,15 @@ def test_argument_hints_are_quoted_strings():
             if line.startswith("argument-hint:"):
                 value = line.split(":", 1)[1].strip()
                 assert value.startswith('"') and value.endswith('"'), md
+
+
+@TASK_4
+def test_follow_ups_command_runs_the_ledger_script():
+    text = (PLUGIN / "commands" / "follow-ups.md").read_text(encoding="utf-8")
+    front = text.split("---", 2)[1]
+    assert "description:" in front
+    assert "disable-model-invocation: true" in front
+    assert "scripts/followups.py" in text
+    assert "references/followups.md" in text
+    for answer in ("keep", "fix forward", "simplify"):
+        assert answer in text, answer
