@@ -17,7 +17,7 @@ offered.
 
 1. **Pick the entries.** With `$ARGUMENTS` (an entry path or file name): a
    decided entry gets `<entry file name>: already decided` and stops; an open
-   entry is reviewed even when it is not due (D7). Without it, run
+   entry is reviewed even when it is not due. Without it, run
    `python "${CLAUDE_PLUGIN_ROOT}/scripts/followups.py" --due` and handle each
    line it prints, in order. An unreadable line is reported as
    `<entry file name>: unreadable` and not decided. When nothing is due, print
@@ -40,7 +40,7 @@ offered.
    since the start commit (or the `Re-armed at:` SHA) that meet the
    qualifier. A `<repo-root>` in a Command is the absolute path of the main
    working tree (the first `worktree` line of `git worktree list --porcelain`).
-   Always gather fresh evidence; earlier Evidence lines stay (D7).
+   Always gather fresh evidence; earlier Evidence lines stay.
 3. **Verdict.** Compare the evidence with Pass and append the Evidence line
    under `## Evidence`, in the format of `references/followups.md`:
    `met`, `missed` or `not enough evidence`.

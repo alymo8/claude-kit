@@ -209,8 +209,8 @@ one `before merge` `eval` row of the feature's core behaviour, or a
 Every `after merge` row gets an entry: one file per row at
 `docs/superpowers/followups/<spec-slug>-<row>.md`, written and committed by
 `/ship` before it opens the pull request (format: `references/followups.md`
-under the plugin root). A trigger is `on <YYYY-MM-DD>` or `after <N> /ship
-runs`, optionally followed by a qualifier (`after 3 /ship runs of specs with a
+under the plugin root). A trigger is `on <YYYY-MM-DD>`, or `after <N> /ship
+runs` optionally followed by a qualifier (`after 3 /ship runs of specs with a
 before merge eval row`). Its clock starts at the commit that added the entry
 on the default branch, and one `/ship` run is one plan file added under
 `docs/superpowers/plans/` since then. A due entry gets one decision: keep, fix

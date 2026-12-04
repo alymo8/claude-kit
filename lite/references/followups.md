@@ -39,7 +39,7 @@ no row is `after merge`).
 
 - Cells are copied verbatim, backticks included.
 - Status is `open` or `decided`.
-- A trigger is `on <YYYY-MM-DD>` or `after <N> /ship runs`, optionally
+- A trigger is `on <YYYY-MM-DD>`, or `after <N> /ship runs` optionally
   followed by a qualifier; anything else is unreadable.
 - The clock starts at the commit that added the entry on `origin/main` (else
   `origin/master`, else `main`); one `/ship` run is one plan file added under

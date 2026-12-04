@@ -26,7 +26,7 @@ REFS = (
 PLANS = "docs/superpowers/plans/"
 
 BULLET_RE = re.compile(r"^- \*\*(.+?):\*\* ?(.*)$")
-ON_RE = re.compile(r"^on (\d{4}-\d{2}-\d{2})(?:\s.*)?$")
+ON_RE = re.compile(r"^on (\d{4}-\d{2}-\d{2})$")
 AFTER_RE = re.compile(r"^after ([1-9]\d*) /ship (runs?)(?:\s.*)?$")
 REARM_AT_RE = re.compile(r"^([0-9a-f]{7,40}) \(([1-9]\d*) more\)$")
 TITLE = "# Follow-up: "
@@ -206,13 +206,11 @@ def check(root: Path) -> list[str]:
 
 
 def rearm(root: Path, entry: str, value: str, today: date) -> str | None:
-    path = Path(entry)
-    if not path.is_file():
-        path = root / entry
-    if not path.is_file():
-        path = root / FOLDER / entry
-    if not path.is_file():
-        return f"{entry}: no such entry file"
+    folder = (root / FOLDER).resolve()
+    candidates = (root / FOLDER / entry, root / entry, Path(entry))
+    path = next((p for p in candidates if p.is_file()), None)
+    if path is None or path.resolve().parent != folder:
+        return f"{entry}: no such entry file under {FOLDER}"
     try:
         raw = path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError):
