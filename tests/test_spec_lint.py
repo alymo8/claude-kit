@@ -1253,3 +1253,39 @@ def test_l9_undecodable_coverage_file_is_reported(tmp_path, grill):
 def test_l9_na_without_reason_variants(root, grill, value):
     text = GRILLED.replace("- **Testing:** Design.", f"- **Testing:** {value}")
     assert len(l9(text, root)) == 1
+
+
+def test_l7_table_bad_when_value(root):
+    text = with_row("| before merge |", "| someday |")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_missing_separator_row(root):
+    text = TABLE_SPEC.replace("|---|---|---|---|---|---|\n", "")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_separator_row_cell_count(root):
+    text = TABLE_SPEC.replace("|---|---|---|---|---|---|\n", "|---|---|---|\n")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_unbalanced_backtick_is_named(root):
+    text = with_row("| The app starts |", "| it's `x |")
+    messages = [m for _, rule, m in sl.lint(text, root) if rule == "L7-table"]
+    assert any("unbalanced backtick" in m for m in messages)
+
+
+def test_l10_ignores_a_prompt_path_listed_under_out(plugin_root):
+    text = TABLE_SPEC.replace(
+        "- Anything else.\n", "- `plugin/skills/x/SKILL.md`: not touched.\n"
+    )
+    assert table_rules(text, plugin_root) == []
+
+
+def test_l10_plugin_root_at_the_repository_root(root):
+    manifest = root / ".claude-plugin"
+    manifest.mkdir()
+    (manifest / "plugin.json").write_text('{"name": "x"}\n', encoding="utf-8")
+    text = TABLE_SPEC.replace("`src/app.py`", "`skills/x/SKILL.md` (new)")
+    assert table_rules(text, root) == ["L10-eval-row"]

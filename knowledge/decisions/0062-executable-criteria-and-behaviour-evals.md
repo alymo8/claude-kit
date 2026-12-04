@@ -50,7 +50,8 @@ Rejected alternatives:
 
 - Behaviour evals need the `claude` CLI on `PATH`, whatever agent runs `/ship`.
 - They cover plugins only.
-- The case format may change between Claude Code versions; the first case then
-  stops running and the tests catch it.
+- The case format may change between Claude Code versions; the eval row then
+  fails to run. No pytest test runs the eval; `/ship` stops with
+  `Stopped: eval rows could not run`.
 - `after merge` rows wait for the follow-up ledger (spec #1); until then `/ship`
   lists them in the PR body.

@@ -436,7 +436,9 @@ def check_table(secs: dict) -> list[tuple[int, str, str]]:
         msg = "columns must be " + " | ".join(CRITERIA_COLUMNS)
         return out + [(table[0][0], "L7-table", msg)]
     sep = split_row(table[1][1]) if len(table) > 1 else []
-    if not sep or not all(SEPARATOR_CELL_RE.match(c) for c in sep):
+    if len(sep) != len(CRITERIA_COLUMNS) or not all(
+        SEPARATOR_CELL_RE.match(c) for c in sep
+    ):
         msg = "table header has no separator row"
         return out + [(table[0][0], "L7-table", msg)]
     if len(table) < 3:
@@ -446,6 +448,8 @@ def check_table(secs: dict) -> list[tuple[int, str, str]]:
         cells = split_row(line)
         if len(cells) != len(CRITERIA_COLUMNS):
             msg = f"row has {len(cells)} cells, expected 6"
+            if line.count("`") % 2:
+                msg += " (unbalanced backtick?)"
             out.append((number, "L7-table", msg))
             continue
         row = dict(zip(CRITERIA_COLUMNS, cells, strict=True))

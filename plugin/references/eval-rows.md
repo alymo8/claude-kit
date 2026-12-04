@@ -44,7 +44,8 @@ When starts with `before merge`. A stop below goes through the Stop rules
 
 - Exit 0: write `Eval-passed: <row #> <HEAD_SHA>` to the ledger, then push.
 - Exit 1 (a case below threshold): use `superpowers:systematic-debugging`,
-  fix the prompt or code (never a frozen file), commit, write
+  fix the prompt or code (never a frozen file), commit, run the frozen
+  check (ship.md's Frozen check section), write
   `Eval-fix: <row #> <attempt> <HEAD_SHA>` to the ledger, and run the row
   again. Eval fix attempts have their own counter, separate from the CI
   counter; a resumed run counts the `Eval-fix:` lines. After 3 attempts on

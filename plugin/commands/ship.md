@@ -71,7 +71,7 @@ the blocker and what you tried, and end your turn.
 
 A git command (any checkout or worktree of this repository) that fails with
 `Unable to create '...lock': File exists` or `cannot lock ref` is retried
-after 5 seconds, up to 5 times.
+after 5 seconds, up to 5 times; then handled like any failed command.
 
 ## Frozen check
 
@@ -90,6 +90,7 @@ the Frozen check in `${CLAUDE_PLUGIN_ROOT}/references/spec-lint-checks.md` with
 A git command that fails: debug it with `superpowers:systematic-debugging` and
 rerun before pushing; it is not a stop rule.
 -->
+Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before pushing.
 
 ## Steps
 
@@ -117,7 +118,7 @@ rerun before pushing; it is not a stop rule.
    If you are already in a worktree on a feature branch created
    for this spec, do only step 2's spec hand-off, then go to step 3.
    Otherwise: `git fetch origin`.
-   Never check or stop for local `main`'s state: no step uses it.
+   Never check or stop for local `main`'s state.
 2. **Worktree.** Use `superpowers:using-git-worktrees`. Branch `feat/<slug>` from
    `origin/main`, not local `main` (the git fallback is
    `git worktree add <path> -b feat/<slug> origin/main`). `<slug>` is the
@@ -129,7 +130,7 @@ rerun before pushing; it is not a stop rule.
    worktree and commit them there. Then delete each from the main checkout
    only if its copy there is untracked and identical to the committed one
    (`git diff --no-index --quiet`), so the merge can later reach local
-   `main`; otherwise leave it and mention it in the report. Run the full test
+   `main`; otherwise leave it and report it. Run the full test
    suite from the repo's `CLAUDE.md` and confirm it is green before changing
    anything.
 3. **Plan.** First look for an existing plan: a `*.md` under
@@ -257,14 +258,12 @@ rerun before pushing; it is not a stop rule.
    per task. Before the first
    Docker command, follow "Docker hygiene" in the engineering-practices
    playbook <!-- full-only -->(kit map)<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) (`${CLAUDE_PLUGIN_ROOT}/conventions/engineering-practices.md`) -->, with `<slug>` as the task name.
-5. **CI.** Run the frozen check, then `git push -u origin feat/<slug>`. Find
-   the run for the pushed commit:
+5. **CI.** Run the frozen check and `eval` rows (`references/eval-rows.md`,
+   steps 5 to 9), then `git push -u origin feat/<slug>`. Find the run for the pushed commit:
    `gh run list --commit $(git rev-parse HEAD) --json databaseId,status,conclusion`
    (retry every 15 s until it appears), then `gh run watch <id> --exit-status`.
    On red: `gh run view <id> --log-failed`, use `superpowers:systematic-debugging`,
-   fix, commit, run the frozen check, push, count one attempt.
-   Before each push in steps 5 to 9, also run the spec's `eval` rows by
-   `references/eval-rows.md` under the plugin root.
+   fix, commit, run the frozen check and evals, push, count one attempt.
 6. **Review.** If this session did not get, in step 4 of this run,
    the report of that step's final whole-branch review
    (SDD's<!-- full-only --> or `parallel-tasks`'<!-- /full-only -->), as on a resumed run, first
