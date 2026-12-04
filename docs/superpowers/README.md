@@ -6,6 +6,7 @@
 
 | Date | Spec | Status |
 |---|---|---|
+| 2026-12-04 | [A follow-up ledger: `after merge` checks come due and ask you keep, fix forward or simplify](specs/2026-12-04-followup-ledger-design.md) | approved |
 | 2026-12-03 | [Success criteria become a table of executable checks, written first, with behaviour evals for prompt changes](specs/2026-12-03-executable-checks-design.md) | approved |
 | 2026-12-01 | [`/ship` asks nothing mid-run, batches your checks before the merge, and opens its report with one status line](specs/2026-12-01-ship-without-midrun-waits-design.md) | approved |
 | 2026-11-30 | [A `graphify-setup` skill: a private, code-only Graphify graph in any repo](specs/2026-11-30-graphify-setup-design.md) | approved |
