@@ -168,6 +168,16 @@ it).
    costs, or `null` when all are null. The runner's exit code is the last
    attempt's exit code (124 when it timed out).
 
+   *Added 2026-12-04:* each attempt also has a `result` object, read from
+   the same JSON file: `subtype`, `is_error`, `stop_reason`,
+   `terminal_reason`, `errors`, `num_turns`, `duration_ms` and
+   `session_id` when present, and `model_usage` (per model:
+   `inputTokens`, `cacheCreationInputTokens`, `cacheReadInputTokens`,
+   `outputTokens`, `costUSD`). It is `{}` when the file holds no JSON
+   object, as for a killed attempt. It comes from `modelUsage` rather than
+   `usage` because `usage` leaves out subagents. `/ship-many` doesn't read
+   it; it is there to measure runs (docs/audit/harness-audit.md, F2).
+
 ### Branch slug
 
 `/ship` step 2 gains: `<slug>` is the spec's file name without `.md`, a
