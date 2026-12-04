@@ -6,7 +6,7 @@ in progress, done (with PR or ADR).
 
 ## 1. Executable checks and behaviour evals (spec #2)
 
-- **Status:** in progress (spec approved 2026-12-03, `/ship` building)
+- **Status:** done (#86, ADR 0062, v1.6.0); criterion 9 checked after merge
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Success criteria become a six-column table with check type, command,
   pass threshold and before/after merge; the plan writes checks first and
