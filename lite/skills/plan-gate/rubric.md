@@ -15,7 +15,7 @@ about. Flag problems only; never edit the plan or the spec.
    spec, name the task or tasks that deliver it. An unmapped item is
    `blocking`. Plan work that no spec item asks for is `blocking`
    (scope creep). A criteria-table row whose When is `after merge` needs no
-   task until the follow-up ledger exists: map it as
+   task because `/ship` writes it a follow-up ledger entry: map it as
    `<row> → after merge, not checked by this plan`, never UNMAPPED.
 2. **Cold execution.** For each task, list what an executor with only the
    repository and this plan would have to ask before doing it. Each question

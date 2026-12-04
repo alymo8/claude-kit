@@ -37,6 +37,12 @@ When starts with `before merge`. A stop below goes through the Stop rules
   new directory outside the repository: the session's scratchpad, else the
   system temp directory, so results and transcripts never land in the
   worktree.
+- Add `--allow-tools` followed by each of `Edit` and `Write` that the
+  `allowed_tools` of the cases the row's `--case` glob matches name, unless
+  the Command already grants it, and never `Bash` or `PowerShell`:
+  `claude plugin eval` refuses a shell grant where it cannot sandbox one
+  (Windows). Without the grant it withholds those tools, and a case that
+  edits files fails.
 - Only when the environment variable `CLAUDE_KIT_EVAL_MAX_USD` is set, also
   set `--max-cost-usd` to its value. There is no default ceiling.
 

@@ -23,8 +23,6 @@ REPO = Path(__file__).resolve().parents[1]
 LITE = REPO / "lite"
 PLUGIN = REPO / "plugin"
 
-TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
-
 ALLOWED_EXT = {".md", ".txt", ".json", ".yaml", ".yml", ".png"}
 LITE_SKILLS = {
     "audit",
@@ -389,7 +387,6 @@ def test_lite_lint_checklist_carries_the_table_rules():
         assert f"**{rule}:**" in text, rule
 
 
-@TASK_5
 def test_lite_ships_the_followups_reference_only():
     assert (LITE / "references" / "followups.md").is_file()
     assert not (LITE / "commands" / "follow-ups.md").exists()
@@ -406,7 +403,6 @@ def test_no_lite_file_names_the_follow_ups_command_or_script():
         assert "followups.py" not in text, rel(path)
 
 
-@TASK_5
 def test_build_excludes_the_follow_ups_command():
     build = load_module(REPO / "scripts" / "build-lite.py", "kit_build_lite")
     assert "follow-ups" in build.EXCLUDED_COMMANDS

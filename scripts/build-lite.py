@@ -51,6 +51,7 @@ EXCLUDED_COMMANDS = (
     "docker-compact",
     "archive-session",
     "audit-deep",
+    "follow-ups",
 )
 
 OVERRIDES = {
