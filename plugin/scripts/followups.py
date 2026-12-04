@@ -210,6 +210,8 @@ def rearm(root: Path, entry: str, value: str, today: date) -> str | None:
     if not path.is_file():
         path = root / entry
     if not path.is_file():
+        path = root / FOLDER / entry
+    if not path.is_file():
         return f"{entry}: no such entry file"
     try:
         raw = path.read_bytes().decode("utf-8")
@@ -251,6 +253,8 @@ def rearm(root: Path, entry: str, value: str, today: date) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=None)
     group = parser.add_mutually_exclusive_group(required=True)
