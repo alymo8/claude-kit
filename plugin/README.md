@@ -63,7 +63,10 @@ and the spec and plan gates run `git`, `gh`, `python` (the scripts in
 branches and worktrees, commit, push branches to your `origin` remote and open
 pull requests; `/ship` and `/ship-many` also merge them (squash-merge on
 `main`). `/ship-many` starts one headless `claude -p` session per spec
-(`scripts/ship-child.py`). `/new-project` and `/adopt-conventions` write files
+(`scripts/ship-child.py`). `/follow-ups` runs `scripts/followups.py` and
+each due ledger entry's Command in a temporary worktree of the default branch,
+and edits only the ledger files under `docs/superpowers/followups/`; it commits
+nothing unless you ask. `/new-project` and `/adopt-conventions` write files
 into the folder you choose, and `install.py` (run by hand from a checkout)
 creates a link in your skills folder (none when the plugin came from the
 marketplace) and edits your settings file for the status line; with

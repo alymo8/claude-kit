@@ -5,7 +5,6 @@ from helpers import PLUGIN, REPO, command_text
 
 SHIP = command_text("ship")
 
-TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
 TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
 
 
@@ -601,7 +600,6 @@ FOLLOWUPS = PLUGIN / "references" / "followups.md"
 FULL_ONLY_RE = re.compile(r"<!-- full-only -->.*?<!-- /full-only -->", re.S)
 
 
-@TASK_4
 def test_followups_reference_holds_the_entry_format_and_commit():
     raw = FOLLOWUPS.read_text(encoding="utf-8")
     text = " ".join(raw.split())

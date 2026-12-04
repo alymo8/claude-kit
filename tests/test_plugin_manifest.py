@@ -4,7 +4,6 @@ import re
 import pytest
 from helpers import PLUGIN
 
-TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
 TASK_7 = pytest.mark.xfail(strict=True, reason="checks first: Task 7 removes this mark")
 
 
@@ -278,7 +277,6 @@ def test_argument_hints_are_quoted_strings():
                 assert value.startswith('"') and value.endswith('"'), md
 
 
-@TASK_4
 def test_follow_ups_command_runs_the_ledger_script():
     text = (PLUGIN / "commands" / "follow-ups.md").read_text(encoding="utf-8")
     front = text.split("---", 2)[1]
