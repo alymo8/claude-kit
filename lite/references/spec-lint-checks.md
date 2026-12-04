@@ -18,9 +18,10 @@ is reported as `<line>: <rule ID> <message>`.
   Scope or Success criteria.
 - **L6-empty:** no heading followed by a same-or-higher-level heading (or the
   end of the file) with nothing in between.
-- **L7-criterion:** each top-level list item under Success criteria has a
-  backticked span or a verification word (test, pytest, run, command, exit,
-  output, prints, returns, asserts, manual, verify, check).
+- **L7-criterion:** for specs dated before 2026-12-04, each top-level list item
+  under Success criteria has a backticked span or a verification word (test,
+  pytest, run, command, exit, output, prints, returns, asserts, manual,
+  verify, check).
 - **L8-path:** each backticked repo path in Scope, before its Out label (the
   files the spec changes), exists under the repository root, unless a line of
   the spec has both that path and "(new)". Paths elsewhere may belong to
@@ -32,6 +33,24 @@ is reported as `<line>: <rule ID> <message>`.
   the first of two bullets for an area is checked. An unreadable
   `coverage.md`, or one with no areas, is itself a violation.
   Applies only when the spec has a `## Coverage` section.
+- **L7-table:** for specs whose Date is 2026-12-04 or later, or is missing
+  or not a date: `## Success criteria` holds exactly one Markdown table with
+  the columns `#`, `Criterion`, `Check`, `Command`, `Pass`, `When`, in that
+  order, and a separator row. Every row has six non-empty cells (a `|`
+  inside backticks stays in its cell); `#` counts 1, 2, 3 with no gaps;
+  Check is one of `test`, `eval`, `measure`, `ui`, `judge`, `manual`
+  (backticks allowed); Command holds a backticked span unless Check is
+  `manual`; When starts with `before merge` or `after merge`, and
+  `after merge` is followed by `:` and a trigger; an `eval` row's Pass is
+  exactly `all runs pass (threshold 1.0)`.
+- **L10-eval-row:** same dates. When a backticked path in Scope, before its
+  Out label, lies inside a plugin root (the nearest folder above it, up to
+  the repository root, that holds `.claude-plugin/plugin.json`, whether or
+  not the path itself exists yet) and is a `.md` file under `skills/`, a
+  `.md` file directly in `commands/`, or anything under `hooks/` of that
+  root, the criteria table has an `eval` row whose When starts with
+  `before merge`, or a `## Decisions` item starts with `No eval:` (bold
+  allowed) followed by the reason.
 
 ## Plan rules
 
