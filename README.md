@@ -79,8 +79,7 @@ flowchart LR
     spec["Write the spec<br/>what, why, scope"]
     sgate["Spec gate<br/>independent review<br/>+ ADR triggers"]:::gate
     sok{{"Human signs off<br/>the spec"}}:::you
-    grill["Grill (opt-in)<br/>decisions + coverage"]:::gate
-    brain --> dec --> grill --> spec --> sgate --> sok
+    brain --> dec --> spec --> sgate --> sok
   end
 
   subgraph ship["3 · Ship"]
@@ -137,7 +136,7 @@ is in [`plugin/`](plugin/).
   - [Session hygiene](plugin/conventions/session-hygiene.md) — short sessions, a
     per-branch handoff file, a context meter, lean exploration.
 - **[`plugin/`](plugin/)** — a Claude Code plugin: the `supabase-cli`,
-  `lean-context`, `grill` (opt-in, `CLAUDE_KIT_GRILL=1`), `audit`,
+  `lean-context`, `audit`,
   `audit-deep`, `pr-review-respond`, `capture-learnings`, `review` and `graphify-setup` skills (`review` is a standards reviewer and a
   spec reviewer side by side, run by `/ship`'s review step; `graphify-setup`
   builds a private, code-only Graphify graph of the current repository,
@@ -149,11 +148,10 @@ is in [`plugin/`](plugin/).
   `user-config-inventory.py` and writes its report to
   `~/.claude/claude-kit/audit/`; `capture-learnings` also prunes the
   `CLAUDE.md`, `knowledge/` and project-memory entries a feature made stale),
-  the `teach` skill (copied as is from
-  [mattpocock/skills](https://github.com/mattpocock/skills), MIT), the on-demand spec → HTML renderer, the `token-report.py`
-  measurement script, a status line, and eleven hooks (regenerate the spec/plan
+  the on-demand spec → HTML renderer, the `token-report.py`
+  measurement script, a status line, and ten hooks (regenerate the spec/plan
   index after edits and at every stop; report leftover worktrees, inject the
-  branch handoff, inject the lean-context rule unless `CLAUDE_KIT_LEAN_CONTEXT=0`, inject the kit map unless `CLAUDE_KIT_KIT_MAP=0`, inject the workspace rules in repos outside the kit folder unless `CLAUDE_KIT_WORKSPACE_RULES=0`, inject the grill rule when `CLAUDE_KIT_GRILL=1`,
+  branch handoff, inject the lean-context rule unless `CLAUDE_KIT_LEAN_CONTEXT=0`, inject the kit map unless `CLAUDE_KIT_KIT_MAP=0`, inject the workspace rules in repos outside the kit folder unless `CLAUDE_KIT_WORKSPACE_RULES=0`,
   and nudge past a context threshold at the right moments;
   snapshot git state at session end). Install once per machine from the
   marketplace, in Claude Code:

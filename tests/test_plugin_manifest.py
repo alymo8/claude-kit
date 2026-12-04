@@ -139,24 +139,6 @@ def test_side_effecting_commands_are_user_only():
         assert flagged == (name in user_only), name
 
 
-def test_teach_skill_copied_with_license():
-    teach = PLUGIN / "skills" / "teach"
-    for name in (
-        "SKILL.md",
-        "GLOSSARY-FORMAT.md",
-        "LEARNING-RECORD-FORMAT.md",
-        "MISSION-FORMAT.md",
-        "RESOURCES-FORMAT.md",
-    ):
-        assert (teach / name).exists(), name
-    front = (teach / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[1]
-    assert "name: teach" in front
-    assert "disable-model-invocation: true" in front
-    license_text = (teach / "LICENSE").read_text(encoding="utf-8")
-    assert "MIT License" in license_text
-    assert "Matt Pocock" in license_text
-
-
 def test_handoff_command_has_focus_skills_and_redaction():
     text = (PLUGIN / "commands" / "handoff.md").read_text(encoding="utf-8")
     assert "argument-hint:" in text.split("---", 2)[1]
@@ -168,21 +150,20 @@ def test_handoff_command_has_focus_skills_and_redaction():
     assert "commit or" in text and "diff" in text
 
 
-def test_hooks_json_registers_grill_inject():
-    hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
-    assert any(
-        "grill_inject.py" in h["command"]
-        for g in hooks["hooks"]["SessionStart"]
-        for h in g["hooks"]
+def test_grill_and_teach_are_gone():
+    # ADR 0063: mattpocock/skills provides grilling and teach.
+    assert not (PLUGIN / "skills" / "grill").exists()
+    assert not (PLUGIN / "skills" / "teach").exists()
+    assert not (PLUGIN / "hooks" / "grill_inject.py").exists()
+    hooks = (PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8")
+    assert "grill" not in hooks
+    data = json.loads(
+        (PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
     )
-
-
-def test_description_mentions_grill():
-    plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
-    data = json.loads(plugin_json.read_text(encoding="utf-8"))
-    assert "grill" in data["description"]
+    assert "grill" not in data["description"]
+    assert "teach" not in data["description"]
     version = tuple(int(part) for part in data["version"].split("."))
-    assert version >= (0, 11, 0)
+    assert version >= (2, 0, 0)
 
 
 def test_description_mentions_ship_fast():
@@ -207,10 +188,10 @@ def test_description_mentions_pr_review_respond():
     assert "pr-review-respond" in data["description"]
 
 
-def test_version_is_1_6_0():
+def test_version_is_2_0_0():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
-    assert data["version"] == "1.6.0"
+    assert data["version"] == "2.0.0"
 
 
 def test_description_names_graphify_setup():
