@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import pytest
 from helpers import PLUGIN
 
 SKILL = PLUGIN / "skills" / "capture-learnings" / "SKILL.md"
-
-TASK_6 = pytest.mark.xfail(strict=True, reason="checks first: Task 6 removes this mark")
 
 
 def body():
@@ -239,7 +236,6 @@ def test_summary_reports_prune_edits():
     assert "no learning was written and nothing was pruned" in text
 
 
-@TASK_6
 def test_route_writes_no_memory_note_for_a_ledger_row():
     text = flat().split("3. **Route**", 1)[1].split("4. **Prune.**", 1)[0]
     assert "`after merge` row" in text
@@ -247,7 +243,6 @@ def test_route_writes_no_memory_note_for_a_ledger_row():
     assert "follow-up ledger entry" in text
 
 
-@TASK_6
 def test_prune_points_a_ledger_item_at_its_entry():
     text = flat().split("4. **Prune.**", 1)[1].split("5. **Harden.**", 1)[0]
     assert "`tracked in docs/superpowers/followups/<file>`" in text
