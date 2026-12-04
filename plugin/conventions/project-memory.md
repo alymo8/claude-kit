@@ -65,8 +65,9 @@ churn is expensive and brevity is a feature, not a nicety.
 <!-- lite-only (agent-kit-lite only; agent-kit ignores this block)
 - **Bootstrap it with `/init`** to draft the commands, architecture and gotchas, then prune hard — the draft is a starting point, not the deliverable.
 -->
-- Workspace-wide preferences live in the workspace `CLAUDE.md` one level up; the
-  project file records only what is *specific to this repo*.
+- Workspace-wide preferences come from the kit's workspace rules
+  <!-- full-only -->(`plugin/rules.md`, injected at session start)<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) (the `workspace-rules` skill) -->;
+  the project file records only what is *specific to this repo*.
 
 ## Capturing learnings
 

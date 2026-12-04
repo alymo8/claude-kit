@@ -1,8 +1,9 @@
 # {{project_name}}
 
 Project memory file: how to build, test, and navigate this repo. Keep it to about a
-screen; update it in the same PR that makes it stale. Workspace-wide rules live in
-the workspace `CLAUDE.md` one level up.
+screen; update it in the same PR that makes it stale. Workspace-wide rules come
+from the agent-kit plugin (injected at session start); record here only what is
+specific to this repo.
 
 **Before CI is green:** create the stack manifest with the framework's own init
 (see below); the scaffolder deliberately does not.
