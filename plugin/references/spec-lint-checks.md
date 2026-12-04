@@ -25,18 +25,6 @@ is reported as `<line>: <rule ID> <message>`.
   files the spec changes), exists under the repository root, unless a line of
   the spec has both that path and "(new)". Paths elsewhere may belong to
   another folder or repo; the reviewer checks those.
-- **L9-coverage:** a `## Coverage` section with one `- **<Area>:**` bullet per
-  area listed under `## Areas` in the grill skill's `coverage.md` (at
-  `../skills/grill/coverage.md` from this file), each with text, and `N/A`
-  followed by a reason. Continuation lines count; unknown areas are ignored;
-  the first of two bullets for an area is checked. An unreadable
-  `coverage.md`, or one with no areas, is itself a violation.
-  <!-- full-only -->
-  Applies only when `CLAUDE_KIT_GRILL=1` and the Date is 2026-10-01 or later.
-  <!-- /full-only -->
-  <!-- lite-only (agent-kit-lite only; agent-kit ignores this block)
-  Applies only when the spec has a `## Coverage` section.
-  -->
 
 ## Plan rules
 

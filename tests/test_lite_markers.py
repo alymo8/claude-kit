@@ -15,8 +15,6 @@ C = "conventions" + "/"  # split: test_publish.py flags a bare conventions path
 SKILL_NAMES = (
     "capture-learnings",
     "lean-context",
-    "teach",
-    "grill",
     "spec-gate",
     "plan-gate",
     "review",
@@ -227,11 +225,11 @@ def test_file_rules(tmp_path):
     _write(present / "template.html", "<html></html>\n")
     _write(present / "tool.py", "print(1)\n")
     _write(present / "run.md", "#!/bin/sh\necho hi\n")
-    _write(root / "plugin" / "skills" / "teach" / "LICENSE", "MIT\n")
+    _write(present / "LICENSE", "MIT\n")
     dest = tmp_path / "out"
     assert bl.build(root, dest) == []
     assert (dest / "skills" / "present" / "template.html.txt").is_file()
-    assert (dest / "skills" / "teach" / "LICENSE").is_file()
+    assert (dest / "skills" / "present" / "LICENSE").is_file()
     assert not (dest / "skills" / "present" / "tool.py").exists()
     assert not (dest / "skills" / "present" / "run.md").exists()
     assert not (dest / "skills" / "present" / "template.html").exists()

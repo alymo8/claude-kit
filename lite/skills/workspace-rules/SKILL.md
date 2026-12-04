@@ -42,7 +42,6 @@ I take part by answering them and giving instructions. The spec gate and the
 plan gate review the documents, and my sign-off is each gate's verdict and
 key decisions.
 
-
 ## Specs and plans
 
 Specs and plans are Markdown under `docs/superpowers/specs/` and

@@ -26,8 +26,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = (
     "capture-learnings",
     "lean-context",
-    "teach",
-    "grill",
     "spec-gate",
     "plan-gate",
     "review",
@@ -56,13 +54,6 @@ EXCLUDED_COMMANDS = (
 )
 
 OVERRIDES = {
-    "skills/grill/SKILL.md": (
-        "Use when the user asks to be grilled on a plan, design or idea, for "
-        "example after a design summary and before the spec is written. "
-        "Interviews the user in numbered rounds, each question with a "
-        "recommended answer, over the design's open decisions plus a coverage "
-        "checklist, until the user confirms a shared understanding."
-    ),
     "skills/audit/SKILL.md": (
         "Use when asked to audit or health-check a whole repository, or the "
         "Claude Code setup in it (CLAUDE.md, .claude/, hooks, skills, commands, "
@@ -110,7 +101,6 @@ KIT_CODE = (
     "<plugin root>/scripts/",
     "${CLAUDE_PLUGIN_ROOT}/scripts/",
     "hooks.json",
-    "CLAUDE_KIT_GRILL",
 )
 KIT_MAP_RE = re.compile(r"kit map", re.I)
 LITE_NAME_RE = re.compile(r"agent-kit-lite:([\w-]+)")

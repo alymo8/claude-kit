@@ -15,7 +15,7 @@ Invoking `/ship-fast` is the user's approval for every step below.
 Do not ask for confirmation except in step 0 (its Approval item included),
 step 3b, a product or risky engineering question (see Questions), and the
 Stop rules. Inside step 0,
-`superpowers:brainstorming` and `agent-kit-lite:grill` put their questions to
+`superpowers:brainstorming` and `mattpocock-skills:grilling` put their questions to
 the user, within step 0's budget. Anywhere else, where a skill this command
 invokes says "ask" or "wait for the answer", take the path this command
 names and continue. Do not check local `main` or stop for its state, and
@@ -72,7 +72,7 @@ repository and is listed under **Assumptions**. Step 0 asks no engineering
 question except two, both inside its budget: Home (when step 0 item 2 does
 not settle it) and the choice among brainstorming's approaches.
 
-**Format.** Every question uses grill's format: numbered, with options when
+**Format.** Every question uses the grilling format: numbered, with options when
 there are any, and a recommended answer with a one-line reason.
 
 **Inline questions.** A product choice or risky engineering choice still

@@ -13,7 +13,6 @@ keyboard. The [knowledge layer](knowledge-layer.md) feeds this flow, and the
    a direction. (Use the `superpowers:brainstorming` skill for creative/feature
    work.)
 
-   If you ask for it, the `agent-kit-lite:grill` skill then interviews you on the agreed design and a coverage checklist (the grill skill's `coverage.md`) before the spec is written.
 2. **Spec.** Write a design document that captures *what* is being built and *why*:
    purpose, scope (explicitly including **out of scope**), structure, the decisions
    made during brainstorming, and success criteria. The spec is the contract the
@@ -62,7 +61,6 @@ A good spec answers, in roughly this order:
 - **Structure / design** — the shape of the solution.
 - **Decisions** — the choices made and the alternatives rejected, with reasons.
 - **Success criteria** — how we will know it is done and correct.
-- **Coverage** (optional; checked only when present) — one `- **<Area>:**` bullet per area in the grill skill's `coverage.md`, saying where the spec addresses it or `N/A` with the reason. The spec gate checks it with rule `L9-coverage`.
 - **Frozen** (optional) — see [Frozen files](#frozen-files).
 
 ## Spec gate
