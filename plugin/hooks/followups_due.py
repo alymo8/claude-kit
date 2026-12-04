@@ -30,7 +30,10 @@ def render(cwd: Path, today: date) -> str:
 
 def main() -> int:
     try:
-        event = json.loads(sys.stdin.read() or "{}")
+        try:
+            event = json.loads(sys.stdin.read() or "{}")
+        except ValueError:
+            event = None
         if isinstance(event, dict):
             cwd = Path(event.get("cwd") or Path.cwd())
         else:
