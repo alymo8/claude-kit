@@ -57,8 +57,9 @@ churn is expensive and brevity is a feature, not a nicety.
 - **Update it in the same PR** that changes a command, layout, or convention it
   documents — a stale memory file is worse than none, because it is trusted.
 - **Bootstrap it with `/init`** to draft the commands, architecture and gotchas, then prune hard — the draft is a starting point, not the deliverable.
-- Workspace-wide preferences live in the workspace `CLAUDE.md` one level up; the
-  project file records only what is *specific to this repo*.
+- Workspace-wide preferences come from the kit's workspace rules
+  (the `workspace-rules` skill);
+  the project file records only what is *specific to this repo*.
 
 ## Capturing learnings
 
