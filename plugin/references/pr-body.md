@@ -40,6 +40,9 @@ Read by `commands/ship.md` step 7 and `references/ship-fast-finish.md` step 7 wh
   final review)`, with each left finding listed under it: Minor ones, and
   Critical or Important ones that could not be verified, marked `unverified`.
 - Hardening proposals.
+- **After-merge checks**, only when the spec's criteria table has rows whose
+  When starts with `after merge`: one line per row, `#<row>: <criterion>
+  (<trigger>)`, the trigger being the text after `after merge:`.
 - Verification: the exact commands and their results.
 - The attribution line the session requires.
 

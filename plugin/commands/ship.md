@@ -11,7 +11,7 @@ continue). A `checks:` answer may follow it: `checks: all pass` or
 
 Invoking `/ship` is the user's approval for everything below, including the merge:
 the human-approval gate in `${CLAUDE_PLUGIN_ROOT}/conventions/engineering-practices.md` is waived for this
-change. Do not ask for confirmation at any step. The Stop rules below override
+change. The Stop rules below override
 every ask, menu, option list, or checkpoint inside the skills this command
 invokes: where a skill says "ask" or "wait for the answer", take the path this
 command names and continue.
@@ -36,13 +36,14 @@ These are the only reasons to stop. When one fires: write the handoff with the
 `Stopped: <the stop rule, in a few words>; handoff at <path>.`, then state
 the blocker and what you tried, and end your turn.
 
-- CI is red after 3 fix attempts on this branch (attempts are counted across
-  steps 5 and 8 together).
+- CI is red after 3 fix attempts on this branch (counted across steps 5
+  and 8).
+- Eval rows could not run, or stay below threshold after 3 fix attempts
+  (see `references/eval-rows.md`).
 - A review finding needs a scope, product, or behaviour decision the spec does not
   settle. (Bugs, missing tests, style, naming: fix them yourself.)
 - `gh pr merge` refuses to merge (branch protection, required reviews, failed
-  required checks). An error printed *after* the PR is merged is not a refusal;
-  step 9 says how to tell them apart.
+  required checks). An error printed after the merge is not a refusal (step 9).
 - `git fetch origin` fails in step 1.
 - The spec gate fails in step 0. Report the gate record's Open items.
 - The plan gate in step 3 returns `fail`, or a record at `pass-with-decisions`
@@ -51,16 +52,15 @@ the blocker and what you tried, and end your turn.
   questions (if the gate stopped at `P4-spec-gated` with no record: that
   reason, and that the spec must pass `agent-kit:spec-gate`). Besides a
   `fail`'s Open items, only irreversible plan-introduced decisions need the
-  user. A record with a `Stopped on irreversible` line stops again on every
+  user. A record with a `Stopped on irreversible` line stops on every
   resumed run: rerunning `/ship` is not an answer. When the user answers:
   on approval, do (3c) and (3d), add `- **Decisions approved:** <today>` to
   the record and set the plan's Status to `approved`; otherwise update the
   plan (or the spec, which is gated again) and rerun the plan gate through
   step 3's subagent dispatch. Commit, and continue from step 4.
 - The PR title does not match the spec's title after one fix in step 7.
-- <!-- full-only -->`frozen-check.py` exits 1<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) The frozen check finds a changed path --> (see Frozen check). Report each changed path. The
-  user answers by approving the change or by revising the spec. On approval,
-  and only then, the main session runs `git commit --allow-empty` after the
+- <!-- full-only -->`frozen-check.py` exits 1<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) The frozen check finds a changed path --> (see Frozen check). Report each changed path; the user approves the change
+  or revises the spec. On approval, and only then, the main session runs `git commit --allow-empty` after the
   change commit, with one `Frozen-change-approved: <path>` trailer line per
   approved path, and continues from the push it stopped before. Implementers
   and subagents never write that trailer.
@@ -71,7 +71,7 @@ the blocker and what you tried, and end your turn.
 
 A git command (any checkout or worktree of this repository) that fails with
 `Unable to create '...lock': File exists` or `cannot lock ref` is retried
-after 5 seconds, up to 5 times; then it is handled like any failed command.
+after 5 seconds, up to 5 times; then handled like any failed command.
 
 ## Frozen check
 
@@ -79,8 +79,7 @@ Before every `git push` in steps 5 to 9 (step 7's push, step 8's fix loop and
 step 9's rebase included), run
 <!-- full-only -->
 `python "${CLAUDE_PLUGIN_ROOT}/scripts/frozen-check.py" <spec> <plan>` in the
-feature worktree. Exit 0: push. Exit 1: the frozen stop rule. Exit 2 (bad usage,
-unreadable file, git failure): debug it with
+feature worktree. Exit 0: push. Exit 1: the frozen stop rule. Exit 2: debug it with
 `superpowers:systematic-debugging` and rerun before pushing; it is not a stop
 rule.
 <!-- /full-only -->
@@ -91,6 +90,7 @@ the Frozen check in `${CLAUDE_PLUGIN_ROOT}/references/spec-lint-checks.md` with
 A git command that fails: debug it with `superpowers:systematic-debugging` and
 rerun before pushing; it is not a stop rule.
 -->
+Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before pushing.
 
 ## Steps
 
@@ -103,8 +103,8 @@ rerun before pushing; it is not a stop rule.
    Run the Gate record check in
    `${CLAUDE_PLUGIN_ROOT}/references/spec-lint-checks.md` on `<spec>`.
    -->
-   If it prints `ok:`, set the spec's Status to `approved` if it is not
-   already, and continue. Otherwise run the `agent-kit:spec-gate` skill on
+   On `ok:`, set the spec's Status to `approved` if needed and continue.
+   Otherwise run the `agent-kit:spec-gate` skill on
    the spec, steps 1–6 (skip step 7's question: invoking `/ship` is the
    approval), then set the Status to `approved`; a fail verdict is a stop
    rule.
@@ -118,8 +118,7 @@ rerun before pushing; it is not a stop rule.
    If you are already in a worktree on a feature branch created
    for this spec, do only step 2's spec hand-off, then go to step 3.
    Otherwise: `git fetch origin`.
-   Do not check local `main` or stop for its state: no step builds, tests or
-   commits in it.
+   Never check or stop for local `main`'s state.
 2. **Worktree.** Use `superpowers:using-git-worktrees`. Branch `feat/<slug>` from
    `origin/main`, not local `main` (the git fallback is
    `git worktree add <path> -b feat/<slug> origin/main`). `<slug>` is the
@@ -131,7 +130,7 @@ rerun before pushing; it is not a stop rule.
    worktree and commit them there. Then delete each from the main checkout
    only if its copy there is untracked and identical to the committed one
    (`git diff --no-index --quiet`), so the merge can later reach local
-   `main`; otherwise leave it and mention it in the report. Run the full test
+   `main`; otherwise leave it and report it. Run the full test
    suite from the repo's `CLAUDE.md` and confirm it is green before changing
    anything.
 3. **Plan.** First look for an existing plan: a `*.md` under
@@ -259,12 +258,12 @@ rerun before pushing; it is not a stop rule.
    per task. Before the first
    Docker command, follow "Docker hygiene" in the engineering-practices
    playbook <!-- full-only -->(kit map)<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) (`${CLAUDE_PLUGIN_ROOT}/conventions/engineering-practices.md`) -->, with `<slug>` as the task name.
-5. **CI.** Run the frozen check, then `git push -u origin feat/<slug>`. Find
-   the run for the pushed commit:
+5. **CI.** Run the frozen check and `eval` rows (`references/eval-rows.md`,
+   steps 5 to 9), then `git push -u origin feat/<slug>`. Find the run for the pushed commit:
    `gh run list --commit $(git rev-parse HEAD) --json databaseId,status,conclusion`
    (retry every 15 s until it appears), then `gh run watch <id> --exit-status`.
    On red: `gh run view <id> --log-failed`, use `superpowers:systematic-debugging`,
-   fix, commit, run the frozen check, push, count one attempt.
+   fix, commit, run the frozen check and evals, push, count one attempt.
 6. **Review.** If this session did not get, in step 4 of this run,
    the report of that step's final whole-branch review
    (SDD's<!-- full-only --> or `parallel-tasks`'<!-- /full-only -->), as on a resumed run, first

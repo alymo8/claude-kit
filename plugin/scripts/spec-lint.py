@@ -19,9 +19,10 @@ Rules (text in fenced code blocks is ignored by all of them):
   Success criteria.
 - L6-empty: no heading followed by a same-or-higher-level heading (or the end of
   the file) with nothing in between.
-- L7-criterion: each top-level list item under Success criteria has a backticked
-  span or a verification word (test, pytest, run, command, exit, output, prints,
-  returns, asserts, manual, verify, check).
+- L7-criterion: for specs dated before 2026-12-04, each top-level list item
+  under Success criteria has a backticked span or a verification word (test,
+  pytest, run, command, exit, output, prints, returns, asserts, manual, verify,
+  check).
 - L8-path: each backticked repo path in Scope, before its Out label (the files
   the spec changes), exists under the root, unless a line of the spec has both
   that path and "(new)". Paths elsewhere may belong to another folder or repo;
@@ -32,6 +33,20 @@ Rules (text in fenced code blocks is ignored by all of them):
   each with text, and ``N/A`` followed by a reason. Continuation lines count;
   unknown areas are ignored; the first of two bullets for an area is checked.
   An unreadable coverage.md, or one with no areas, is itself a violation.
+- L7-table: for specs dated 2026-12-04 or later (or with no valid Date):
+  Success criteria hold exactly one table with the columns # | Criterion |
+  Check | Command | Pass | When and a separator row; every row has 6
+  non-empty cells (``|`` inside backticks stays in its cell); # counts 1, 2,
+  3 with no gaps; Check is test, eval, measure, ui, judge or manual (backticks
+  allowed); Command has a backticked span unless Check is manual; When starts
+  with "before merge" or "after merge", and "after merge" is followed by ":"
+  and a trigger; an eval row's Pass is "all runs pass (threshold 1.0)".
+- L10-eval-row: same dates: when a backticked path in Scope before its Out
+  label lies in a plugin root (the nearest ancestor, up to the root, holding
+  .claude-plugin/plugin.json, whether or not the path exists) and is
+  skills/**/*.md, commands/*.md or under hooks/ there, the table has an eval
+  row whose When starts with "before merge", or a Decisions item starts with
+  "No eval:" (bold allowed) followed by a reason.
 
 Plans (files whose folder is named ``plans``) get the plan rules instead:
 P1-status, P2-date (as L1, L2); P3-header (``**Goal:**`` and one-path
@@ -83,7 +98,7 @@ import shlex
 import subprocess
 import sys
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 STATUSES = ("draft", "approved", "implemented", "superseded")
 REQUIRED = (
@@ -147,6 +162,13 @@ APPROVED_RE = re.compile(
 DEPENDS_RE = re.compile(r"^\s*(?:- )?\*\*Depends on:\*\*\s*(.*?)\s*$")
 DEPENDS_ITEM_RE = re.compile(r"^Task (\d+)$")
 COVERAGE_FROM = date(2026, 10, 1)
+TABLE_FROM = date(2026, 12, 4)
+CRITERIA_COLUMNS = ("#", "Criterion", "Check", "Command", "Pass", "When")
+CHECK_TYPES = ("test", "eval", "measure", "ui", "judge", "manual")
+EVAL_PASS = "all runs pass (threshold 1.0)"
+SEPARATOR_CELL_RE = re.compile(r"^:?-+:?$")
+AFTER_MERGE_RE = re.compile(r"^after merge:\s*\S")
+NO_EVAL_RE = re.compile(r"^[-*]\s+(?:\*\*)?No eval:(?:\*\*)?\s*\S")
 COVERAGE_FILE = Path(__file__).resolve().parent.parent / "skills" / "grill"
 COVERAGE_FILE = COVERAGE_FILE / "coverage.md"
 AREA_RE = re.compile(r"^- \*\*([^*]+?):\*\*(.*)$")
@@ -324,6 +346,161 @@ def check_criteria(secs: dict) -> list[tuple[int, str, str]]:
     return out
 
 
+def table_rules_apply(lines: list[Line]) -> bool:
+    """Whether the table rules replace L7-criterion (Date on or after the gate)."""
+    when = spec_date(lines)
+    return when is None or when >= TABLE_FROM
+
+
+def split_row(line: str) -> list[str]:
+    """Cells of a table row; ``|`` inside backticks or after ``\\`` stays in."""
+    text = line.strip()
+    text = text[1:] if text.startswith("|") else text
+    text = text[:-1] if text.endswith("|") and not text.endswith("\\|") else text
+    cells, cell, ticks, escaped = [], "", False, False
+    for ch in text:
+        if ch == "|" and not ticks and not escaped:
+            cells.append(cell.strip())
+            cell = ""
+        else:
+            ticks = ticks != (ch == "`")
+            cell += ch
+        escaped = ch == "\\" and not escaped
+    cells.append(cell.strip())
+    return cells
+
+
+def criteria_tables(body: list[Line]) -> list[list[tuple[int, str]]]:
+    """Runs of consecutive table lines (outside fences) in a section body."""
+    tables: list[list[tuple[int, str]]] = []
+    last = None
+    for number, line, code in body:
+        if code or not line.strip().startswith("|"):
+            last = None
+            continue
+        if last is None:
+            tables.append([])
+        tables[-1].append((number, line))
+        last = number
+    return tables
+
+
+def table_rows(secs: dict) -> list[tuple[int, dict[str, str]]]:
+    """Rows of the criteria table as (line, column -> cell); [] if malformed."""
+    body = find(secs, ("success criteria",))
+    tables = criteria_tables(body[1]) if body else []
+    if not tables or len(tables[0]) < 2:
+        return []
+    if tuple(split_row(tables[0][0][1])) != CRITERIA_COLUMNS:
+        return []
+    rows = []
+    for number, line in tables[0][2:]:
+        cells = split_row(line)
+        if len(cells) == len(CRITERIA_COLUMNS):
+            rows.append((number, dict(zip(CRITERIA_COLUMNS, cells, strict=True))))
+    return rows
+
+
+def row_problems(position: int, row: dict[str, str]) -> list[str]:
+    out = [f"empty {col} cell" for col in CRITERIA_COLUMNS if not row[col]]
+    if row["#"] and row["#"] != str(position):
+        out.append(f"row number {row['#']}, expected {position}")
+    kind = row["Check"].replace("`", "").strip()
+    if row["Check"] and kind not in CHECK_TYPES:
+        out.append(f"unknown check type {row['Check']}")
+    if row["Command"] and kind != "manual" and not SPAN_RE.search(row["Command"]):
+        out.append("Command has no backticked command")
+    when = row["When"]
+    if when and not when.startswith(("before merge", "after merge")):
+        out.append("When must start with 'before merge' or 'after merge'")
+    elif when.startswith("after merge") and not AFTER_MERGE_RE.match(when):
+        out.append("after merge row names no trigger")
+    if kind == "eval" and row["Pass"] and row["Pass"] != EVAL_PASS:
+        out.append(f"eval row Pass must be '{EVAL_PASS}'")
+    return out
+
+
+def check_table(secs: dict) -> list[tuple[int, str, str]]:
+    body = find(secs, ("success criteria",))
+    if body is None:
+        return []  # already reported by L3
+    tables = criteria_tables(body[1])
+    if not tables:
+        return [(body[0], "L7-table", "no criteria table in Success criteria")]
+    out = []
+    if len(tables) > 1:
+        msg = "more than one table in Success criteria"
+        out.append((tables[1][0][0], "L7-table", msg))
+    table = tables[0]
+    if tuple(split_row(table[0][1])) != CRITERIA_COLUMNS:
+        msg = "columns must be " + " | ".join(CRITERIA_COLUMNS)
+        return out + [(table[0][0], "L7-table", msg)]
+    sep = split_row(table[1][1]) if len(table) > 1 else []
+    if len(sep) != len(CRITERIA_COLUMNS) or not all(
+        SEPARATOR_CELL_RE.match(c) for c in sep
+    ):
+        msg = "table header has no separator row"
+        return out + [(table[0][0], "L7-table", msg)]
+    if len(table) < 3:
+        msg = "criteria table has no rows"
+        return out + [(table[0][0], "L7-table", msg)]
+    for position, (number, line) in enumerate(table[2:], 1):
+        cells = split_row(line)
+        if len(cells) != len(CRITERIA_COLUMNS):
+            msg = f"row has {len(cells)} cells, expected 6"
+            if line.count("`") % 2:
+                msg += " (unbalanced backtick?)"
+            out.append((number, "L7-table", msg))
+            continue
+        row = dict(zip(CRITERIA_COLUMNS, cells, strict=True))
+        out += [(number, "L7-table", m) for m in row_problems(position, row)]
+    return out
+
+
+def plugin_root_of(path: str, root: Path) -> PurePosixPath | None:
+    """Nearest ancestor of path (up to the root) that holds a plugin manifest."""
+    for parent in PurePosixPath(path).parents:
+        if (root / parent / ".claude-plugin" / "plugin.json").is_file():
+            return parent
+    return None
+
+
+def changes_prompt(path: str, root: Path) -> bool:
+    """Whether path is a skill, command or hook file of a plugin."""
+    base = plugin_root_of(path, root)
+    if base is None:
+        return False
+    parts = PurePosixPath(path).relative_to(base).parts
+    suffix = PurePosixPath(path).suffix
+    if parts[0] == "skills":
+        return len(parts) >= 2 and suffix == ".md"
+    if parts[0] == "commands":
+        return len(parts) == 2 and suffix == ".md"
+    return parts[0] == "hooks"
+
+
+def check_eval_row(secs: dict, root: Path) -> list[tuple[int, str, str]]:
+    for number, line in in_scope(secs):
+        for span in SPAN_RE.findall(line):
+            path = LINE_SUFFIX_RE.sub("", span)
+            if not looks_like_path(path) or not changes_prompt(path, root):
+                continue
+            for _, row in table_rows(secs):
+                kind = row["Check"].replace("`", "").strip()
+                if kind == "eval" and row["When"].startswith("before merge"):
+                    return []
+            decisions = find(secs, ("decisions",))
+            for _, text, code in decisions[1] if decisions else []:
+                if not code and NO_EVAL_RE.match(text):
+                    return []
+            msg = (
+                f"{span} changes a plugin skill, command or hook: add a "
+                "before merge eval row or a 'No eval:' decision"
+            )
+            return [(number, "L10-eval-row", msg)]
+    return []
+
+
 def looks_like_path(span: str) -> bool:
     if "/" not in span or any(ch.isspace() for ch in span):
         return False
@@ -453,7 +630,11 @@ def lint(text: str, root: Path) -> list[tuple[int, str, str]]:
         + check_out_of_scope(secs)
         + check_placeholders(lines, secs)
         + check_empty(lines)
-        + check_criteria(secs)
+        + (
+            check_table(secs) + check_eval_row(secs, root)
+            if table_rules_apply(lines)
+            else check_criteria(secs)
+        )
         + check_paths(lines, secs, root)
         + check_coverage(lines, secs)
     )

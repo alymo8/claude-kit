@@ -67,3 +67,4 @@ the next number; superseded ones are never deleted.
 | [0059](0059-graphify-setup-private-by-default.md) | graphify-setup is private and code-only by default | accepted | 2026-12-01 |
 | [0060](0060-review-inputs-and-delta-check.md) | /ship review reads imported and nested rules, leaves out generated files, and adds one delta bug check | accepted | 2026-11-30 |
 | [0061](0061-ship-runs-without-midrun-waits.md) | /ship asks nothing mid-run: one stop for your checks before the merge, recommended answers to open questions, a status line first | accepted | 2026-12-01 |
+| [0062](0062-executable-criteria-and-behaviour-evals.md) | Success criteria are a table of executable checks, written first, with behaviour evals for prompt changes | accepted | 2026-12-03 |

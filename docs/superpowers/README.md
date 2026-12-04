@@ -6,6 +6,7 @@
 
 | Date | Spec | Status |
 |---|---|---|
+| 2026-12-03 | [Success criteria become a table of executable checks, written first, with behaviour evals for prompt changes](specs/2026-12-03-executable-checks-design.md) | approved |
 | 2026-12-01 | [`/ship` asks nothing mid-run, batches your checks before the merge, and opens its report with one status line](specs/2026-12-01-ship-without-midrun-waits-design.md) | approved |
 | 2026-11-30 | [A `graphify-setup` skill: a private, code-only Graphify graph in any repo](specs/2026-11-30-graphify-setup-design.md) | approved |
 | 2026-11-30 | [`/ship` review: full repo rules, no generated files, approved plan decisions, and a bug check on late fixes](specs/2026-11-30-review-inputs-and-delta-check-design.md) | approved |
@@ -51,6 +52,7 @@
 
 | Date | Plan | Status |
 |---|---|---|
+| 2026-12-03 | [Executable success criteria and behaviour evals Implementation Plan](plans/2026-12-03-executable-checks.md) | approved |
 | 2026-12-01 | [graphify-setup skill Implementation Plan](plans/2026-12-01-graphify-setup.md) | approved |
 | 2026-12-01 | [`/ship` asks nothing mid-run Implementation Plan](plans/2026-12-01-ship-without-midrun-waits.md) | approved |
 | 2026-11-30 | [Review inputs and delta check Implementation Plan](plans/2026-11-30-review-inputs-and-delta-check.md) | approved |

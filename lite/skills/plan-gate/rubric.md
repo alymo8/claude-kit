@@ -14,7 +14,9 @@ about. Flag problems only; never edit the plan or the spec.
 1. **Coverage map.** For each In-scope item and each success criterion in the
    spec, name the task or tasks that deliver it. An unmapped item is
    `blocking`. Plan work that no spec item asks for is `blocking`
-   (scope creep).
+   (scope creep). A criteria-table row whose When is `after merge` needs no
+   task until the follow-up ledger exists: map it as
+   `<row> → after merge, not checked by this plan`, never UNMAPPED.
 2. **Cold execution.** For each task, list what an executor with only the
    repository and this plan would have to ask before doing it. Each question
    the plan does not answer is `blocking`.
@@ -24,9 +26,17 @@ about. Flag problems only; never edit the plan or the spec.
    the plan relies on against the repository (open the files, search for the
    names). A false claim is `blocking`.
 5. **Verification.** Each task writes a failing test before its
-   implementation, unless it changes only docs or config. Each run step
-   states its expected output. Some task checks each of the spec's success
-   criteria. A gap is `blocking`.
+   implementation, unless it changes only docs or config, or it makes pass
+   a check Task 1 wrote. Each run step states its expected output. Some
+   task checks each of the spec's success criteria, except rows whose When
+   is `after merge`. A gap is `blocking`.
+   **Checks first:** when the spec's Success criteria are a table, Task 1
+   creates every check the spec's `before merge` rows name that does not
+   exist yet (tests, eval cases, rubric files), runs them, and states that
+   they fail (or, for a check of behaviour that already partly exists,
+   which assertions fail). Later tasks make them pass. A plan without this
+   is `blocking`: title the finding `Checks not written first` and name
+   Task 1 on its **Line:**. Docs-only and config-only specs are exempt.
 6. **Plan-introduced decisions.** List the choices the plan makes that the
    spec does not settle and that concern scope, architecture, product
    boundary, data or irreversible actions, or the interpretation of the spec.
@@ -43,7 +53,8 @@ about. Flag problems only; never edit the plan or the spec.
 8. **Your checks.** A task step that needs the user (to approve, sign in,
    look at or judge something) is `blocking`; its fix moves it to `## Your checks`,
    the plan's closing section. So is a success criterion only the user
-   can judge that is missing from `## Your checks`.
+   can judge that is missing from `## Your checks`. A row whose When is
+   `after merge` is exempt: it never becomes a `## Your checks` bullet.
 
 ## Severity
 

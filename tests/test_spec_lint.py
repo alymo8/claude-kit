@@ -89,7 +89,7 @@ def test_l1_superseded_with_link_is_fine(root):
 
 def test_l2_bad_date(root):
     text = VALID.replace("2026-09-30", "30/09/2026")
-    assert rules(text, root) == [(4, "L2-date")]
+    assert rules(text, root) == [(4, "L2-date"), (29, "L7-table")]
 
 
 def test_l3_missing_section(root):
@@ -317,6 +317,185 @@ def test_lowercase_todo_in_prose_is_fine(root):
 def test_crlf_spec_lints_like_lf(root):
     text = VALID.replace("Why.", "TODO")
     assert sl.lint(text.replace("\n", "\r\n"), root) == sl.lint(text, root)
+
+
+TABLE = (
+    "| # | Criterion | Check | Command | Pass | When |\n"
+    "|---|---|---|---|---|---|\n"
+    "| 1 | The app starts | test | `pytest` | exit 0 | before merge |\n"
+    "| 2 | A person likes the page | manual | Open the page | looks right "
+    "| after merge: on 2027-01-15 |\n"
+)
+HEAD, _ = VALID.replace("2026-09-30", "2026-12-04").split("## Success criteria")
+TABLE_SPEC = HEAD + "## Success criteria\n\n" + TABLE
+EVAL_ROW = (
+    '| 3 | The skill works | eval | `claude plugin eval plugin --case "x*"` '
+    "| all runs pass (threshold 1.0) | before merge |\n"
+)
+SKILL_SCOPE = "- `src/app.py`: the app.\n- `plugin/skills/x/SKILL.md` (new): a skill.\n"
+PIPED = '`grep -c "a | b" notes.txt`'
+NO_TABLE = VALID.replace("2026-09-30", "2026-12-04")
+
+
+def table_rules(text, root):
+    keep = ("L7-table", "L7-criterion", "L10-eval-row")
+    return [rule for _, rule, _ in sl.lint(text, root) if rule in keep]
+
+
+def with_row(old, new):
+    return TABLE_SPEC.replace(old, new)
+
+
+@pytest.fixture
+def plugin_root(root):
+    manifest = root / "plugin" / ".claude-plugin"
+    manifest.mkdir(parents=True)
+    (manifest / "plugin.json").write_text('{"name": "x"}\n', encoding="utf-8")
+    return root
+
+
+def test_l7_table_valid_table_is_clean(root):
+    assert sl.lint(TABLE_SPEC, root) == []
+
+
+def test_l7_table_missing_table(root):
+    assert table_rules(NO_TABLE, root) == ["L7-table"]
+
+
+def test_l7_table_wrong_column(root):
+    text = with_row("| Command |", "| Cmd |")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_unknown_check_type(root):
+    text = with_row("| test |", "| unit |")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_non_manual_row_needs_a_command(root):
+    text = with_row("`pytest`", "run the tests")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_manual_row_needs_no_command(root):
+    assert table_rules(TABLE_SPEC, root) == []
+
+
+def test_l7_table_after_merge_needs_a_trigger(root):
+    text = with_row("after merge: on 2027-01-15", "after merge")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_eval_row_pass_is_fixed(root):
+    row = EVAL_ROW.replace("all runs pass (threshold 1.0)", "2 of 3 runs pass")
+    assert table_rules(TABLE_SPEC + row, root) == ["L7-table"]
+
+
+def test_l7_table_eval_row_with_fixed_pass_is_clean(root):
+    assert table_rules(TABLE_SPEC + EVAL_ROW, root) == []
+
+
+def test_l7_table_numbers_have_no_gaps(root):
+    text = with_row("| 2 | A person", "| 3 | A person")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_empty_cell(root):
+    text = with_row("| exit 0 |", "|  |")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_only_one_table(root):
+    text = TABLE_SPEC + "\nMore:\n\n" + TABLE
+    assert "L7-table" in table_rules(text, root)
+
+
+def test_l7_table_pipe_inside_backticks_is_one_cell(root):
+    text = with_row("`pytest`", PIPED)
+    assert table_rules(text, root) == []
+
+
+def test_l7_table_backticked_check_type_counts(root):
+    text = with_row("| test |", "| `test` |")
+    assert table_rules(text, root) == []
+
+
+def test_l7_table_applies_when_the_date_is_unparseable(root):
+    text = VALID.replace("2026-09-30", "soon")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_criterion_still_applies_before_2026_12_04(root):
+    text = VALID.replace("2026-09-30", "2026-12-03")
+    text = text.replace("1. `pytest` passes.", "1. Works.")
+    assert table_rules(text, root) == ["L7-criterion"]
+
+
+def test_l7_table_crlf_lints_like_lf(root):
+    clean = TABLE_SPEC.replace("\n", "\r\n")
+    broken = with_row("| test |", "| unit |").replace("\n", "\r\n")
+    assert table_rules(clean, root) == []
+    assert table_rules(broken, root) == ["L7-table"]
+
+
+SCOPED = TABLE_SPEC.replace("- `src/app.py`: the app.\n", SKILL_SCOPE)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "plugin/skills/x/SKILL.md",
+        "plugin/skills/x/rubric.md",
+        "plugin/commands/go.md",
+        "plugin/hooks/run.py",
+    ],
+)
+def test_l10_flags_a_prompt_path_without_an_eval_row(plugin_root, path):
+    text = SCOPED.replace("plugin/skills/x/SKILL.md", path)
+    assert table_rules(text, plugin_root) == ["L10-eval-row"]
+
+
+def test_l10_before_merge_eval_row_passes(plugin_root):
+    assert table_rules(SCOPED + EVAL_ROW, plugin_root) == []
+
+
+def test_l10_after_merge_eval_row_does_not_count(plugin_root):
+    row = EVAL_ROW.replace("| before merge |", "| after merge: after 3 /ship runs |")
+    assert table_rules(SCOPED + row, plugin_root) == ["L10-eval-row"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- No eval: renames a heading only.",
+        "- **No eval:** renames a heading only.",
+    ],
+)
+def test_l10_no_eval_decision_passes(plugin_root, line):
+    text = SCOPED.replace("## Decisions\n\n", "## Decisions\n\n" + line + "\n")
+    assert table_rules(text, plugin_root) == []
+
+
+def test_l10_no_eval_without_a_reason_does_not_count(plugin_root):
+    text = SCOPED.replace("## Decisions\n\n", "## Decisions\n\n- No eval:\n")
+    assert table_rules(text, plugin_root) == ["L10-eval-row"]
+
+
+def test_l10_ignores_paths_outside_a_plugin_root(root):
+    text = TABLE_SPEC.replace(
+        "- `src/app.py`: the app.\n", "- `.claude/skills/x/SKILL.md` (new): a skill.\n"
+    )
+    assert table_rules(text, root) == []
+
+
+def test_l10_ignores_other_plugin_files(plugin_root):
+    text = SCOPED.replace("plugin/skills/x/SKILL.md", "plugin/scripts/go.py")
+    assert table_rules(text, plugin_root) == []
+
+
+def test_l10_does_not_apply_before_2026_12_04(plugin_root):
+    text = SCOPED.replace("2026-12-04", "2026-12-03")
+    assert table_rules(text, plugin_root) == []
 
 
 PLAN = """\
@@ -1074,3 +1253,39 @@ def test_l9_undecodable_coverage_file_is_reported(tmp_path, grill):
 def test_l9_na_without_reason_variants(root, grill, value):
     text = GRILLED.replace("- **Testing:** Design.", f"- **Testing:** {value}")
     assert len(l9(text, root)) == 1
+
+
+def test_l7_table_bad_when_value(root):
+    text = with_row("| before merge |", "| someday |")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_missing_separator_row(root):
+    text = TABLE_SPEC.replace("|---|---|---|---|---|---|\n", "")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_separator_row_cell_count(root):
+    text = TABLE_SPEC.replace("|---|---|---|---|---|---|\n", "|---|---|---|\n")
+    assert table_rules(text, root) == ["L7-table"]
+
+
+def test_l7_table_unbalanced_backtick_is_named(root):
+    text = with_row("| The app starts |", "| it's `x |")
+    messages = [m for _, rule, m in sl.lint(text, root) if rule == "L7-table"]
+    assert any("unbalanced backtick" in m for m in messages)
+
+
+def test_l10_ignores_a_prompt_path_listed_under_out(plugin_root):
+    text = TABLE_SPEC.replace(
+        "- Anything else.\n", "- `plugin/skills/x/SKILL.md`: not touched.\n"
+    )
+    assert table_rules(text, plugin_root) == []
+
+
+def test_l10_plugin_root_at_the_repository_root(root):
+    manifest = root / ".claude-plugin"
+    manifest.mkdir()
+    (manifest / "plugin.json").write_text('{"name": "x"}\n', encoding="utf-8")
+    text = TABLE_SPEC.replace("`src/app.py`", "`skills/x/SKILL.md` (new)")
+    assert table_rules(text, root) == ["L10-eval-row"]
