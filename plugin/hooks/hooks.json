@@ -52,6 +52,15 @@
             "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff_inject.py\""
           }
         ]
+      },
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/followups_due.py\""
+          }
+        ]
       }
     ],
     "PreCompact": [

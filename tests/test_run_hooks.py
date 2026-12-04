@@ -214,10 +214,6 @@ def test_claude_only_set():
     }
 
 
-TASK_3 = pytest.mark.xfail(strict=True, reason="checks first: Task 3 removes this mark")
-
-
-@TASK_3
 def test_real_hooks_json_commands(tmp_path):
     mod = load_module(RUN, "kit_run_hooks")
     hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text("utf-8"))
