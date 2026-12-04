@@ -188,10 +188,10 @@ def test_description_mentions_pr_review_respond():
     assert "pr-review-respond" in data["description"]
 
 
-def test_version_is_2_0_0():
+def test_version_is_2_0_1():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
-    assert data["version"] == "2.0.0"
+    assert data["version"] == "2.0.1"
 
 
 def test_description_names_graphify_setup():

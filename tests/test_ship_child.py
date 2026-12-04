@@ -87,6 +87,74 @@ def test_read_cost(mod, tmp_path, text, expected):
     assert mod.read_cost(path) == expected
 
 
+def test_read_result(mod, tmp_path):
+    path = tmp_path / "child.json"
+    path.write_text(
+        json.dumps(
+            {
+                "type": "result",
+                "subtype": "success",
+                "is_error": False,
+                "stop_reason": "end_turn",
+                "terminal_reason": "completed",
+                "num_turns": 42,
+                "duration_ms": 1000,
+                "session_id": "s1",
+                "total_cost_usd": 1,
+                "result": "long text",
+                "usage": {"input_tokens": 1},
+                "modelUsage": {
+                    "claude-opus-5-5": {
+                        "inputTokens": 5,
+                        "cacheReadInputTokens": 900,
+                        "cacheCreationInputTokens": 50,
+                        "outputTokens": 70,
+                        "costUSD": 0.5,
+                        "contextWindow": 1000000,
+                    },
+                    "claude-haiku-5-5": {"inputTokens": True, "outputTokens": 3},
+                    "bad": "x",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert mod.read_result(path) == {
+        "subtype": "success",
+        "is_error": False,
+        "stop_reason": "end_turn",
+        "terminal_reason": "completed",
+        "num_turns": 42,
+        "duration_ms": 1000,
+        "session_id": "s1",
+        "model_usage": {
+            "claude-opus-5-5": {
+                "inputTokens": 5,
+                "cacheCreationInputTokens": 50,
+                "cacheReadInputTokens": 900,
+                "outputTokens": 70,
+                "costUSD": 0.5,
+            },
+            "claude-haiku-5-5": {"outputTokens": 3},
+        },
+    }
+
+
+@pytest.mark.parametrize("text", [None, "oops", "[1]"])
+def test_read_result_unreadable(mod, tmp_path, text):
+    path = tmp_path / "child.json"
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    assert mod.read_result(path) == {}
+
+
+def test_read_result_error_subtype(mod, tmp_path):
+    path = tmp_path / "child.json"
+    data = {"subtype": "error_during_execution", "is_error": True, "errors": ["x"]}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert mod.read_result(path) == data
+
+
 class FakeProc:
     def __init__(self, early_exit=None):
         self.pid = 4242
@@ -234,6 +302,7 @@ def test_run_attempt_cannot_start(mod, tmp_path):
     assert entry["exit"] == 127
     assert entry["timed_out"] is False
     assert entry["cost"] is None
+    assert entry["result"] == {}
 
 
 def test_worktrees_git_failure_is_none(mod, tmp_path):
@@ -568,10 +637,12 @@ def test_resume_cannot_start_records_127(rig):
 def test_failure_resumes_once_in_worktree(rig):
     attempts = [
         {"exit": 1, "worktree": True, "stdout": '{"total_cost_usd": 1.5}'},
-        {"exit": 0, "stdout": '{"total_cost_usd": 2.25}'},
+        {"exit": 0, "stdout": '{"total_cost_usd": 2.25, "num_turns": 7}'},
     ]
     proc, status = rig.run(attempts)
     assert proc.returncode == 0, proc.stderr
+    assert status["attempts"][0]["result"] == {}
+    assert status["attempts"][1]["result"] == {"num_turns": 7}
     assert status["resume"] == "resumed"
     assert len(status["attempts"]) == 2
     assert os.path.samefile(status["attempts"][1]["cwd"], rig.fake / "wt")

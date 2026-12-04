@@ -23,8 +23,11 @@ Usage::
    existed before the run.
 4. Resume: wait ``--resume-wait`` seconds, then run one more attempt in the
    chosen directory (logs ``<name>.resume.json`` and ``<name>.resume.err``).
-5. Status: write ``<log>/<name>.status.json``. The exit code is the last
-   attempt's (124 when it timed out); 2 on bad usage.
+5. Status: write ``<log>/<name>.status.json``. Each attempt keeps its cost
+   and a ``result`` taken from the child's JSON (end reason, turns, duration,
+   session ID and per-model token usage; empty when there is no result).
+   The exit code is the last attempt's (124 when it timed out); 2 on bad
+   usage.
 """
 
 from __future__ import annotations
@@ -99,6 +102,50 @@ def read_cost(path: Path) -> float | None:
     if isinstance(cost, bool) or not isinstance(cost, (int, float)):
         return None
     return float(cost)
+
+
+RESULT_KEYS = (
+    "subtype",
+    "is_error",
+    "stop_reason",
+    "terminal_reason",
+    "errors",
+    "num_turns",
+    "duration_ms",
+    "session_id",
+)
+# modelUsage, not usage: usage leaves out subagents, and /ship runs its gates
+# and reviews in subagents.
+MODEL_USAGE_KEYS = (
+    "inputTokens",
+    "cacheCreationInputTokens",
+    "cacheReadInputTokens",
+    "outputTokens",
+    "costUSD",
+)
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def read_result(path: Path) -> dict:
+    """Return the child's end reason, turns, duration and per-model usage, else {}."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out = {k: data[k] for k in RESULT_KEYS if k in data}
+    models = data.get("modelUsage")
+    if isinstance(models, dict):
+        out["model_usage"] = {
+            name: {k: u[k] for k in MODEL_USAGE_KEYS if _number(u.get(k))}
+            for name, u in models.items()
+            if isinstance(u, dict)
+        }
+    return out
 
 
 class KeepAwake:
@@ -281,6 +328,7 @@ def run_attempt(
         "exit": code,
         "timed_out": timed_out,
         "cost": read_cost(out),
+        "result": read_result(out),
         "_start": start,
     }
 
