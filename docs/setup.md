@@ -9,6 +9,11 @@ work the same way as everyone else on the team.
 - **The superpowers plugin.** The kit's flow uses its skills (brainstorming,
   writing plans, worktrees, test-driven development, verification). In
   Claude Code run `/plugin install superpowers@claude-plugins-official`.
+- **Matt Pocock's skills (optional).** `/ship-fast` interviews you for its
+  spec with their `grilling` skill, and `/grill-me` and `/teach` come from
+  the same plugin ([mattpocock/skills](https://github.com/mattpocock/skills)).
+  In Claude Code run
+  `claude plugin install mattpocock-skills@claude-plugins-official`.
 - **git** and **gh**, the GitHub CLI, signed in (`gh auth login`). `/ship`
   and the worktree flow need both.
 - **Python 3.11 or later, reachable as `python`.** Every hook runs
@@ -219,7 +224,6 @@ it to `vibe`, `codex` or `cursor` for the hooks it runs.
 | `CLAUDE_KIT_PRECOMPACT` | on | `0` stops steering the compaction summary toward dead ends and open problems |
 | `CLAUDE_KIT_KIT_MAP` | on | `0` stops injecting the kit map |
 | `CLAUDE_KIT_WORKSPACE_RULES` | on | `0` stops injecting the workspace rules in repos outside the kit folder |
-| `CLAUDE_KIT_GRILL` | off | `1` turns on the spec grill before a spec is written |
 | `CLAUDE_KIT_EVAL_MAX_USD` | unset | a number of US dollars: `/ship` passes it to `claude plugin eval` as `--max-cost-usd`, a hard cost ceiling for each eval row it runs |
 | `CLAUDE_KIT_NUDGE_AT` | 300000 | context tokens at which the first `/handoff` nudge fires |
 | `CLAUDE_KIT_NUDGE_STEP` | 100000 | tokens between later nudges |

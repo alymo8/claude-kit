@@ -15,7 +15,7 @@ flowchart LR
   subgraph specp["1 · Spec"]
     direction TB
     design["Brainstorm<br/>2–3 approaches, one design"]
-    grill{{"Human answers<br/>the grill"}}:::you
+    grill{{"Human answers<br/>the interview"}}:::you
     write["Write the spec"]
     sok{{"Human approves<br/>the spec"}}:::you
     design --> grill --> write --> sok

@@ -3,7 +3,7 @@
 Part of `commands/ship-fast.md`, which reads this file when it reaches it. That command's Stop rules and Git lock retry apply here.
 
 0. **Spec.** Only when Input says so. **Budget: at most 7 questions to the
-   user in the whole step**, brainstorming and grill together, counting
+   user in the whole step**, brainstorming and the interview together, counting
    each numbered question and each single question (the idea question and
    the approach choice included). Fewer is better: a clear idea may need 2
    or 3.
@@ -14,7 +14,7 @@ Part of `commands/ship-fast.md`, which reads this file when it reaches it. That 
       `plugin/.claude-plugin/plugin.json` has `"name": "agent-kit"`), that
       repository is the home: state it in one line and read its stack from
       its files; do not ask.
-      Otherwise Home is a grill question: the path of an existing git
+      Otherwise Home is an interview question: the path of an existing git
       repository (agent-kit-lite does not create repositories).
    3. **Design.** Run `superpowers:brainstorming` on the idea, on its
       architectural path, with these overrides: skip its separate
@@ -22,14 +22,17 @@ Part of `commands/ship-fast.md`, which reads this file when it reaches it. That 
       repository, if there is one, for context; propose 2–3 approaches with
       a recommendation; present the design for the recommended approach
       once, in full, with no per-section approval. The approach choice is
-      not asked on its own: it is the first question of the grill's first
-      round. Stop there: do not write brainstorming's spec, run any review
+      not asked on its own: it is the first question of the interview's
+      first round. Stop there: do not write brainstorming's spec, run any review
       of it, or invoke writing-plans.
-   4. **Grill.** Run `agent-kit-lite:grill` on that design with these
-      overrides: its tree holds the design's open product choices and the
-      areas below **instead of** the `coverage.md` areas, and it asks at
-      most the budget left, most important first, aiming for one round and
-      two at most.
+   4. **Interview.** Run `mattpocock-skills:grilling` (the skill behind
+      Matt Pocock's `/grill-me`) on that design with these overrides: its
+      design tree holds the design's open product choices and the areas
+      below, it asks at most the budget left, most important first, aiming
+      for one round and two at most, and it ends with a summary the user
+      confirms. If that skill is not installed, stop and tell the user to
+      run `claude plugin install mattpocock-skills@claude-plugins-official`
+      (or to pass a written spec instead of an idea).
       - **Users and outcome:** who uses it and what they get.
       - **Core flows:** the steps a user takes, start to finish.
       - **In and cut:** what the POC does, and what it leaves out.
@@ -40,14 +43,13 @@ Part of `commands/ship-fast.md`, which reads this file when it reaches it. That 
       - **Home:** as in item 2, only when it is not settled there.
 
       Every open product choice that does not fit the budget takes the
-      grill's recommended answer and is listed in the grill summary as
+      interview's recommended answer and is listed in the summary as
       **Assumed (not asked)**. Acceptance criteria are never only assumed:
       when they do not fit as their own question, the summary proposes them
       and the user's confirmation covers them. If the user chose an
       approach other than the recommended one, the summary states the
       chosen approach and what it changes in the design; the design is not
-      presented again. The summary's coverage list names the areas above,
-      not `coverage.md`'s, and the grill summary names Home (inferred in
+      presented again. The summary lists the areas above and names Home (inferred in
       item 2 or answered), so the confirmation covers it. The user's
       confirmation of the summary ends the interview; it is not yet the
       spec's approval (item 6). A correction to an assumption in that reply

@@ -17,8 +17,8 @@ step is done by Claude reading these files and running `git` and `gh`.
 
 ## What's inside
 
-- Skills: `spec-gate`, `plan-gate`, `grill`, `review`, `capture-learnings`,
-  `lean-context`, `present`, `pr-review-respond`, `audit`, `teach`, and
+- Skills: `spec-gate`, `plan-gate`, `review`, `capture-learnings`,
+  `lean-context`, `present`, `pr-review-respond`, `audit`, and
   `workspace-rules` (the conventions as one skill).
 - Commands: `/ship`, `/ship-fast` and `/handoff`.
 - The six convention playbooks in the plugin's `./conventions/` folder.

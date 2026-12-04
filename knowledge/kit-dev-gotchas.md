@@ -234,6 +234,11 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   `test_real_hooks_json_commands` in `tests/test_run_hooks.py` also pins
   the SessionStart command count; adding or removing a SessionStart hook
   changes it too.
+- Adding or removing a skill also changes hand-kept lists: `len(kit)` in
+  `tests/test_vibe_plugin.py`, and, for a lite skill, `SKILLS` in
+  `scripts/build-lite.py`, `LITE_SKILLS` in `tests/test_lite_build.py`,
+  `SKILL_NAMES` in `tests/test_lite_markers.py` and the skills line in
+  `scripts/lite-README.md`. Rerun `python scripts/build-lite.py` after.
 - To run a hook by hand on Windows, pipe its stdin from Bash
   (`echo '{}' | python plugin/hooks/<hook>.py`). PowerShell 5.1's
   `'{}' | python ...` sends a UTF-8 BOM, and hooks that parse stdin as JSON

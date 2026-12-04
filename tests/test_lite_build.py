@@ -26,14 +26,12 @@ ALLOWED_EXT = {".md", ".txt", ".json", ".yaml", ".yml", ".png"}
 LITE_SKILLS = {
     "audit",
     "capture-learnings",
-    "grill",
     "lean-context",
     "plan-gate",
     "pr-review-respond",
     "present",
     "review",
     "spec-gate",
-    "teach",
     "workspace-rules",
 }
 LITE_COMMANDS = {"handoff.md", "ship-fast.md", "ship.md"}
@@ -58,7 +56,6 @@ KIT_LITERALS = (
     "<plugin root>/scripts/",
     "${CLAUDE_PLUGIN_ROOT}/scripts/",
     "hooks.json",
-    "CLAUDE_KIT_GRILL",
 )
 KIT_MAP_RE = re.compile(r"kit map", re.I)
 LITE_SKILL_RE = re.compile(r"agent-kit-lite:([A-Za-z0-9_-]+)")

@@ -97,7 +97,7 @@ PRODUCT_AREAS = (
 def test_spec_phase():
     for needle in (
         "superpowers:brainstorming",
-        "agent-kit:grill",
+        "mattpocock-skills:grilling",
         "at most 7",
         "Assumed (not asked)",
         "[spec.md | idea]",
@@ -152,7 +152,7 @@ def test_review_fixes_for_edge_paths():
         "single token",
         "a `# <title>` line",
         "At the start of step 0",
-        "the grill summary names Home",
+        "The summary lists the areas above and names Home",
     ):
         assert needle in SHIP_FAST, needle
 
