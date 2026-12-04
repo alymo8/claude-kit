@@ -189,6 +189,14 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   the user; the SessionEnd snapshot also writes the file but marks its
   lines `by session-end snapshot`, so only the `Written` line's author,
   not the file's existence or time, tells a stop rule apart.
+- **Before resuming a child with `claude -p --resume <session_id>`:** the
+  resumed run's `total_cost_usd` and `modelUsage` already include the
+  earlier runs' spend (Claude Code 2.1.277+), so `ship-child.py`'s sum of
+  attempt costs would count it twice. The rendered system prompt,
+  `--append-system-prompt` included, is recorded on the first request and
+  replayed as-is on every resume until compaction, whatever text the new
+  launch passes. A killed attempt writes no JSON result and no session
+  totals.
 
 ## Scripts on Windows
 
