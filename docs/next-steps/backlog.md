@@ -93,3 +93,47 @@ in progress, done (with PR or ADR).
   cost-weighted tokens against a target of at most 70% of the 4.5M
   baseline, and two runs peaked above 250k main context. Keep the lean
   design and bring both under target in a follow-up spec.
+
+## 10. Context nudge: a separate sentence for Claude (harness audit F5)
+
+- **Status:** in progress on branch `feat/nudge-model-wording`
+- **From:** harness audit of 2026-12-04 against Opus 5.5 (the report,
+  `docs/audit/harness-audit.md`, is kept out of git); its F2 shipped in #88
+- `context_nudge.py` sent the user's sentence (token count, "every turn
+  now re-sends all of it", run `/handoff` and `/clear`) to Claude as well.
+  Claude cannot run `/clear`, and the count may make it cut a step short.
+  Claude now gets its own sentence: the user has been told; finish the
+  current step normally. The threshold and the user's text stay as they
+  are (measured win in `plugin/conventions/session-hygiene.md`).
+
+## 11. Tell `/ship-many` children their time limit (harness audit F1)
+
+- **Status:** not started; design together with entry 12
+- **From:** harness audit of 2026-12-04, F1
+- `ship-child.py` kills a child after 2 hours without telling it, so it
+  never writes a handoff and a timed-out run is not resumed. State the
+  limit with `--append-system-prompt`; keep the 2-hour value. Measure
+  attempt durations and the timeout share first, from the status file.
+- The text must stay true on a resume: `--resume` replays the first
+  system prompt as recorded (see `knowledge/kit-dev-gotchas.md`).
+
+## 12. Resume a child's own session (harness audit F4)
+
+- **Status:** not started; design together with entry 11
+- **From:** harness audit of 2026-12-04, F4
+- The one resume starts a cold `/ship` run. Try `claude -p --resume
+  <session_id>` (the ID is in the status file's `result` since #88), with
+  the cold run as the fallback. A resumed run's cost already includes the
+  first attempt, so the status must not add the two.
+
+## 13. Effort sweep for `/ship-many` children (harness audit F3)
+
+- **Status:** not started; waits until entry 9 merges, so each saving can
+  be attributed
+- **From:** harness audit of 2026-12-04, F3
+- Children inherit the interactive session's model and effort, and Opus
+  5.5's effort levels do not map onto Opus 5's. Run the same specs at
+  `low`, `medium`, `high` and the inherited level; compare cost per
+  merged PR (status `result`, `token-report.py --ship`), attempts,
+  timeouts and review findings, then pin a level with `--effort` if one
+  wins. Every run is a billed `/ship`.
