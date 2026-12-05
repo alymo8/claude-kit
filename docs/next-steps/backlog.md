@@ -17,7 +17,8 @@ in progress, done (with PR or ADR).
 
 ## 2. Follow-up ledger and decision inbox (spec #1)
 
-- **Status:** not started
+- **Status:** done (#91, ADR 0064, v2.1.0); row 6 checked after merge
+  (2026-12-05, kept)
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Every `after merge` row lands in a ledger with its trigger. When it fires,
   the kit collects the evidence and asks one decision: keep / fix forward /
@@ -41,6 +42,7 @@ in progress, done (with PR or ADR).
   an orchestrator that turns a goal into a graph of specs and ships them,
   gates scaled to risk, and a decision inbox for the user.
 - Candidate pilot: the marketing machine (entry 7).
+- First slice: parallel mode (entry 8).
 
 ## 5. Divide by 30 in brainstorming
 
@@ -64,3 +66,17 @@ in progress, done (with PR or ADR).
 - Repo + landing page + brief → ICP, positioning, channel plan with metrics
   and decision dates, first assets; a manual run for one product app, then
   automation through connectors for what worked.
+
+## 8. Parallel mode (`/parallel`)
+
+- **Status:** in progress: spec approved and gated 2026-12-04
+  (`docs/superpowers/specs/2026-12-04-parallel-mode-design.md`, on branch
+  `feat/parallel-mode`); `/ship` next
+- **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
+  (entry 4) and a hand-run pilot on a private project repo (2026-12-03 to
+  2026-12-04)
+- First slice of the goal layer (entry 4): one coordinator session plus 2–3
+  Agent Teams lanes, one worktree per lane, split by files touched; the
+  coordinator merges into a goal branch and releases it to `main` the
+  `/ship` way, and brings the user only business questions, irreversible
+  choices and hard stops.
