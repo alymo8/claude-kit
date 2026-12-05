@@ -1,8 +1,11 @@
 import re
 
+import pytest
 from helpers import PLUGIN, REPO, command_text
 
 SHIP = command_text("ship")
+TASK_2 = pytest.mark.xfail(strict=True, reason="checks first: Task 2 removes this mark")
+TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
 
 
 def _step(n):
@@ -245,13 +248,14 @@ def _unquoted(n):
     return " ".join(" ".join(x for x in lines if not x.startswith(">")).split())
 
 
+@TASK_2
 def test_step_three_dispatches_a_plan_subagent():
     assert "general-purpose subagent" in _step(3)
     prompt = _quoted(3)
     for needle in (
         "superpowers:writing-plans",
         "agent-kit:plan-gate",
-        "steps 1–6",
+        "steps 1 to 6",
         "Verdict:",
         "Record:",
     ):
@@ -379,8 +383,12 @@ def test_report_lists_review_axes():
     assert "`judgement`" in step
 
 
+@TASK_2
 def test_ship_md_stays_under_its_size_budget():
-    assert len((PLUGIN / "commands" / "ship.md").read_bytes()) <= 19_800
+    # Measured as a CRLF checkout, which reads larger than the LF blob CI sees:
+    # 19,798 bytes before step 3's prompts moved to references/ship-plan.md.
+    data = (PLUGIN / "commands" / "ship.md").read_bytes().replace(b"\r\n", b"\n")
+    assert len(data) + data.count(b"\n") < 19_798
 
 
 DELTA_SKIP = "Delta review: skipped (no code changed after the final review)"
@@ -637,3 +645,131 @@ def test_eval_rows_grants_edit_and_write_but_no_shell():
     assert "`Edit`" in text
     assert "`Write`" in text
     assert "never `Bash` or `PowerShell`" in text
+
+
+SHIP_PLAN = PLUGIN / "references" / "ship-plan.md"
+
+
+def _ship_plan():
+    lines = SHIP_PLAN.read_text(encoding="utf-8").splitlines()
+    return " ".join(" ".join(line.strip().lstrip(">") for line in lines).split())
+
+
+def _writer():
+    return _ship_plan().split("**Writer.**", 1)[1].split("**Gate runner.**", 1)[0]
+
+
+def _gate_runner():
+    return _ship_plan().split("**Gate runner.**", 1)[1]
+
+
+@TASK_2
+def test_step_three_points_at_the_ship_plan_reference():
+    raw = (PLUGIN / "commands" / "ship.md").read_text(encoding="utf-8")
+    step = raw.split("\n3. **Plan.**", 1)[1].split("\n4. **Implement.**", 1)[0]
+    assert "${CLAUDE_PLUGIN_ROOT}/references/ship-plan.md" in step
+    assert "> If the existing plan is `none`" not in step
+
+
+@TASK_2
+def test_writer_prompt_does_not_run_the_plan_gate():
+    writer = _writer()
+    for needle in (
+        "superpowers:writing-plans",
+        "## Plan questions",
+        "**Frozen:**",
+        "**Depends on:**",
+        "## Your checks",
+        "Do not offer an execution choice.",
+        "Do not run the plan gate, do not commit.",
+        "Return exactly one line: `Plan: <repo-relative path>`.",
+    ):
+        assert needle in writer, needle
+    assert "agent-kit:plan-gate" not in writer
+    assert "Existing plan:" not in writer
+
+
+@TASK_2
+def test_gate_runner_prompt_caps_the_rounds():
+    gate = _gate_runner()
+    for needle in (
+        "Run the `agent-kit:plan-gate` skill on the plan, steps 1 to 6 only,",
+        "with at most 2 discovery rounds and at most 1 verification round.",
+        "Do not run step 7, do not ask anything, do not commit.",
+        "`Verdict: pass | pass-with-decisions | fail`",
+        "`Record: none`",
+        "`P4-spec-gated`",
+    ):
+        assert needle in gate, needle
+    assert "superpowers:writing-plans" not in gate
+
+
+@TASK_2
+def test_ship_plan_checks_each_result_and_retries_once():
+    text = _ship_plan()
+    for needle in (
+        "general-purpose subagent",
+        "(no `model` override)",
+        "`**Spec:**` line names the spec",
+        "the reported verdict matches the record's `Verdict` line",
+        "copy the plan and its record (if any) to the scratchpad",
+        "dispatch once more with the same prompt",
+        "not a stop rule",
+        "docs/superpowers/gates/<spec file name>",
+    ):
+        assert needle in text, needle
+
+
+@TASK_2
+def test_ship_plan_has_no_numbered_lines():
+    # _step(n) splits at every column-0 "<digits>. " line, and command_text
+    # inlines this file inside step 3.
+    text = SHIP_PLAN.read_text(encoding="utf-8")
+    assert not re.search(r"^\d+\. ", text, re.M)
+
+
+@TASK_4
+def test_step_four_sends_a_red_suite_to_a_fix_subagent():
+    step = _step(4)
+    for needle in (
+        "keeping only each command's last lines",
+        "fix subagent",
+        "`Fixed: <sha>`",
+        "`Blocked: <reason>`",
+        "one more fix subagent",
+        "superpowers:systematic-debugging",
+    ):
+        assert needle in step, needle
+    assert "debugged and fixed in the main session" not in step
+
+
+@TASK_4
+def test_fix_loops_do_not_read_source_or_test_files():
+    step = _step(4)
+    assert "it does not read source or test files to work out a problem" in step
+    rule = step.index("does not read source or test files")
+    assert rule < step.index("parallel-plan.py")
+
+
+@TASK_4
+def test_blocked_on_a_decision_is_a_stop_rule():
+    assert "fix subagent's `Blocked:`" in " ".join(_stops().split())
+
+
+@TASK_4
+def test_step_five_sends_red_ci_to_the_fix_subagent():
+    step = _step(5)
+    for needle in (
+        "--log-failed",
+        "scratchpad",
+        "fix subagent",
+        "count one attempt",
+        "counts no attempt",
+    ):
+        assert needle in step, needle
+
+
+@TASK_4
+def test_step_eight_ci_loop_uses_the_fix_subagent():
+    step = _step(8)
+    assert "step-5 fix loop" in step and "fix subagent" in step

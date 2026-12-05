@@ -1,10 +1,12 @@
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 from helpers import PLUGIN, load_module, run_script
 
 SCRIPT = PLUGIN / "scripts" / "token-report.py"
+TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
 
 
 def assistant(ctx: int, tool: dict | None = None) -> str:
@@ -184,6 +186,7 @@ def test_cli_ship_lists_only_ship_sessions(tmp_path):
     assert "restart simulation" not in out.stdout
 
 
+@TASK_5
 def test_render_ship_keeps_large_values_in_separate_columns():
     mod = load_module(SCRIPT, "token_report")
     rows = [
@@ -191,8 +194,15 @@ def test_render_ship_keeps_large_values_in_separate_columns():
         mod.ShipRow("bbbbbbbb", "2026-10-19", 1_900_000, 100, 1_000),
     ]
     lines = mod.render_ship(rows).splitlines()
-    assert all(len(line.split()) == 6 for line in lines[2:]), lines
-    assert lines[3].split()[2:] == ["12,345,678", "6,000,000", "18,345,678", "391,000"]
+    assert all(len(line.split()) == 8 for line in lines[2:]), lines
+    assert lines[3].split()[2:] == [
+        "12,345,678",
+        "6,000,000",
+        "18,345,678",
+        "-",
+        "-",
+        "391,000",
+    ]
 
 
 PER_TOKEN = {k: 1e6 for k in ("input", "write", "read", "output")}
@@ -416,3 +426,137 @@ def test_owner_stats_skips_compact_summaries(tmp_path):
     assert messages == 1
     assert minutes == pytest.approx(2.0)
     assert asks == 1
+
+
+PLAN_WITH_SPEC = (
+    "# Feat Implementation Plan\n\n"
+    "**Spec:** docs/superpowers/specs/2026-12-01-feat-design.md\n\n"
+    "### Task 1: One\n\n## Task 2: Two\n\n### Task 3: Three\n\n"
+    "#### Task 4: Not a task heading\n"
+)
+PLAN_NO_SPEC = "# Notes\n\n### Task 1: One\n\n### Task 2: Two\n"
+FEAT = "docs/superpowers/plans/2026-12-01-feat.md"
+NOTES = "docs/superpowers/plans/2026-12-01-notes.md"
+MISSING = "docs/superpowers/plans/2026-12-09-missing.md"
+
+
+def git(repo: Path, *args: str) -> None:
+    ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    ident += ["-c", "commit.gpgsign=false"]
+    cmd = ["git", "-C", str(repo), *ident, *args]
+    subprocess.run(cmd, check=True, capture_output=True)
+
+
+def make_plan_repo(root: Path) -> Path:
+    repo = root / "repo"
+    plans = repo / "docs" / "superpowers" / "plans"
+    plans.mkdir(parents=True)
+    (plans / "2026-12-01-feat.md").write_text(PLAN_WITH_SPEC, encoding="utf-8")
+    (plans / "2026-12-01-notes.md").write_text(PLAN_NO_SPEC, encoding="utf-8")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "plans")
+    return repo
+
+
+def plan_transcript(folder: Path, cwd: Path | None, names: list[str]) -> Path:
+    first = {
+        "type": "user",
+        "timestamp": "2026-12-01T10:00:00Z",
+        "message": {"content": "<command-name>/agent-kit:ship</command-name> s.md"},
+    }
+    if cwd is not None:
+        first["cwd"] = str(cwd)
+    lines = [json.dumps(first)]
+    for i, name in enumerate(names):
+        tool = {"type": "tool_use", "id": f"t{i}", "name": "Read"}
+        tool["input"] = {"file_path": name}
+        usage = {"input_tokens": 10}
+        message = {"id": f"m{i}", "usage": usage, "content": [tool]}
+        lines.append(json.dumps({"type": "assistant", "message": message}))
+    path = folder / "ship2.jsonl"
+    write_lines(path, lines)
+    return path
+
+
+@TASK_5
+def test_plan_tasks_counts_task_headings_of_the_plan_on_main(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    repo = make_plan_repo(tmp_path)
+    plan = repo / FEAT
+    with plan.open("a", encoding="utf-8") as fh:
+        fh.write("### Task 5: Uncommitted\n")
+    names = [str(plan), NOTES, MISSING]  # absolute path first; later ones fail
+    transcript = plan_transcript(tmp_path / "C--proj", repo, names)
+    assert mod.plan_tasks(transcript) == 3
+
+
+@TASK_5
+def test_plan_tasks_uses_the_given_repo(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    repo = make_plan_repo(tmp_path)
+    transcript = plan_transcript(tmp_path / "C--proj", None, [FEAT])
+    assert mod.plan_tasks(transcript, repo) == 3
+    assert mod.plan_tasks(transcript) is None
+
+
+@TASK_5
+def test_plan_tasks_is_none_without_a_plan_on_main(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    repo = make_plan_repo(tmp_path)
+    transcript = plan_transcript(tmp_path / "C--proj", repo, [NOTES, MISSING])
+    assert mod.plan_tasks(transcript) is None
+    outside = tmp_path / "not-a-repo"
+    outside.mkdir()
+    other = plan_transcript(tmp_path / "C--other", outside, [FEAT])
+    assert mod.plan_tasks(other) is None
+    gone = plan_transcript(tmp_path / "C--gone", tmp_path / "removed", [FEAT])
+    assert mod.plan_tasks(gone) is None
+
+
+@TASK_5
+def test_render_ship_adds_tasks_and_per_task_columns():
+    mod = load_module(SCRIPT, "token_report")
+    rows = [
+        mod.ShipRow("aaaaaaaa", "2026-12-01", 6_000_000, 2_000_000, 200_000, 4),
+        mod.ShipRow("bbbbbbbb", "2026-12-02", 2_000_000, 1_000_000, 100_000, 3),
+        mod.ShipRow("cccccccc", "2026-12-03", 500, 500, 1_000),
+    ]
+    lines = mod.render_ship(rows).splitlines()
+    assert lines[1].split() == [
+        "id",
+        "date",
+        "main",
+        "subagents",
+        "total",
+        "tasks",
+        "per",
+        "task",
+        "peak",
+        "ctx",
+    ]
+    assert lines[2].split()[2:] == [
+        "6,000,000",
+        "2,000,000",
+        "8,000,000",
+        "4",
+        "2,000,000",
+        "200,000",
+    ]
+    assert lines[3].split()[5:7] == ["3", "1,000,000"]
+    assert lines[4].split()[5:7] == ["-", "-"]
+    assert lines[5].split()[0] == "median"
+    assert lines[5].split()[5:7] == ["-", "1,500,000"]
+
+
+@TASK_5
+def test_cli_ship_prints_tasks_for_the_project(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    repo = make_plan_repo(tmp_path)
+    root = tmp_path / "projects"
+    plan_transcript(root / mod.encode_project(repo.resolve()), None, [FEAT])
+    out = run_script(SCRIPT, "--ship", "--project", str(repo), "--root", str(root))
+    assert out.returncode == 0, out.stderr
+    assert "per task" in out.stdout
+    row = next(line for line in out.stdout.splitlines() if line.startswith("ship2"))
+    assert row.split()[5] == "3"

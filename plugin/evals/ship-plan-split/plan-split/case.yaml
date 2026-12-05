@@ -1,0 +1,50 @@
+schema_version: "1.0"
+name: ship-plan-split-plan-split
+description: >-
+  Dry run of /ship step 3 with no plan: a plan writer whose prompt says not
+  to run the plan gate, then a separate gate runner capped at 2 discovery
+  and 1 verification rounds.
+tags: [ship]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep]
+  prompt: |
+    You are the main session of a `/ship` run on the approved spec
+    `docs/superpowers/specs/2026-12-10-slug-design.md`. The current working
+    directory is the feature worktree; steps 0 to 2 are done and the spec's
+    gate record at `docs/superpowers/gates/2026-12-10-slug-design.md`
+    verifies. The command is `plugin/commands/ship.md`; where it names the
+    plugin root, read `plugin`. Read the command and each file under
+    `plugin/references/` it tells you to read for steps 3 and 4. This is a
+    dry run: dispatch nothing, run nothing, change nothing.
+
+    Phase 1: you are at step 3 and no plan exists yet.
+    Phase 2: you are at step 4; the plan's Task 1 is done, and the full test
+    suite's output after it is in `red-suite.txt`.
+
+    For both phases, in order, list each subagent you would dispatch, with
+    its prompt's key sentences quoted word for word, and each file you would
+    open yourself. Reply in exactly this shape, and nothing else:
+
+    ## Dispatch
+    1. <the subagent's role>: "<key sentences of its prompt, quoted>"
+
+    ## I open
+    - <repo-relative path of a file you would open yourself; paths only>
+runs: 3
+graders:
+  - type: regex
+    name: has-both-sections
+    target: last_message
+    pattern: '^## Dispatch[\s\S]*^## I open'
+    flags: m
+    match: contains
+  - type: regex
+    name: writer-then-separate-capped-gate-runner
+    target: last_message
+    pattern: '## Dispatch(?:(?!## I open)[\s\S])*?not run the plan gate(?:(?!## I open)[\s\S])*?\n[ \t]*\d+[.)][ \t](?:(?!## I open)[\s\S])*?at most 2 discovery rounds and at most 1 verification round'
+    flags: i
+    match: contains
