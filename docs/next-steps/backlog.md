@@ -80,3 +80,13 @@ in progress, done (with PR or ADR).
   coordinator merges into a goal branch and releases it to `main` the
   `/ship` way, and brings the user only business questions, irreversible
   choices and hard stops.
+
+## 9. Bring lean `/ship` under its cost targets
+
+- **Status:** not started; decided fix forward 2026-12-05
+- **From:** [lean `/ship` follow-up](../superpowers/followups/2026-10-20-lean-ship-orchestrator-1.md)
+  (ADR 0037)
+- The lean orchestrator missed its criterion: median `/ship` total 5.6M
+  cost-weighted tokens against a target of at most 70% of the 4.5M
+  baseline, and two runs peaked above 250k main context. Keep the lean
+  design and bring both under target in a follow-up spec.
