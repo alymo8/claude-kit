@@ -6,6 +6,7 @@
 
 | Date | Spec | Status |
 |---|---|---|
+| 2026-12-05 | [Lean `/ship` gets under its cost targets: separate plan gating and a coordinating main session](specs/2026-12-05-lean-ship-under-target-design.md) | approved |
 | 2026-12-04 | [A follow-up ledger: `after merge` checks come due and ask you keep, fix forward or simplify](specs/2026-12-04-followup-ledger-design.md) | approved |
 | 2026-12-04 | [Parallel mode: `/parallel` runs one goal as a coordinator plus 2-3 lanes on Agent Teams](specs/2026-12-04-parallel-mode-design.md) | approved |
 | 2026-12-03 | [Success criteria become a table of executable checks, written first, with behaviour evals for prompt changes](specs/2026-12-03-executable-checks-design.md) | approved |
@@ -54,6 +55,7 @@
 
 | Date | Plan | Status |
 |---|---|---|
+| 2026-12-05 | [Lean `/ship` under its cost targets Implementation Plan](plans/2026-12-05-lean-ship-under-target.md) | approved |
 | 2026-12-05 | [Parallel mode Implementation Plan](plans/2026-12-05-parallel-mode.md) | approved |
 | 2026-12-04 | [Follow-up ledger Implementation Plan](plans/2026-12-04-followup-ledger.md) | approved |
 | 2026-12-03 | [Executable success criteria and behaviour evals Implementation Plan](plans/2026-12-03-executable-checks.md) | approved |
