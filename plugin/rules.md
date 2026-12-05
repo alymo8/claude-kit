@@ -21,8 +21,7 @@ Do not let significant choices pass silently.
   scope, architecture, product boundary, data/irreversible actions, or the
   interpretation of what I asked for, **stop and have me confirm it explicitly**
   before proceeding — call the decision out by name with the options and your
-  recommendation, rather than folding it into the work. The goal is that nothing
-  important is decided by default or missed. (Verified decisions worth keeping become
+  recommendation. (Verified decisions worth keeping become
   [ADRs](conventions/decision-log.md).)
 - **Agree on evaluation & verification criteria before doing the work.** Up front,
   **outline the specific criteria you will use to evaluate the result and to verify
@@ -35,8 +34,8 @@ Do not let significant choices pass silently.
 
 When designing a spec with me, present the design once, in full, then write
 the spec: no approval pause between design sections. Ask me only the
-questions the design needs (decisions under "Verify key decisions with me");
-I take part by answering them and giving instructions. The spec gate and the
+questions the design needs (decisions under "Verify key decisions with me").
+The spec gate and the
 plan gate review the documents, and my sign-off is each gate's verdict and
 key decisions.
 
@@ -79,8 +78,8 @@ Follow [conventions/session-hygiene.md](conventions/session-hygiene.md)<!-- full
 
 ## Open files and folders for me
 
-Whenever you want me to update a file or look at a specific folder structure,
-open the file / folder for me rather than only telling me the path, with the
+When you want me to update a file or look at a folder, open it for me rather
+than only giving the path, with the
 command for the session's OS: Windows `Invoke-Item <path>` (file) or
 `explorer <path>` (folder); macOS `open <path>`; Linux `xdg-open <path>`. Exception: specs and plans
 are never opened unless I ask (see "Specs and plans").
@@ -100,8 +99,8 @@ go-ahead:**
 
 Only once both checks pass (or I have explicitly waived them) should you begin.
 
-Then build in an isolated worktree using `superpowers:using-git-worktrees`, after
-pulling the latest `main` so the worktree branches from up-to-date code.
+Then build in an isolated worktree using `superpowers:using-git-worktrees`,
+branched from the latest `main`.
 
 **Turn on Auto-fix for every PR you open**, without asking: in the Claude desktop
 app, bind the PR to the session and turn on its CI monitor (Auto-fix), so CI
@@ -112,8 +111,8 @@ no Auto-fix, skip this.
 run the `agent-kit:capture-learnings` skill so the feature's learnings land in its
 PR. When the work is merged (or I have explicitly abandoned it), use
 `superpowers:finishing-a-development-branch`
-to integrate and clean up: the worktree removed and pruned, the branch deleted
-locally and on the remote, and any scratch files created outside the repo deleted.
+to integrate and clean up: remove and prune the worktree, delete the branch
+locally and on the remote, and delete scratch files made outside the repo.
 Clean-up never deletes a repository and never suggests deleting one; the repo's
 owner does that.
 Before a task first uses Docker, follow "Docker hygiene" in
