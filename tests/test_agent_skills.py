@@ -1,7 +1,6 @@
 import json
 import re
 
-import pytest
 from helpers import PLUGIN, REPO, load_module, run_script
 
 SCRIPT = PLUGIN / "scripts" / "agent-skills.py"
@@ -9,7 +8,6 @@ WRAPPERS = PLUGIN / "agent-skills"
 NAME_RE = re.compile(r"^[a-z0-9-]+$")
 MACHINE_RE = re.compile(r"[A-Za-z]:[\\/]|/home/|/Users/")
 mod = load_module(SCRIPT, "agent_skills")
-TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
 
 
 def front(path):
@@ -72,7 +70,6 @@ def test_every_linked_folder_has_a_valid_name():
         assert name == folder.name and NAME_RE.match(name), folder
 
 
-@TASK_5
 def test_parallel_command_has_no_wrapper():
     assert "parallel" in mod.SKIP
     assert (PLUGIN / "commands" / "parallel.md").is_file()

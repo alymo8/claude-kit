@@ -76,6 +76,19 @@ marketplace) and edits your settings file for the status line; with
 `--agent vibe`, `codex` or `cursor` it also writes that agent's plugin folder,
 hooks file and `AGENTS.md` line.
 
+`/parallel` (experimental, Claude Code with Agent Teams only) runs one goal
+as a coordinator session plus 2 or 3 teammates: it creates a `goal/<name>`
+branch and one `lane/<lane>` branch per lane in worktrees under
+`.worktrees/`, copies the coordination templates (`templates/coordination/`)
+into `docs/coordination/` on the goal branch and the lane-worker role
+(`templates/agents/lane-worker.md`) to the repo's untracked
+`.claude/agents/`, merges each verified item into the goal branch, and
+releases it to `main` through `/ship`'s steps (push, pull request,
+squash-merge, clean-up). `scripts/token-report.py --parallel` reads your
+local Claude Code transcripts and prints one row per `/parallel` session:
+cost, teammate cost, your messages, your active minutes and the questions
+asked outside a "Waiting on you" block.
+
 ## Network
 
 No hook opens a network connection, except the SessionEnd hook
@@ -93,9 +106,10 @@ command or skill that calls it:
   request merged, and `claude -p`, which talks to Claude like any session.
 
 Commands and skills that call `gh` or reach your git remote: `/ship`,
-`/ship-many` and `/ship-fast` (`git fetch`, `git push`, and `gh pr` and
-`gh run` commands that create, edit and watch the pull request and its CI,
-and for `/ship` and `/ship-many` merge it with `gh pr merge`), the
+`/ship-many`, `/ship-fast` and `/parallel` (`git fetch`, `git push`, and
+`gh pr` and `gh run` commands that create, edit and watch the pull request
+and its CI, and for `/ship`, `/ship-many` and `/parallel` merge it with
+`gh pr merge`), the
 `pr-review-respond` skill (reads review threads, posts replies and pushes
 fixes), the `audit-deep` skill (`gh run list`, when `gh` is signed in) and the
 `present` skill (`gh pr view` for pull-request sources). `/new-project` leaves

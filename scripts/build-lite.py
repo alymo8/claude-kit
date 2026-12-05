@@ -52,6 +52,7 @@ EXCLUDED_COMMANDS = (
     "archive-session",
     "audit-deep",
     "follow-ups",
+    "parallel",
 )
 
 OVERRIDES = {

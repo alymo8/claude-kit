@@ -4,7 +4,6 @@ import re
 import pytest
 from helpers import PLUGIN
 
-TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
 TASK_7 = pytest.mark.xfail(strict=True, reason="checks first: Task 7 removes this mark")
 
 
@@ -289,7 +288,6 @@ def test_follow_ups_command_runs_the_ledger_script():
         assert answer in text, answer
 
 
-@TASK_5
 def test_parallel_command_is_user_only_and_names_its_parts():
     text = (PLUGIN / "commands" / "parallel.md").read_text(encoding="utf-8")
     front = text.split("---", 2)[1]
