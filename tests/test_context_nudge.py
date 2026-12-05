@@ -60,11 +60,33 @@ def test_fires_once_per_threshold(tmp_path):
     first = run(tmp_path, 310_000)
     out = json.loads(first.stdout)
     assert out["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit"
-    assert "310k tokens" in out["hookSpecificOutput"]["additionalContext"]
+    assert "310k tokens" in out["systemMessage"]
     assert "/handoff" in out["systemMessage"]
     assert run(tmp_path, 350_000).stdout == ""
     again = json.loads(run(tmp_path, 420_000).stdout)
-    assert "420k tokens" in again["hookSpecificOutput"]["additionalContext"]
+    assert "420k tokens" in again["systemMessage"]
+
+
+def test_user_message_unchanged():
+    mod = load_module(HOOK, "nudge")
+    assert mod.message(310_000) == (
+        "Context is at 310k tokens; every turn now re-sends all of it. At the "
+        "next natural boundary, run /handoff and then /clear. "
+        "(agent-kit session hygiene)"
+    )
+
+
+def test_model_gets_its_own_sentence(tmp_path):
+    out = json.loads(run(tmp_path, 310_000).stdout)
+    model = out["hookSpecificOutput"]["additionalContext"]
+    assert model != out["systemMessage"]
+    assert "user has been told" in model
+    assert "finish the current step" in model
+    # Only the user can run /clear, and a token count or "re-sends" may make
+    # the model wrap up early (harness audit F5).
+    assert "run /handoff and then /clear" not in model
+    assert "re-sends" not in model
+    assert "310k" not in model
 
 
 def test_env_vars_change_thresholds(tmp_path):
