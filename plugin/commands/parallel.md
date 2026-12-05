@@ -30,8 +30,9 @@ them by merging the goal branch.
 
 ## Stops
 
-Before the release, these are the only stops. Each ends the turn with its
-one line; the files hold the state.
+Before the release, the run stops only for these and for step 4's design
+questions and spec approval (below). Each stop ends the turn with its one line; the
+files hold the state.
 
 - An Agent Teams switch is missing: step 1's launch line.
 - A run is in progress (step 2).
@@ -43,8 +44,10 @@ one line; the files hold the state.
 - The `lane-worker` agent type is not available (step 7): "restart with
   `/parallel continue`".
 
-After a passing spec gate, always stop for the user's one-line approval of
-its verdict and key decisions (step 4; ADR 0015). In the release, `/ship`'s
+Writing a spec from goal text may stop to ask the user the decisions the
+design needs (step 4). After a passing spec gate, always stop for the
+user's one-line approval of its verdict and key decisions (step 4; ADR
+0015). In the release, `/ship`'s
 Stop rules apply, with the handoff of `goal/<name>` written by the
 `agent-kit:handoff` skill.
 
@@ -85,15 +88,17 @@ Stop rules apply, with the handoff of `goal/<name>` written by the
 4. **Spec.** Take the given spec, or write one from the goal text with
    `superpowers:brainstorming` (ask the user only the decisions the design
    needs), saved as `docs/superpowers/specs/<today>-<name>-design.md`. Run
-   `agent-kit:spec-gate`, then stop for the user's one-line approval of its
-   verdict and key decisions. Do not write after-merge follow-up entries
-   now: `/ship` step 7 writes them in the release. Write and commit the
-   spec and its gate record (`docs/superpowers/gates/`) in the goal
-   worktree, never in the main checkout. A given spec or gate record
-   missing from `origin/main` or differing from it is copied into the goal
-   worktree and committed there; then remove its untracked copy from the
-   main checkout only if identical to the committed one, as `/ship` step 2
-   does.
+   `agent-kit:spec-gate`. Do not write after-merge follow-up entries now:
+   `/ship` step 7 writes them in the release. Write and commit the spec and
+   its gate record (`docs/superpowers/gates/`) in the goal worktree, never
+   in the main checkout. A given spec or gate record missing from
+   `origin/main` or differing from it is copied into the goal worktree and
+   committed there; then remove its untracked copy from the main checkout
+   only if identical to the committed one, as `/ship` step 2 does. Then
+   stop for the user's one-line approval of the gate's verdict and key
+   decisions. On approval, add a `RUN-LOG.md` Owner row
+   `Spec approved: "<the user's words>"` (In block `no`), commit, and go
+   on to step 5.
 5. **Plan.** Write the plan with `superpowers:writing-plans` to
    `docs/superpowers/plans/<today>-<name>.md`, then run
    `agent-kit:plan-gate`. Handle `pass-with-decisions` as `/ship` step 3's
@@ -142,7 +147,8 @@ Stop rules apply, with the handoff of `goal/<name>` written by the
      the lane's owned files, `reassigned: <path>` when a `LANES.md` note
      allowed it. Commit.
    - A red check sends the failure back to the lane, and nothing else
-     merges until it is green. Then tell the other lanes to sync.
+     merges until it is green. Once the checks are green, tell the other
+     lanes to sync.
 
    This merge-time check is the gate. The hook's log
    `<repo-root>/.claude/gate-log/task-completed.jsonl` is an early warning
@@ -157,29 +163,33 @@ Stop rules apply, with the handoff of `goal/<name>` written by the
    on you" block, in the reference's shape. Log each question put to the
    user and each user reply as a timestamped row of `RUN-LOG.md`'s Owner
    table, In block `yes` or `no`.
-10. **Pause and continue.** On "pause": each lane commits verified work,
-    puts the rest in one `WIP: ... - do not merge` commit and makes its
-    STATUS "Current" true; merge the last verified sha of each lane (never
-    the WIP commit), write a "Paused" note with the next steps into
-    `LANES.md` "Current state", and commit.
+10. **Pause and continue.** On "pause": tell each lane to pause; each lane
+    commits verified work, puts the rest in one `WIP: ... - do not merge`
+    commit and makes its STATUS "Current" true. Then merge the last
+    verified sha of each lane (never the WIP commit), write a "Paused" note
+    with the next steps into `LANES.md` "Current state", and commit.
 
-    On `/parallel continue`, read `LANES.md`, every STATUS "Current",
-    `DECISIONS.md`, `RUN-LOG.md` and the handoff of `goal/<name>` if one
-    exists, and resume without asking the user what the goal is. Find
-    where from the files:
-    - No `.worktrees/goal`: with exactly one local `goal/*` branch,
-      re-add the worktree from it; otherwise say "no run in progress".
+    On `/parallel continue`, first find the goal worktree: if there is no
+    `.worktrees/goal`, re-add it from the one local `goal/*` branch when
+    there is exactly one; otherwise say "no run in progress" and stop. Then
+    read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
+    and the handoff of `goal/<name>` if one exists, and resume without
+    asking the user what the goal is. Find where from the files:
     - No commit on the goal branch beyond `origin/main`: finish step 3 in
       the existing goal worktree (all but its `git worktree add`).
-    - No spec: step 4. No plan gate record: step 5. `LANES.md` still
-      holding the template's lane placeholders: step 6.
+    - No spec: step 4. A gated spec with no `Spec approved:` Owner row in
+      `RUN-LOG.md`: stop for the user's approval again (end of step 4). No
+      plan gate record: step 5. `LANES.md` still holding the template's
+      lane placeholders: step 6.
     - No `LANES.md` but a `docs/coordination/archive/<date>-<name>/`
       folder not on `origin/main`: the release; resume `/ship` from the
       step the `goal/<name>` handoff names.
     - Otherwise step 8: re-add a missing lane worktree from `lane/<lane>`
       (else from the goal branch), recreate a missing `STATUS-<lane>.md`
-      from the template, and respawn the lanes with open items (in-process
-      teammates do not survive a restart).
+      from the template, and re-add one shared-task-list task per open
+      item. Check that the `lane-worker` agent type is available (else
+      step 7's restart stop), then respawn the lanes with open items as in
+      step 7 (in-process teammates do not survive a restart).
 
     Apply a `checks:` answer as `/ship` step 8b does.
 11. **Release.** When every lane item is merged, run the full checks on the
@@ -206,8 +216,9 @@ Stop rules apply, with the handoff of `goal/<name>` written by the
     - Make the CI, review and late-check fixes yourself in the goal
       worktree: the rule that you own no product files ends once every lane
       item is merged.
-    - Clean-up also removes each lane worktree, each `lane/<lane>` branch
-      and `<repo-root>/.claude/agents/lane-worker.md`.
+    - Before clean-up, shut down every teammate still running. Clean-up
+      then also removes each lane worktree, each `lane/<lane>` branch and
+      `<repo-root>/.claude/agents/lane-worker.md`.
 12. **Report.** Start the final message with `/ship` step 12's status line,
     then the results table: items merged, owner replies, owner active
     minutes and cost from
