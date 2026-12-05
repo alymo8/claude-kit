@@ -6,8 +6,12 @@
 - **Command:** `python plugin/scripts/followups.py --due`
 - **Pass:** `--due` output names `2026-10-20-lean-ship-orchestrator-1.md`
 - **Trigger:** on 2026-12-05
-- **Status:** open
+- **Status:** decided
 
 ## Evidence
 
+- 2026-12-05: ran `python plugin/scripts/followups.py --due` on `main` at bff3fe0: it lists `2026-10-20-lean-ship-orchestrator-1.md`. Verdict: met.
+
 ## Decision
+
+2026-12-05: keep: the ledger surfaced its first due entry as designed.
