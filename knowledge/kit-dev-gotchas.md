@@ -90,6 +90,12 @@ Things that cost time in past runs and are not obvious from the code.
   --case "plan-gate-checks-first*" --no-publish --trust-plugin --scaffold
   --ablation none --output-dir <scratchpad>/eval`. That suite takes about
   4 minutes and $1.20 for its 6 runs.
+- The eval agent obeys the rules text it is given. A coach line "Without
+  Agent Teams, say nothing" silenced the coach eval, whose agent has no
+  Agent Teams; name who stays silent instead ("Other agents lack Agent
+  Teams: there, say nothing"). Regex graders here were case-insensitive,
+  so a heading phrase repeated in lower case elsewhere in the reply moves
+  the match.
 - A Python script that rewrites a Markdown file must open it with
   `encoding="utf-8"` (and `newline=""` to keep CRLF): the Windows default
   is cp1252, which fails mid-write on the rubrics' non-ASCII characters
@@ -226,7 +232,9 @@ The commands keep the rules and leave out the reasons; the reasons are here.
 - Claude Code injects at most 10,000 characters of a hook's
   `additionalContext`. Above that, only a preview reaches the session.
   Keep a size test with a margin (`workspace_rules_inject.py` is capped at
-  9,500 and injects about 9,000 today).
+  9,500 and injects about 9,490 since v2.2.0). A new `plugin/rules.md`
+  section must trim older wording to fit: plan it, don't discover it at
+  `test_size_cap`.
 - The README's "N hooks" sentence and its assertion in `tests/test_docs.py`
   are not derived from `plugin/hooks/hooks.json`, so a PR adding a hook can
   leave them stale (#52 did). Count the `python` commands in `hooks.json`
@@ -331,6 +339,11 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   `git add` step: git stops on the missing pathspec and adds nothing more,
   so the commit holds only the renames. Use `git add -A <new> <other files>`.
   spec-lint P11 flags this.
+- spec-lint L8 checks each backticked path in Scope In from the root it
+  runs in. Untracked files in the main checkout are absent from a `/ship`
+  worktree, and files the change moves are gone after it, so either fails
+  row "this spec lints clean" late (and a reword forces both re-gates).
+  Name such files by bare file name inside an existing folder.
 - Take a new ADR's number from `origin/main`
   (`git ls-tree --name-only origin/main knowledge/decisions/`), not local
   `main`. Renumbering after the spec gate changes the spec hash and forces
