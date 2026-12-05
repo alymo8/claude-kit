@@ -31,8 +31,8 @@ them by merging the goal branch.
 ## Stops
 
 Before the release, the run stops only for these and for step 4's design
-questions and spec approval (below). Each stop ends the turn with its one line; the
-files hold the state.
+questions and spec approval (below). Each stop ends the turn with its one
+line; the files hold the state.
 
 - An Agent Teams switch is missing: step 1's launch line.
 - A run is in progress (step 2).
@@ -46,9 +46,9 @@ files hold the state.
 
 Writing a spec from goal text may stop to ask the user the decisions the
 design needs (step 4). After a passing spec gate, always stop for the
-user's one-line approval of its verdict and key decisions (step 4; ADR
-0015). In the release, `/ship`'s
-Stop rules apply, with the handoff of `goal/<name>` written by the
+user's one-line approval of its verdict and key decisions, asked in the
+"Waiting on you" block (step 4; ADR 0015). In the release, `/ship`'s Stop
+rules apply, with the handoff of `goal/<name>` written by the
 `agent-kit:handoff` skill.
 
 ## Steps
@@ -87,18 +87,26 @@ Stop rules apply, with the handoff of `goal/<name>` written by the
    run `git -C <goal> branch --unset-upstream`.
 4. **Spec.** Take the given spec, or write one from the goal text with
    `superpowers:brainstorming` (ask the user only the decisions the design
-   needs), saved as `docs/superpowers/specs/<today>-<name>-design.md`. Run
-   `agent-kit:spec-gate`. Do not write after-merge follow-up entries now:
+   needs), saved as `docs/superpowers/specs/<today>-<name>-design.md`.
+   Always run `agent-kit:spec-gate` on it, even when the spec already has a
+   valid gate record: never reuse a record as `/ship` step 0's
+   `--verify-record` does, since invoking `/parallel` is not a spec
+   approval. Do not write after-merge follow-up entries now:
    `/ship` step 7 writes them in the release. Write and commit the spec and
    its gate record (`docs/superpowers/gates/`) in the goal worktree, never
    in the main checkout. A given spec or gate record missing from
    `origin/main` or differing from it is copied into the goal worktree and
    committed there; then remove its untracked copy from the main checkout
    only if identical to the committed one, as `/ship` step 2 does. Then
-   stop for the user's one-line approval of the gate's verdict and key
-   decisions. On approval, add a `RUN-LOG.md` Owner row
-   `Spec approved: "<the user's words>"` (In block `no`), commit, and go
-   on to step 5.
+   always stop for the user's one-line approval of the gate's verdict and
+   key decisions, asked in the reply's "Waiting on you" block like any
+   other owner question: Facts are the verdict and key decisions; Options
+   are (a) approve, (b) change something, named; then your recommendation.
+   Log it as the `RUN-LOG.md` Owner row
+   `Asked: approve the spec gate's verdict and key decisions` (In block
+   `yes`). On approval, add the Owner row
+   `Spec approved: "<the user's words>"` (In block `yes`), commit both rows
+   in the goal worktree, and go on to step 5.
 5. **Plan.** Write the plan with `superpowers:writing-plans` to
    `docs/superpowers/plans/<today>-<name>.md`, then run
    `agent-kit:plan-gate`. Handle `pass-with-decisions` as `/ship` step 3's
@@ -178,7 +186,7 @@ Stop rules apply, with the handoff of `goal/<name>` written by the
     - No commit on the goal branch beyond `origin/main`: finish step 3 in
       the existing goal worktree (all but its `git worktree add`).
     - No spec: step 4. A gated spec with no `Spec approved:` Owner row in
-      `RUN-LOG.md`: stop for the user's approval again (end of step 4). No
+      `RUN-LOG.md`: stop again for the user's approval (end of step 4). No
       plan gate record: step 5. `LANES.md` still holding the template's
       lane placeholders: step 6.
     - No `LANES.md` but a `docs/coordination/archive/<date>-<name>/`

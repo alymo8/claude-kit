@@ -33,7 +33,8 @@ owner" (the template's format) and put the question in the next "Waiting on
 you" block.
 
 Spec approval and the owner's checks before the release merges always go to
-the owner. Plan-gate decisions do not, unless irreversible: the coordinator
+the owner, and each is asked in the "Waiting on you" block like any other
+owner question. Plan-gate decisions do not, unless irreversible: the coordinator
 approves the rest as `/ship` does.
 
 ## Workers never wait
