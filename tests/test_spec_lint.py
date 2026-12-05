@@ -838,6 +838,19 @@ def test_verify_plan_record_accepts_auto_approval(root):
     assert result.stdout.startswith("ok:")
 
 
+def test_verify_plan_record_accepts_round_caps(root):
+    plan = plan_gated(root)
+    record = root / "docs" / "superpowers" / "gates" / "plans" / plan.name
+    verdict = "- **Verdict:** pass\n"
+    caps = "- **Round caps:** 2 discovery, 1 verification (caller)\n"
+    text = record.read_text(encoding="utf-8").replace(verdict, verdict + caps)
+    assert caps in text
+    record.write_text(text, encoding="utf-8")
+    result = run_script(SCRIPT, "--verify-record", str(plan), "--root", str(root))
+    assert result.returncode == 0
+    assert result.stdout.startswith("ok:")
+
+
 # Back-test loosenings: shapes sound existing plans use that the rules misread.
 
 

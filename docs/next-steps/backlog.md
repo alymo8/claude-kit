@@ -86,7 +86,8 @@ in progress, done (with PR or ADR).
 
 ## 9. Bring lean `/ship` under its cost targets
 
-- **Status:** not started; decided fix forward 2026-12-05
+- **Status:** in progress: spec approved and gated 2026-12-05
+  (`docs/superpowers/specs/2026-12-05-lean-ship-under-target-design.md`); `/ship` running
 - **From:** [lean `/ship` follow-up](../superpowers/followups/2026-10-20-lean-ship-orchestrator-1.md)
   (ADR 0037)
 - The lean orchestrator missed its criterion: median `/ship` total 5.6M
