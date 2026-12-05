@@ -237,9 +237,6 @@ def test_cli_dollars_prints_cost_split_and_restart_savings(tmp_path):
     assert "restart at 150,000: $" in out.stdout
 
 
-TASK_3 = pytest.mark.xfail(strict=True, reason="checks first: Task 3 removes this mark")
-
-
 def stamped(record: dict, time: str) -> str:
     return json.dumps({**record, "timestamp": f"2026-12-04T{time}Z"})
 
@@ -317,7 +314,6 @@ def make_parallel_project(root: Path) -> Path:
     return folder
 
 
-@TASK_3
 def test_parallel_rows_list_only_parallel_sessions(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     folder = make_parallel_project(tmp_path)
@@ -325,7 +321,6 @@ def test_parallel_rows_list_only_parallel_sessions(tmp_path):
     assert [r.sid for r in rows] == ["par1"]
 
 
-@TASK_3
 def test_parallel_row_times_and_costs(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     folder = make_parallel_project(tmp_path)
@@ -338,7 +333,6 @@ def test_parallel_row_times_and_costs(tmp_path):
     assert row.total == 2_350
 
 
-@TASK_3
 def test_parallel_row_counts_owner_messages_minutes_and_unblocked_asks(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     folder = make_parallel_project(tmp_path)
@@ -351,7 +345,6 @@ def test_parallel_row_counts_owner_messages_minutes_and_unblocked_asks(tmp_path)
     assert row.unblocked_asks == 1
 
 
-@TASK_3
 def test_cli_parallel_prints_the_header_rows_and_a_total(tmp_path):
     make_parallel_project(tmp_path)
     out = run_script(SCRIPT, "--all", "--root", str(tmp_path), "--parallel")
@@ -364,7 +357,6 @@ def test_cli_parallel_prints_the_header_rows_and_a_total(tmp_path):
     assert out.stdout.strip().splitlines()[-1].startswith("total")
 
 
-@TASK_3
 def test_cli_parallel_without_sessions(tmp_path):
     make_ship_project(tmp_path)
     out = run_script(SCRIPT, "--all", "--root", str(tmp_path), "--parallel")
