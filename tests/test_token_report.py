@@ -384,6 +384,23 @@ def test_owner_stats_keeps_the_last_text_across_tool_only_records(tmp_path):
     assert mod.owner_stats(path) == (1, pytest.approx(0.5), 1)
 
 
+def test_owner_stats_counts_one_ask_once(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    path = tmp_path / "t.jsonl"
+    write_lines(
+        path,
+        [
+            said("Which lane owns it?", "m1", 1, 0, 1, "10:00:00"),
+            typed("Lane b.", "10:01:00"),
+            tool_only("m2", "10:01:30"),
+            typed("Also add tests.", "10:02:00"),
+        ],
+    )
+    messages, minutes, asks = mod.owner_stats(path)
+    assert messages == 2
+    assert asks == 1
+
+
 def test_owner_stats_skips_compact_summaries(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     path = tmp_path / "t.jsonl"

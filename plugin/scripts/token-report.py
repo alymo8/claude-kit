@@ -367,6 +367,7 @@ def owner_stats(path: Path) -> tuple[int, float, int]:
             minutes += min(max(gap, 0.0), OWNER_CAP_MINUTES)
         if last_text.rstrip().endswith("?") and "Waiting on you" not in last_text:
             asks += 1
+        last_text = ""  # an ask is answered once; later messages need new text
     return messages, minutes, asks
 
 
