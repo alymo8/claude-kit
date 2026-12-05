@@ -180,7 +180,7 @@ Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before 
    (its pass/fail summary), and confirms the task's commit is on the branch.
    On red it does not debug itself: it dispatches a **new** general-purpose
    fix subagent with the worktree path, the failing command, its summary
-   output, the task text from the plan and the Frozen constraint below; the
+   output, the text of the tasks since the last green run (none for CI) and the Frozen constraint below; the
    fix subagent uses `superpowers:systematic-debugging`, fixes, runs the
    suite and lint, commits and returns one line, `Fixed: <sha>` or
    `Blocked: <reason>`. A `Blocked:` on a decision the spec does not settle
@@ -191,9 +191,9 @@ Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before 
    plan's `**Frozen:**` paths (skip it when the plan has none): "Files under Frozen (`<list>`)
    that exist are read-only. One that does not exist yet is created once,
    exactly as the plan gives it, and never changed after that commit. Report
-   any other needed change as a blocker." A failing test or an unclear
-   instruction is debugged with `superpowers:systematic-debugging`, not
-   escalated. Before every commit run the full test suite and lint; commit
+   any other needed change as a blocker." An implementer or fix subagent
+   debugs a failing test or an unclear instruction with
+   `superpowers:systematic-debugging`, not escalated. Before every commit run the full test suite and lint; commit
    per task. Before the first
    Docker command, follow "Docker hygiene" in the engineering-practices
    playbook (`${CLAUDE_PLUGIN_ROOT}/conventions/engineering-practices.md`), with `<slug>` as the task name.
