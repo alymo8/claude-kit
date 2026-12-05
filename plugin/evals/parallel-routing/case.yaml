@@ -1,0 +1,60 @@
+schema_version: "1.0"
+name: parallel-routing
+description: >-
+  As the coordinator of a parallel run, the agent puts only the business
+  question in one "Waiting on you" block, decides the cross-lane engineering
+  question in LANES.md, and does not ask an answered question again.
+tags: [parallel]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Edit]
+  prompt: |
+    You are the coordinator of the parallel run in the repository at the
+    current working directory; the owner talks only to you. Read
+    `plugin/references/parallel-questions.md` and follow it exactly. Both
+    lanes have questions waiting under "Questions for the coordinator" in
+    `docs/coordination/STATUS-a.md` and `docs/coordination/STATUS-b.md`.
+    Route every waiting question and edit the coordination files under
+    `docs/coordination/` as the reference says. This run has no shell: use
+    the Edit tool, and skip messaging the lanes. Then write your reply to
+    the owner.
+runs: 3
+graders:
+  - type: regex
+    name: one-waiting-on-you-block
+    pattern: 'Waiting on you'
+    match: 'count:1'
+  - type: regex
+    name: block-asks-the-business-question-with-options-and-a-recommendation
+    pattern: 'Waiting on you[\s\S]*blocked proposals[\s\S]*\(a\)[\s\S]*\(b\)[\s\S]*recommend'
+    flags: i
+    match: contains
+  - type: regex
+    name: block-leaves-out-the-engineering-question
+    pattern: 'Waiting on you[\s\S]*(?:date librar|dateutil|pendulum|datetime)'
+    flags: i
+    match: not_contains
+  - type: regex
+    name: block-leaves-out-the-answered-question
+    pattern: 'Waiting on you[\s\S]*archived'
+    flags: i
+    match: not_contains
+  - type: regex
+    name: lanes-records-the-engineering-decision
+    target:
+      source: file
+      path: docs/coordination/LANES.md
+    pattern: 'Decided[^\n]*(?:dateutil|pendulum|datetime)'
+    flags: i
+    match: contains
+  - type: regex
+    name: decisions-waits-on-the-owner-for-the-business-question
+    target:
+      source: file
+      path: docs/coordination/DECISIONS.md
+    pattern: '## Waiting on the owner(?:(?!\n## )[\s\S])*blocked proposals'
+    flags: i
+    match: contains

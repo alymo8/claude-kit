@@ -1,7 +1,11 @@
 import json
 import re
 
+import pytest
 from helpers import PLUGIN
+
+TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
+TASK_7 = pytest.mark.xfail(strict=True, reason="checks first: Task 7 removes this mark")
 
 
 def test_plugin_manifest_is_valid():
@@ -188,10 +192,11 @@ def test_description_mentions_pr_review_respond():
     assert "pr-review-respond" in data["description"]
 
 
-def test_version_is_2_1_0():
+@TASK_7
+def test_version_is_2_2_0():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
-    assert data["version"] == "2.1.0"
+    assert data["version"] == "2.2.0"
 
 
 def test_description_names_graphify_setup():
@@ -282,3 +287,40 @@ def test_follow_ups_command_runs_the_ledger_script():
     assert "references/followups.md" in text
     for answer in ("keep", "fix forward", "simplify"):
         assert answer in text, answer
+
+
+@TASK_5
+def test_parallel_command_is_user_only_and_names_its_parts():
+    text = (PLUGIN / "commands" / "parallel.md").read_text(encoding="utf-8")
+    front = text.split("---", 2)[1]
+    assert "description:" in front
+    assert "disable-model-invocation: true" in front
+    hint = next(x for x in front.splitlines() if x.startswith("argument-hint:"))
+    assert "continue" in hint and "checks:" in hint
+    flat = " ".join(text.split())
+    for part in (
+        "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS",
+        "CLAUDE_CODE_ENABLE_TODO_TOOLS",
+        ".worktrees/goal",
+        "origin/main",
+        "agent-kit:spec-gate",
+        "agent-kit:plan-gate",
+        "${CLAUDE_PLUGIN_ROOT}/references/parallel-questions.md",
+        "${CLAUDE_PLUGIN_ROOT}/templates/coordination/",
+        "${CLAUDE_PLUGIN_ROOT}/templates/agents/lane-worker.md",
+        ".claude/agents/lane-worker.md",
+        ".git/info/exclude",
+        "teammate_name",
+        "merge --no-ff",
+        "merges.txt",
+        "--first-parent --merges",
+        "token-report.py",
+        "--parallel",
+        "Waiting on you",
+        "/parallel continue",
+        "Coordinating sessions",
+        "steps 5 to 11",
+        "/agent-kit:ship",
+        "docs/coordination/archive/",
+    ):
+        assert part in flat, part

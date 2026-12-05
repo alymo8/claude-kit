@@ -235,3 +235,138 @@ def test_cli_dollars_prints_cost_split_and_restart_savings(tmp_path):
     assert "dollar cost" in out.stdout
     assert "cache reads" in out.stdout
     assert "restart at 150,000: $" in out.stdout
+
+
+TASK_3 = pytest.mark.xfail(strict=True, reason="checks first: Task 3 removes this mark")
+
+
+def stamped(record: dict, time: str) -> str:
+    return json.dumps({**record, "timestamp": f"2026-12-04T{time}Z"})
+
+
+def said(text: str, mid: str, inp: int, read: int, out: int, time: str) -> str:
+    usage = {
+        "input_tokens": inp,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": read,
+        "output_tokens": out,
+    }
+    content = [{"type": "text", "text": text}]
+    message = {"id": mid, "usage": usage, "content": content}
+    return stamped({"type": "assistant", "message": message}, time)
+
+
+def typed(content, time: str, **extra) -> str:
+    return stamped({"type": "user", "message": {"content": content}, **extra}, time)
+
+
+PARALLEL_CALL = (
+    "<command-message>agent-kit:parallel</command-message>\n"
+    "<command-name>/agent-kit:parallel</command-name>\n"
+    "<command-args>docs/superpowers/specs/x-design.md</command-args>"
+)
+REMINDER = "<system-reminder>\nLinked sessions now.\n</system-reminder>"
+
+
+def make_parallel_project(root: Path) -> Path:
+    folder = root / "C--proj"
+    tool_result = [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]
+    hook = {"type": "attachment", "attachment": {"type": "hook_success"}}
+    write_lines(
+        folder / "par1.jsonl",
+        [
+            typed("<command-name>/handoff</command-name>", "10:00:00"),
+            typed("Expanded command text.", "10:00:05", isMeta=True),
+            said("Handoff written.", "m1", 100, 0, 10, "10:01:00"),
+            typed(PARALLEL_CALL, "10:03:00"),
+            said("Which lane should own the report?", "m2", 200, 0, 20, "10:04:00"),
+            typed("Lane a.", "10:30:00"),
+            typed('<teammate-message teammate_id="a">verified: a1 abc', "10:31:00"),
+            typed("<task-notification>\n<task-id>x</task-id>", "10:31:30"),
+            typed(tool_result, "10:32:00"),
+            stamped(hook, "10:32:10"),
+            typed(REMINDER, "10:32:20"),
+            typed("<local-command-stdout>done</local-command-stdout>", "10:32:30"),
+            said(
+                "Merged a1.\n\nWaiting on you\n\n1. Show blocked proposals?",
+                "m3",
+                300,
+                0,
+                0,
+                "10:40:00",
+            ),
+            typed(
+                [{"type": "text", "text": REMINDER}, {"type": "text", "text": "yes"}],
+                "10:45:00",
+            ),
+            said("Done.", "m4", 0, 1_000, 0, "10:50:00"),
+        ],
+    )
+    write_lines(
+        folder / "par1" / "subagents" / "agent-a.jsonl",
+        [said("Lane a working.", "m5", 1_000, 0, 100, "10:05:00")],
+    )
+    write_lines(
+        folder / "ship1.jsonl",
+        [ship_user("<command-name>/agent-kit:ship</command-name> spec.md")],
+    )
+    write_lines(
+        folder / "plain.jsonl",
+        [ship_user("please run /parallel later"), ship_assistant("m9", 5, 0, 0, 1)],
+    )
+    return folder
+
+
+@TASK_3
+def test_parallel_rows_list_only_parallel_sessions(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    folder = make_parallel_project(tmp_path)
+    rows = mod.parallel_rows(sorted(folder.glob("*.jsonl")))
+    assert [r.sid for r in rows] == ["par1"]
+
+
+@TASK_3
+def test_parallel_row_times_and_costs(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    folder = make_parallel_project(tmp_path)
+    (row,) = mod.parallel_rows(sorted(folder.glob("*.jsonl")))
+    assert row.start == "2026-12-04T10:00:00Z"
+    assert row.end == "2026-12-04T10:50:00Z"
+    assert row.date == "2026-12-04"
+    assert row.main == 150 + 300 + 300 + 100
+    assert row.teammates == 1_500
+    assert row.total == 2_350
+
+
+@TASK_3
+def test_parallel_row_counts_owner_messages_minutes_and_unblocked_asks(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    folder = make_parallel_project(tmp_path)
+    (row,) = mod.parallel_rows(sorted(folder.glob("*.jsonl")))
+    # /handoff, /agent-kit:parallel, "Lane a." and "yes"; nothing else counts.
+    assert row.owner_messages == 4
+    # 0 (no assistant record before) + 2 + 10 (26, capped) + 5
+    assert row.active_minutes == pytest.approx(17.0)
+    # Only "Which lane should own the report?" was asked outside a block.
+    assert row.unblocked_asks == 1
+
+
+@TASK_3
+def test_cli_parallel_prints_the_header_rows_and_a_total(tmp_path):
+    make_parallel_project(tmp_path)
+    out = run_script(SCRIPT, "--all", "--root", str(tmp_path), "--parallel")
+    assert out.returncode == 0, out.stderr
+    assert "par1" in out.stdout
+    assert "ship1" not in out.stdout and "plain" not in out.stdout
+    assert "capped at 10 min" in out.stdout and "proxy" in out.stdout
+    for value in ("2026-12-04T10:00:00Z", "2026-12-04T10:50:00Z", "1,500", "2,350"):
+        assert value in out.stdout, value
+    assert out.stdout.strip().splitlines()[-1].startswith("total")
+
+
+@TASK_3
+def test_cli_parallel_without_sessions(tmp_path):
+    make_ship_project(tmp_path)
+    out = run_script(SCRIPT, "--all", "--root", str(tmp_path), "--parallel")
+    assert out.returncode == 0, out.stderr
+    assert "no /parallel sessions found" in out.stdout
