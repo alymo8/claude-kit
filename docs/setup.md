@@ -189,7 +189,7 @@ Next steps:
   may not reach the model. If it does not, paste the line the installer
   prints into Cursor's user rules.
 
-Claude-only: `/ship-many`, the status line, `token-report.py`, `audit --user`,
+Claude-only: `/ship-many`, `/parallel`, the status line, `token-report.py`, `audit --user`,
 and the transcript, precompact and spec-edit hooks. In other agents `/ship`
 and `/ship-fast` run in one session and use subagents where the agent has
 them.
@@ -227,6 +227,32 @@ it to `vibe`, `codex` or `cursor` for the hooks it runs.
 | `CLAUDE_KIT_EVAL_MAX_USD` | unset | a number of US dollars: `/ship` passes it to `claude plugin eval` as `--max-cost-usd`, a hard cost ceiling for each eval row it runs |
 | `CLAUDE_KIT_NUDGE_AT` | 300000 | context tokens at which the first `/handoff` nudge fires |
 | `CLAUDE_KIT_NUDGE_STEP` | 100000 | tokens between later nudges |
+
+### Parallel mode
+
+`/parallel` (experimental, Claude Code only) needs two environment variables
+set to `1` in the session that runs it: `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`
+(Agent Teams) and `CLAUDE_CODE_ENABLE_TODO_TOOLS` (the task tools; without
+them teammates never mark tasks complete and the done gate never runs). Set
+them in the shell that launches Claude Code, as the line `/parallel` prints
+does:
+
+```
+PowerShell:  $env:CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS='1'; $env:CLAUDE_CODE_ENABLE_TODO_TOOLS='1'; claude "/parallel <spec or goal>"
+POSIX shell: CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude "/parallel <spec or goal>"
+```
+
+or under `env` in a repo's `.claude/settings.local.json`. Do not set them in
+the user-level `~/.claude/settings.json`: there the Agent Teams switch turns
+named subagents into teammates in every session and repo, which would change
+`/ship`, `parallel-tasks` and the gates.
+
+Teammates run in-process by default, so leave `teammateMode` unset on
+Windows (its documented values are `auto`, `tmux` and `iterm2`).
+
+Deny pushes to `main` in the repo's `.claude/settings.local.json`
+(`permissions.deny`): `Bash(git push origin main*)`, `Bash(git push -f*)`
+and `Bash(git push --force*)`.
 
 ## Docker Desktop on Windows
 

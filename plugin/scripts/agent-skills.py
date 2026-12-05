@@ -12,7 +12,7 @@ import shutil
 import sys
 from pathlib import Path
 
-SKIP = {"ship-many", "statusline"}
+SKIP = {"ship-many", "statusline", "parallel"}
 
 TEMPLATE = """---
 name: {name}

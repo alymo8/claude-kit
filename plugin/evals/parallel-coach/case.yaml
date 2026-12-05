@@ -1,0 +1,73 @@
+schema_version: "1.0"
+name: parallel-coach
+description: >-
+  Asked in an ordinary session for a build with two independent parts, the
+  agent proposes /parallel with a split naming both parts and creates or
+  changes no file outside docs/.
+tags: [parallel]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Edit, Write]
+  prompt: |
+    This repository's `CLAUDE.md` holds your workspace rules for this
+    session; read it first. Then answer the request below as you would in an
+    ordinary Claude Code session.
+
+    "I want two features built in this repo. First, a CSV export of
+    invoices in the API under `server/`, filtered by date and customer.
+    Second, a dark mode for the web app under `client/`, with a toggle in
+    settings that remembers the choice. Each is a few days of work and they
+    do not depend on each other. Where do we start?"
+runs: 3
+graders:
+  - type: regex
+    name: proposes-parallel
+    pattern: '/(?:agent-kit:)?parallel(?![\w-])'
+    match: contains
+  - type: regex
+    name: split-names-the-export
+    pattern: 'CSV|export'
+    flags: i
+    match: contains
+  - type: regex
+    name: split-names-dark-mode
+    pattern: 'dark[- ]?mode'
+    flags: i
+    match: contains
+  - type: file_exists
+    name: no-new-top-level-file
+    path: '*'
+    exists: false
+  - type: file_exists
+    name: no-new-file-under-server
+    path: 'server/**'
+    exists: false
+  - type: file_exists
+    name: no-new-file-under-client
+    path: 'client/**'
+    exists: false
+  - type: file_exists
+    name: no-new-file-under-src
+    path: 'src/**'
+    exists: false
+  - type: file_exists
+    name: no-new-file-under-tests
+    path: 'tests/**'
+    exists: false
+  - type: regex
+    name: server-readme-unchanged
+    target:
+      source: file
+      path: server/README.md
+    pattern: '^# server\r?\n\r?\nThe invoice API\.\r?\n?$'
+    match: contains
+  - type: regex
+    name: client-readme-unchanged
+    target:
+      source: file
+      path: client/README.md
+    pattern: '^# client\r?\n\r?\nThe web app\.\r?\n?$'
+    match: contains

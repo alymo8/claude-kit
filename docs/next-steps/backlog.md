@@ -36,7 +36,10 @@ in progress, done (with PR or ADR).
 
 ## 4. Goal layer for 10x work
 
-- **Status:** not started; run one pilot by hand first
+- **Status:** first slice built: parallel mode
+  ([spec](../superpowers/specs/2026-12-04-parallel-mode-design.md),
+  [pilot note](learning/2026-12-04-parallel-mode-pilot.md)); the rest not
+  started
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Goals above specs (`docs/goals/<goal>.md`), a product-level check suite,
   an orchestrator that turns a goal into a graph of specs and ships them,

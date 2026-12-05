@@ -46,6 +46,7 @@ EXCLUDED_COMMANDS = (
     "archive-session",
     "audit-deep",
     "follow-ups",
+    "parallel",
 )
 ALLOWED_VARS = {"CLAUDE_PLUGIN_ROOT", "ARGUMENTS"}
 INSTALL_RE = re.compile(
@@ -406,3 +407,15 @@ def test_no_lite_file_names_the_follow_ups_command_or_script():
 def test_build_excludes_the_follow_ups_command():
     build = load_module(REPO / "scripts" / "build-lite.py", "kit_build_lite")
     assert "follow-ups" in build.EXCLUDED_COMMANDS
+
+
+def test_lite_has_no_parallel_command_or_templates():
+    assert not (LITE / "commands" / "parallel.md").exists()
+    assert not (LITE / "templates").exists()
+    names = {p.name for p in lite_files()}
+    assert not names & {"LANES.md", "RUN-LOG.md", "lane-worker.md"}
+
+
+def test_build_excludes_the_parallel_command():
+    build = load_module(REPO / "scripts" / "build-lite.py", "kit_build_lite")
+    assert "parallel" in build.EXCLUDED_COMMANDS

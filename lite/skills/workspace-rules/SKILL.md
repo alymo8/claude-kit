@@ -125,3 +125,14 @@ stopping only on the rules in the command
 ([ADR 0018](https://github.com/alymo8/claude-kit/blob/main/knowledge/decisions/0018-ship-many-headless-children.md)).
 `/ship-fast` (it interviews me for a POC spec) stops at a PR I merge myself and
 cleans up only when I ask. The README describes both.
+
+
+## Coordinating sessions
+
+- **One coordinator per batch:** the session that starts others is the only
+  one that talks to the user. Children send results, questions and blockers
+  to it, never ask the user, and carry on with the recommended reversible
+  answer; it batches decisions into one message.
+- **Remote Control:** on for main and coordinator sessions; off right after
+  starting each separate session, where the agent can (desktop app: set it
+  off for the new session's id; not teammates or headless runs).

@@ -1,6 +1,6 @@
 # ADR 0007: Hook handlers are Python scripts that always exit 0
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0065
 - **Date:** 2026-09-14
 
 ## Context
@@ -16,3 +16,4 @@ report on stderr, and always exit 0. They never open a browser and never delete.
 ## Consequences
 Predictable behaviour on every platform; a broken hook degrades to a no-op with
 a stderr line instead of stopping work. Python must be on PATH as `python`.
+Amended by [ADR 0065](0065-parallel-mode.md): a TaskCompleted gate hook may exit 2 to keep a task open; every other hook still always exits 0.
