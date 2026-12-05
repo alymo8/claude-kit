@@ -4,7 +4,8 @@
 Usage:
   token-report.py [--project DIR] [--root DIR] [--cap N ...]   one project
   token-report.py --all [--root DIR] [--cap N ...]              all projects
-  token-report.py --ship [--project DIR | --all] [--root DIR]   cost of each /ship run
+  token-report.py --ship [--project DIR | --all] [--root DIR]
+                                                                /ship cost per plan task
   token-report.py --parallel [--project DIR | --all] [--root DIR]
                                                                 /parallel coordinators
 
@@ -25,6 +26,7 @@ import argparse
 import json
 import re
 import statistics
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -49,6 +51,10 @@ USAGE_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_t
 FAMILY_RE = re.compile(r"(?:cd\s+\S+\s*(?:&&|;)\s*)*(\S+)")
 SHIP_COMMANDS = {"ship", "/ship", "/agent-kit:ship"}
 COMMAND_RE = re.compile(r"<command-name>\s*(.*?)\s*</command-name>", re.S)
+PLAN_RE = re.compile(r"docs[\\/]+superpowers[\\/]+plans[\\/]+([\w.-]+\.md)")
+TASK_RE = re.compile(r"^#{2,3} Task \d+", re.M)
+SPEC_LINE = "**Spec:**"
+DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master", "main")
 PARALLEL_COMMANDS = {"parallel", "/parallel", "/agent-kit:parallel"}
 OWNER_CAP_MINUTES = 10
 NOT_TYPED = (
@@ -236,10 +242,15 @@ class ShipRow:
     main: float
     subagents: float
     peak: int
+    tasks: int | None = None
 
     @property
     def total(self) -> float:
         return self.main + self.subagents
+
+    @property
+    def per_task(self) -> float | None:
+        return self.total / self.tasks if self.tasks else None
 
 
 def transcript_cost(path: Path) -> tuple[float, int, str]:
@@ -276,14 +287,64 @@ def subagent_cost(path: Path) -> float:
     return sum(transcript_cost(sub)[0] for sub in sorted(folder.glob("*.jsonl")))
 
 
-def ship_rows(files: list[Path]) -> list[ShipRow]:
+def git_out(repo: Path, *args: str) -> str | None:
+    """Stdout of ``git -C repo args``; None on any failure."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def transcript_repo(path: Path) -> Path | None:
+    """The first record ``cwd`` of a transcript that is an existing directory."""
+    for record in records(path):
+        cwd = record.get("cwd")
+        if isinstance(cwd, str) and Path(cwd).is_dir():
+            return Path(cwd)
+    return None
+
+
+def default_ref(repo: Path) -> str | None:
+    for ref in DEFAULT_REFS:
+        if git_out(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"):
+            return ref
+    return None
+
+
+def plan_tasks(path: Path, repo: Path | None = None) -> int | None:
+    """Task count of the plan a run named, read from the default branch."""
+    repo = repo or transcript_repo(path)
+    ref = default_ref(repo) if repo else None
+    if repo is None or ref is None:
+        return None
+    names: list[str] = []
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            names.extend(PLAN_RE.findall(line))
+    for name in reversed(dict.fromkeys(names)):
+        text = git_out(repo, "show", f"{ref}:docs/superpowers/plans/{name}")
+        if text is not None and SPEC_LINE in text:
+            return len(TASK_RE.findall(text))
+    return None
+
+
+def ship_rows(files: list[Path], repo: Path | None = None) -> list[ShipRow]:
     rows: list[ShipRow] = []
     for path in files:
         if not is_ship_session(path):
             continue
         main, peak, date = transcript_cost(path)
         subagents = subagent_cost(path)
-        rows.append(ShipRow(path.stem[:8], date, main, subagents, peak))
+        tasks = plan_tasks(path, repo)
+        rows.append(ShipRow(path.stem[:8], date, main, subagents, peak, tasks))
     return rows
 
 
@@ -291,23 +352,32 @@ def render_ship(rows: list[ShipRow]) -> str:
     if not rows:
         return "no /ship sessions found"
 
-    def line(sid: str, date: str, values: list[float]) -> str:
-        main, subagents, total, peak = (round(v) for v in values)
-        cells = f"{main:>12,}  {subagents:>12,}  {total:>12,}  {peak:>10,}"
+    def num(value: float | None) -> str:
+        return "-" if value is None else f"{round(value):,}"
+
+    def line(sid: str, date: str, values: list[float | None]) -> str:
+        main, subagents, total, tasks, per_task, peak = (num(v) for v in values)
+        cells = (
+            f"{main:>12}  {subagents:>12}  {total:>12}  {tasks:>6}"
+            f"  {per_task:>12}  {peak:>10}"
+        )
         return f"{sid:<8}  {date:<10}  {cells}"
 
     out = [
         "cost = input + 1.25 x cache writes + 0.1 x cache reads + 5 x output",
         f"{'id':<8}  {'date':<10}  {'main':>12}  {'subagents':>12}  {'total':>12}"
-        f"  {'peak ctx':>10}",
+        f"  {'tasks':>6}  {'per task':>12}  {'peak ctx':>10}",
     ]
     for row in sorted(rows, key=lambda r: (r.date, r.sid)):
-        values = [row.main, row.subagents, row.total, row.peak]
+        values = [row.main, row.subagents, row.total, row.tasks, row.per_task, row.peak]
         out.append(line(row.sid, row.date, values))
-    medians = [
+    per_task = [r.per_task for r in rows if r.per_task is not None]
+    medians: list[float | None] = [
         statistics.median([getattr(r, attr) for r in rows])
-        for attr in ("main", "subagents", "total", "peak")
+        for attr in ("main", "subagents", "total")
     ]
+    medians += [None, statistics.median(per_task) if per_task else None]
+    medians.append(statistics.median([r.peak for r in rows]))
     out.append(line("median", "-", medians))
     return "\n".join(out)
 
@@ -583,7 +653,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--ship",
         action="store_true",
-        help="one row per /ship session: main, subagent and total cost, peak context",
+        help="one row per /ship session: main, subagent and total cost, plan tasks, "
+        "cost per task, peak context",
     )
     parser.add_argument(
         "--parallel",
@@ -617,7 +688,8 @@ def main(argv: list[str] | None = None) -> int:
         print(render_parallel(parallel_rows(files)))
         return 0
     if args.ship:
-        print(render_ship(ship_rows(files)))
+        repo = None if args.all else Path(args.project).resolve()
+        print(render_ship(ship_rows(files, repo)))
         return 0
     report = scan(files)
     print(render(report, args.cap))

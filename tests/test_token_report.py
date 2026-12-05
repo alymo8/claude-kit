@@ -6,7 +6,6 @@ import pytest
 from helpers import PLUGIN, load_module, run_script
 
 SCRIPT = PLUGIN / "scripts" / "token-report.py"
-TASK_5 = pytest.mark.xfail(strict=True, reason="checks first: Task 5 removes this mark")
 
 
 def assistant(ctx: int, tool: dict | None = None) -> str:
@@ -186,7 +185,6 @@ def test_cli_ship_lists_only_ship_sessions(tmp_path):
     assert "restart simulation" not in out.stdout
 
 
-@TASK_5
 def test_render_ship_keeps_large_values_in_separate_columns():
     mod = load_module(SCRIPT, "token_report")
     rows = [
@@ -479,7 +477,6 @@ def plan_transcript(folder: Path, cwd: Path | None, names: list[str]) -> Path:
     return path
 
 
-@TASK_5
 def test_plan_tasks_counts_task_headings_of_the_plan_on_main(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     repo = make_plan_repo(tmp_path)
@@ -491,7 +488,6 @@ def test_plan_tasks_counts_task_headings_of_the_plan_on_main(tmp_path):
     assert mod.plan_tasks(transcript) == 3
 
 
-@TASK_5
 def test_plan_tasks_uses_the_given_repo(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     repo = make_plan_repo(tmp_path)
@@ -500,7 +496,6 @@ def test_plan_tasks_uses_the_given_repo(tmp_path):
     assert mod.plan_tasks(transcript) is None
 
 
-@TASK_5
 def test_plan_tasks_is_none_without_a_plan_on_main(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     repo = make_plan_repo(tmp_path)
@@ -514,7 +509,6 @@ def test_plan_tasks_is_none_without_a_plan_on_main(tmp_path):
     assert mod.plan_tasks(gone) is None
 
 
-@TASK_5
 def test_render_ship_adds_tasks_and_per_task_columns():
     mod = load_module(SCRIPT, "token_report")
     rows = [
@@ -549,7 +543,6 @@ def test_render_ship_adds_tasks_and_per_task_columns():
     assert lines[5].split()[5:7] == ["-", "1,500,000"]
 
 
-@TASK_5
 def test_cli_ship_prints_tasks_for_the_project(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     repo = make_plan_repo(tmp_path)
