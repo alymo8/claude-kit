@@ -182,7 +182,8 @@ rules apply, with the handoff of `goal/<name>` written by the
 10. **Pause and continue.** On "pause": tell each lane to pause; each lane
     commits verified work, puts the rest in one `WIP: ... - do not merge`
     commit and makes its STATUS "Current" true. Then merge the last
-    verified sha of each lane (never the WIP commit), write a "Paused" note
+    verified sha of each lane (never the WIP commit), run every `## Checks`
+    command in the goal worktree as step 8 does, write a "Paused" note
     with the next steps into `LANES.md` "Current state", and commit.
 
     On `/parallel continue`, first find the goal worktree: if there is no

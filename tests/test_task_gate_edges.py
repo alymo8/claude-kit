@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from helpers import PLUGIN, clean_env, run_script
+from helpers import PLUGIN, clean_env, load_module, run_script
 
 HOOK = PLUGIN / "hooks" / "task_gate.py"
 PY = f'"{Path(sys.executable).as_posix()}"'
@@ -88,3 +88,27 @@ def test_an_unbalanced_quote_is_a_failed_check(tmp_path):
     (record,) = [json.loads(x) for x in log_path(root).read_text().splitlines()]
     assert record["passed"] is False
     assert [c["command"] for c in record["checks"]] == [UNBALANCED]
+
+
+def test_a_teammate_named_goal_is_not_a_lane(tmp_path):
+    root = make_project(tmp_path, [PASS])
+    result = run(root, teammate="goal")
+    assert result.returncode == 2
+    assert "No worktree" in result.stderr
+    (record,) = [json.loads(x) for x in log_path(root).read_text().splitlines()]
+    assert record["passed"] is False
+    assert record["checks"] == []
+
+
+def test_a_check_that_runs_too_long_is_a_failed_check(tmp_path, monkeypatch, capsys):
+    gate_module = load_module(HOOK, "task_gate_timeout")
+    assert gate_module.CHECK_TIMEOUT == 540
+    monkeypatch.setattr(gate_module, "CHECK_TIMEOUT", 0.5)
+    slow = f'{PY} -c "import time; time.sleep(30)"'
+    root = make_project(tmp_path, [slow])
+    event = {"task_id": "7", "task_subject": "a1", "teammate_name": "a"}
+    assert gate_module.gate(event, root) == 2
+    assert "timed out" in capsys.readouterr().err
+    (record,) = [json.loads(x) for x in log_path(root).read_text().splitlines()]
+    assert record["passed"] is False
+    assert record["checks"][0]["command"] == slow

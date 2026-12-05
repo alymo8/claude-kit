@@ -22,6 +22,8 @@ LANES = Path(".worktrees") / "goal" / "docs" / "coordination" / "LANES.md"
 LOG = Path(".claude") / "gate-log" / "task-completed.jsonl"
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 TAIL = 2_000
+# Seconds per check: below the hook's own 600 s timeout in hooks.json.
+CHECK_TIMEOUT = 540
 
 
 def checks(text: str) -> list[str] | None:
@@ -72,7 +74,10 @@ def run_check(command: str, worktree: Path) -> tuple[int, str]:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             check=False,
+            timeout=CHECK_TIMEOUT,
         )
+    except subprocess.TimeoutExpired:
+        return 2, f"the check timed out after {CHECK_TIMEOUT} s: {command}"
     except FileNotFoundError:
         return 127, f"command not found: {words[0]}"
     return proc.returncode, proc.stdout.decode("utf-8", errors="replace")
@@ -98,7 +103,9 @@ def gate(event: dict, project: Path) -> int:
         "passed": False,
     }
     result = 0
-    if not NAME_RE.fullmatch(name) or not worktree.is_dir():
+    # `goal` is the coordinator's worktree, never a lane's.
+    lane = NAME_RE.fullmatch(name) and name != "goal"
+    if not lane or not worktree.is_dir():
         print(f"No worktree at {worktree} for teammate '{name}'", file=sys.stderr)
         result = 2
     else:

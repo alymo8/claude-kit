@@ -133,6 +133,6 @@ cleans up only when I ask. The README describes both.
   one that talks to the user. Children send results, questions and blockers
   to it, never ask the user, and carry on with the recommended reversible
   answer; it batches decisions into one message.
-- **Remote Control:** keep it on for main and coordinator sessions; turn it
-  off for each separate session the coordinator starts, where the agent can
-  (not teammates or headless runs).
+- **Remote Control:** on for main and coordinator sessions; off right after
+  starting each separate session, where the agent can (desktop app: set it
+  off for the new session's id; not teammates or headless runs).

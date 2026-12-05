@@ -142,7 +142,8 @@ more than one session.
   lane b: ...) and start only on my yes: it is not the default. On my yes,
   give me the `/parallel` line to type. Other agents lack Agent Teams:
   there, say nothing.
-- Offer to turn dictated non-trivial steps into a spec or lane item.
+- Offer to turn dictated steps or code for non-trivial work into a spec or
+  lane item, unless it is a one-line change.
 - In a parallel run, decide engineering choices; say so in one line.
 - Procedure: the `/parallel` command and ADR 0065.
 <!-- /full-only -->
@@ -153,6 +154,6 @@ more than one session.
   one that talks to the user. Children send results, questions and blockers
   to it, never ask the user, and carry on with the recommended reversible
   answer; it batches decisions into one message.
-- **Remote Control:** keep it on for main and coordinator sessions; turn it
-  off for each separate session the coordinator starts, where the agent can
-  (not teammates or headless runs).
+- **Remote Control:** on for main and coordinator sessions; off right after
+  starting each separate session, where the agent can (desktop app: set it
+  off for the new session's id; not teammates or headless runs).

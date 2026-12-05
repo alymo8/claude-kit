@@ -201,23 +201,32 @@ def message_cost(usage: dict) -> float:
     return sum(w * float(usage.get(k) or 0) for k, w in COST_WEIGHTS.items())
 
 
-def is_ship_session(path: Path) -> bool:
+def user_text(record: dict) -> str | None:
+    """Text of a user record; None for tool results or any other shape."""
+    message = record.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+            return None
+        return "".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    return None
+
+
+def runs_command(path: Path, commands: set[str]) -> bool:
+    """Whether a user record of the transcript names one of ``commands``."""
     for record in records(path):
         if record.get("type") != "user":
             continue
-        message = record.get("message")
-        content = message.get("content") if isinstance(message, dict) else None
-        if isinstance(content, list):
-            text = "".join(
-                str(b.get("text", "")) for b in content if isinstance(b, dict)
-            )
-        elif isinstance(content, str):
-            text = content
-        else:
-            continue
-        if any(name in SHIP_COMMANDS for name in COMMAND_RE.findall(text)):
+        text = user_text(record)
+        if text and any(name in commands for name in COMMAND_RE.findall(text)):
             return True
     return False
+
+
+def is_ship_session(path: Path) -> bool:
+    return runs_command(path, SHIP_COMMANDS)
 
 
 @dataclass
@@ -261,16 +270,19 @@ def transcript_cost(path: Path) -> tuple[float, int, str]:
     return cost, peak, date
 
 
+def subagent_cost(path: Path) -> float:
+    """Summed cost of every ``<stem>/subagents/*.jsonl`` beside a transcript."""
+    folder = path.parent / path.stem / "subagents"
+    return sum(transcript_cost(sub)[0] for sub in sorted(folder.glob("*.jsonl")))
+
+
 def ship_rows(files: list[Path]) -> list[ShipRow]:
     rows: list[ShipRow] = []
     for path in files:
         if not is_ship_session(path):
             continue
         main, peak, date = transcript_cost(path)
-        folder = path.parent / path.stem / "subagents"
-        subagents = sum(
-            transcript_cost(sub)[0] for sub in sorted(folder.glob("*.jsonl"))
-        )
+        subagents = subagent_cost(path)
         rows.append(ShipRow(path.stem[:8], date, main, subagents, peak))
     return rows
 
@@ -300,29 +312,8 @@ def render_ship(rows: list[ShipRow]) -> str:
     return "\n".join(out)
 
 
-def user_text(record: dict) -> str | None:
-    """Text of a user record; None for tool results or any other shape."""
-    message = record.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
-            return None
-        return "".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
-    return None
-
-
 def is_parallel_session(path: Path) -> bool:
-    for record in records(path):
-        if record.get("type") != "user":
-            continue
-        text = user_text(record)
-        if text is None:
-            continue
-        if any(name in PARALLEL_COMMANDS for name in COMMAND_RE.findall(text)):
-            return True
-    return False
+    return runs_command(path, PARALLEL_COMMANDS)
 
 
 def parse_stamp(value: object) -> datetime | None:
@@ -413,10 +404,7 @@ def parallel_rows(files: list[Path]) -> list[ParallelRow]:
     for path in files:
         if not is_parallel_session(path):
             continue
-        folder = path.parent / path.stem / "subagents"
-        teammates = sum(
-            transcript_cost(sub)[0] for sub in sorted(folder.glob("*.jsonl"))
-        )
+        teammates = subagent_cost(path)
         start, end = span(path)
         messages, minutes, asks = owner_stats(path)
         rows.append(
@@ -457,28 +445,19 @@ def render_parallel(rows: list[ParallelRow]) -> str:
         f"  {'teammates':>12}  {'total':>12}  {'owner msgs':>10}"
         f"  {'active min':>10}  {'unblocked asks':>14}",
     ]
+    metrics = (
+        "main",
+        "teammates",
+        "total",
+        "owner_messages",
+        "active_minutes",
+        "unblocked_asks",
+    )
     ordered = sorted(rows, key=lambda r: (r.start, r.sid))
     for r in ordered:
-        vals = [
-            r.main,
-            r.teammates,
-            r.total,
-            r.owner_messages,
-            r.active_minutes,
-            r.unblocked_asks,
-        ]
+        vals = [getattr(r, a) for a in metrics]
         out.append(line(r.sid, r.start, r.end, r.date, vals))
-    sums = [
-        sum(getattr(r, a) for r in ordered)
-        for a in (
-            "main",
-            "teammates",
-            "total",
-            "owner_messages",
-            "active_minutes",
-            "unblocked_asks",
-        )
-    ]
+    sums = [sum(getattr(r, a) for r in ordered) for a in metrics]
     out.append(line("total", "-", "-", "-", sums))
     return "\n".join(out)
 
