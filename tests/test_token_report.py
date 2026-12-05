@@ -362,3 +362,40 @@ def test_cli_parallel_without_sessions(tmp_path):
     out = run_script(SCRIPT, "--all", "--root", str(tmp_path), "--parallel")
     assert out.returncode == 0, out.stderr
     assert "no /parallel sessions found" in out.stdout
+
+
+def tool_only(mid: str, time: str) -> str:
+    content = [{"type": "tool_use", "id": "t9", "name": "Bash", "input": {}}]
+    message = {"id": mid, "content": content}
+    return stamped({"type": "assistant", "message": message}, time)
+
+
+def test_owner_stats_keeps_the_last_text_across_tool_only_records(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    path = tmp_path / "t.jsonl"
+    write_lines(
+        path,
+        [
+            said("Which lane owns it?", "m1", 1, 0, 1, "10:00:00"),
+            tool_only("m2", "10:00:30"),
+            typed("Lane b.", "10:01:00"),
+        ],
+    )
+    assert mod.owner_stats(path) == (1, pytest.approx(0.5), 1)
+
+
+def test_owner_stats_skips_compact_summaries(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    path = tmp_path / "t.jsonl"
+    write_lines(
+        path,
+        [
+            said("Context is full?", "m1", 1, 0, 1, "10:00:00"),
+            typed("Continued from...", "10:01:00", isCompactSummary=True),
+            typed("Go on.", "10:02:00"),
+        ],
+    )
+    messages, minutes, asks = mod.owner_stats(path)
+    assert messages == 1
+    assert minutes == pytest.approx(2.0)
+    assert asks == 1

@@ -43,6 +43,7 @@ line; the files hold the state.
 - No split (step 6): recommend `/agent-kit:ship <spec>`.
 - The `lane-worker` agent type is not available (step 7): "restart with
   `/parallel continue`".
+- `/parallel continue` finds no run (step 10): "no run in progress".
 
 Writing a spec from goal text may stop to ask the user the decisions the
 design needs (step 4). After a passing spec gate, always stop for the
@@ -88,6 +89,9 @@ rules apply, with the handoff of `goal/<name>` written by the
 4. **Spec.** Take the given spec, or write one from the goal text with
    `superpowers:brainstorming` (ask the user only the decisions the design
    needs), saved as `docs/superpowers/specs/<today>-<name>-design.md`.
+   Run both gates (here and in step 5) with the goal worktree as the
+   repository root, so their records land in the goal worktree, not the
+   main checkout.
    Always run `agent-kit:spec-gate` on it, even when the spec already has a
    valid gate record: never reuse a record as `/ship` step 0's
    `--verify-record` does, since invoking `/parallel` is not a spec
@@ -109,10 +113,14 @@ rules apply, with the handoff of `goal/<name>` written by the
    in the goal worktree, and go on to step 5.
 5. **Plan.** Write the plan with `superpowers:writing-plans` to
    `docs/superpowers/plans/<today>-<name>.md`, then run
-   `agent-kit:plan-gate`. Handle `pass-with-decisions` as `/ship` step 3's
+   `agent-kit:plan-gate`, both with the goal worktree as the repository
+   root. Handle `pass-with-decisions` as `/ship` step 3's
    (3a) to (3e) in `${CLAUDE_PLUGIN_ROOT}/commands/ship.md`: approve the
-   decisions yourself (ADR 0036); an irreversible one is a stop. Commit the
-   plan and its gate record in the goal worktree.
+   decisions yourself (ADR 0036); an irreversible one is a stop. There is
+   no ledger yet, so (3d)'s `Ruling:` line goes in `RUN-LOG.md` Incidents
+   as `- <time> Ruling: <record>, <n> decisions approved - rule proposed:
+   none`. Commit the plan, its gate record and that row in the goal
+   worktree.
 6. **Lanes.** Split the plan's tasks into 2 or 3 lanes by files touched: no
    file is owned by two lanes. A file several lanes need (report assembly,
    an index, a registry) is owned by one lane and touched as that lane's

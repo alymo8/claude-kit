@@ -359,9 +359,10 @@ def owner_stats(path: Path) -> tuple[int, float, int]:
         kind = record.get("type")
         if kind == "assistant":
             last_time = parse_stamp(record.get("timestamp"))
-            last_text = assistant_text(record)
+            # The last assistant text block: records without one keep it.
+            last_text = assistant_text(record) or last_text
             continue
-        if kind != "user" or record.get("isMeta"):
+        if kind != "user" or record.get("isMeta") or record.get("isCompactSummary"):
             continue
         text = user_text(record)
         if text is None or text.lstrip().startswith(NOT_TYPED):

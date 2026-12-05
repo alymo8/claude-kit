@@ -25,7 +25,11 @@ TAIL = 2_000
 
 
 def checks(text: str) -> list[str] | None:
-    """Commands in the first fenced block under `## Checks`, else None."""
+    """Commands in the first fenced block under `## Checks`, else None.
+
+    A block with no commands (the template's comment-only block) is None too:
+    the run is not live until the coordinator writes its checks.
+    """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     start = None
     for i, line in enumerate(lines):
@@ -50,11 +54,14 @@ def checks(text: str) -> list[str] | None:
         stripped = line.strip()
         if stripped and not stripped.startswith("#"):
             commands.append(stripped)
-    return commands if found else None
+    return commands if found and commands else None
 
 
 def run_check(command: str, worktree: Path) -> tuple[int, str]:
-    words = shlex.split(command, posix=True)
+    try:
+        words = shlex.split(command, posix=True)
+    except ValueError as exc:
+        return 2, f"cannot parse the check: {exc}"
     if not words:
         return 0, ""
     words[0] = shutil.which(words[0]) or words[0]
@@ -105,9 +112,12 @@ def gate(event: dict, project: Path) -> int:
                 break
     record["passed"] = result == 0
     log = project / LOG
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record) + "\n")
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record) + "\n")
+    except OSError as exc:
+        print(f"[agent-kit] task_gate log error: {exc}", file=sys.stderr)
     return result
 
 
