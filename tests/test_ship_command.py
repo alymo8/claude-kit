@@ -4,7 +4,6 @@ import pytest
 from helpers import PLUGIN, REPO, command_text
 
 SHIP = command_text("ship")
-TASK_2 = pytest.mark.xfail(strict=True, reason="checks first: Task 2 removes this mark")
 TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
 
 
@@ -248,7 +247,6 @@ def _unquoted(n):
     return " ".join(" ".join(x for x in lines if not x.startswith(">")).split())
 
 
-@TASK_2
 def test_step_three_dispatches_a_plan_subagent():
     assert "general-purpose subagent" in _step(3)
     prompt = _quoted(3)
@@ -383,7 +381,6 @@ def test_report_lists_review_axes():
     assert "`judgement`" in step
 
 
-@TASK_2
 def test_ship_md_stays_under_its_size_budget():
     # Measured as a CRLF checkout, which reads larger than the LF blob CI sees:
     # 19,798 bytes before step 3's prompts moved to references/ship-plan.md.
@@ -663,7 +660,6 @@ def _gate_runner():
     return _ship_plan().split("**Gate runner.**", 1)[1]
 
 
-@TASK_2
 def test_step_three_points_at_the_ship_plan_reference():
     raw = (PLUGIN / "commands" / "ship.md").read_text(encoding="utf-8")
     step = raw.split("\n3. **Plan.**", 1)[1].split("\n4. **Implement.**", 1)[0]
@@ -671,7 +667,6 @@ def test_step_three_points_at_the_ship_plan_reference():
     assert "> If the existing plan is `none`" not in step
 
 
-@TASK_2
 def test_writer_prompt_does_not_run_the_plan_gate():
     writer = _writer()
     for needle in (
@@ -689,7 +684,6 @@ def test_writer_prompt_does_not_run_the_plan_gate():
     assert "Existing plan:" not in writer
 
 
-@TASK_2
 def test_gate_runner_prompt_caps_the_rounds():
     gate = _gate_runner()
     for needle in (
@@ -704,7 +698,6 @@ def test_gate_runner_prompt_caps_the_rounds():
     assert "superpowers:writing-plans" not in gate
 
 
-@TASK_2
 def test_ship_plan_checks_each_result_and_retries_once():
     text = _ship_plan()
     for needle in (
@@ -720,7 +713,6 @@ def test_ship_plan_checks_each_result_and_retries_once():
         assert needle in text, needle
 
 
-@TASK_2
 def test_ship_plan_has_no_numbered_lines():
     # _step(n) splits at every column-0 "<digits>. " line, and command_text
     # inlines this file inside step 3.
