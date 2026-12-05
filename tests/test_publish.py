@@ -159,7 +159,13 @@ ALLOWED = (
     "claude-kit-nudge-",
     'STATE_FOLDER = "claude-kit"',
 )
-RENAME_SKIP_PREFIXES = ("docs/superpowers/", "docs/audit/", "knowledge/", "vendor/")
+RENAME_SKIP_PREFIXES = (
+    "docs/superpowers/",
+    "docs/audit/",
+    "knowledge/",
+    "vendor/",
+    "docs/next-steps/archive/",
+)
 RENAME_SKIP_FILES = {
     "tests/test_publish.py",
     "tests/test_install.py",
