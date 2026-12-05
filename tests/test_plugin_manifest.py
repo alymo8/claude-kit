@@ -1,10 +1,7 @@
 import json
 import re
 
-import pytest
 from helpers import PLUGIN
-
-TASK_7 = pytest.mark.xfail(strict=True, reason="checks first: Task 7 removes this mark")
 
 
 def test_plugin_manifest_is_valid():
@@ -191,7 +188,6 @@ def test_description_mentions_pr_review_respond():
     assert "pr-review-respond" in data["description"]
 
 
-@TASK_7
 def test_version_is_2_2_0():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
