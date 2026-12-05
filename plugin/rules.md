@@ -130,3 +130,29 @@ stopping only on the rules in the command
 ([ADR 0018](https://github.com/alymo8/claude-kit/blob/main/knowledge/decisions/0018-ship-many-headless-children.md)).
 `/ship-fast` (it interviews me for a POC spec) stops at a PR I merge myself and
 cleans up only when I ask. <!-- full-only -->The README describes all three.<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) The README describes both. -->
+
+<!-- full-only -->
+## Parallel mode
+
+`/parallel` is for builds with two or more independent parts that will take
+more than one session.
+
+- **Methodology coach.** When I ask for such a build in an ordinary Claude
+  Code session, propose `/parallel` with a one-line split (lane a: ...,
+  lane b: ...) and start only on my yes: it is not the default. On my yes,
+  give me the `/parallel` line to type. Other agents lack Agent Teams:
+  there, say nothing.
+- Offer to turn dictated non-trivial steps into a spec or lane item.
+- In a parallel run, decide engineering choices; say so in one line.
+- Procedure: the `/parallel` command and ADR 0065.
+<!-- /full-only -->
+
+## Coordinating sessions
+
+- **One coordinator per batch:** the session that starts others is the only
+  one that talks to the user. Children send results, questions and blockers
+  to it, never ask the user, and carry on with the recommended reversible
+  answer; it batches decisions into one message.
+- **Remote Control:** keep it on for main and coordinator sessions; turn it
+  off for each separate session the coordinator starts, where the agent can
+  (not teammates or headless runs).
