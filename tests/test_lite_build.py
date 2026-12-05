@@ -48,7 +48,6 @@ EXCLUDED_COMMANDS = (
     "follow-ups",
     "parallel",
 )
-TASK_2 = pytest.mark.xfail(strict=True, reason="checks first: Task 2 removes this mark")
 ALLOWED_VARS = {"CLAUDE_PLUGIN_ROOT", "ARGUMENTS"}
 INSTALL_RE = re.compile(
     r"curl |wget |Invoke-WebRequest|pip install|npm i\b|npm install"
@@ -422,7 +421,6 @@ def test_build_excludes_the_parallel_command():
     assert "parallel" in build.EXCLUDED_COMMANDS
 
 
-@TASK_2
 def test_lite_ships_the_ship_plan_reference():
     assert (LITE / "references" / "ship-plan.md").is_file()
     ship = (LITE / "commands" / "ship.md").read_text(encoding="utf-8")
