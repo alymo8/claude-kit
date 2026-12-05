@@ -121,51 +121,11 @@ Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before 
    `decisions not approved`, do not rerun the gate: if the record has a
    `Stopped on irreversible` line, the plan-gate stop rule fires; otherwise
    continue from (3a) below. On any other reason, or with no plan, `/ship`
-   neither writes the plan nor runs the gate itself: it dispatches one
-   **new** general-purpose subagent on the session's own model (no `model`
-   override), with no conversation, summary or other context, and only this
-   prompt:
+   neither writes the plan nor runs the gate itself.
 
-   > In the git worktree at `<feature worktree root>`, the approved spec is
-   > `<spec>` and its gate record is `<spec gate record>`. Existing plan:
-   > `<plan>` (or `none`).
-   >
-   > If the existing plan is `none`, write the implementation plan for the
-   > spec using the `superpowers:writing-plans` skill, saved as
-   > `docs/superpowers/plans/<YYYY-MM-DD>-<slug>.md`. Where the spec leaves a
-   > choice open, prefer one the spec, its ADRs or the existing code
-   > imply. Answer every question under `## Plan questions` in the spec gate
-   > record in the task it affects (none if the section is missing). Copy the
-   > spec's `- **Frozen:**` bullet (with the `- `) into the plan header,
-   > adding any test or eval file whose full content the plan writes and
-   > that a success criterion depends on. A value starting with `none`
-   > freezes nothing, even with backticked paths after it; to freeze files,
-   > replace `none` with the backticked list. Add a
-   > `**Depends on:**` line under each task's `**Files:**` block: `none`, or
-   > the earlier tasks whose results it uses (`Task 1, Task 3`); a task whose
-   > only link to earlier tasks is shared files gets `none`. Do not write a
-   > new plan over an existing one; the plan gate's own fixes to it are
-   > expected. A check only the user can do goes under a closing
-   > `## Your checks` section, never in a task.
-   >
-   > Then run the `agent-kit-lite:plan-gate` skill on the plan, steps 1–6 only (do
-   > not run step 7 and do not ask anything). Do not commit and do not offer
-   > an execution choice. Return exactly three lines: `Plan: <repo-relative
-   > path>`, `Verdict: pass | pass-with-decisions | fail`, and `Record:
-   > <repo-relative path of the plan gate record>` (`Record: none` when the
-   > gate stopped at `P4-spec-gated` and wrote no record).
+   Read `${CLAUDE_PLUGIN_ROOT}/references/ship-plan.md` and follow it: a
+   writer subagent when there is no plan, then a gate-runner subagent.
 
-   All placeholders are absolute paths inside the feature worktree from
-   step 2 (never the main checkout); `<spec gate record>` is
-   `docs/superpowers/gates/<spec file name>`.
-   Check the result: the plan file exists in that worktree, its `**Spec:**`
-   line names the spec, and the reported verdict matches the record's
-   `Verdict` line (for `Record: none`: no record was written). Before the
-   first dispatch with an existing plan, copy it and its record (if any) to
-   the scratchpad. On a failed check, delete what the subagent created,
-   restore those copies, and dispatch once more with the same prompt; a
-   second failure is debugged with `superpowers:systematic-debugging`, not a
-   stop rule.
    **Plan gate:** `/ship` acts on the reported verdict, reading the
    Plan-introduced decisions and Open items from the record file, and makes
    every commit itself. On `pass`, set the plan's Status to `approved`,
