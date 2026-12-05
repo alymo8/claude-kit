@@ -33,7 +33,9 @@ then removes its own `agent-kit` link, so only one copy of the kit loads.
 
 Every hook is a Python script in this plugin, listed in `hooks/hooks.json`.
 Each one exits 0 even when it fails (errors go to stderr), so a hook never
-blocks your work. The `CLAUDE_KIT_*` switches named below turn a hook off or on.
+blocks your work, except `task_gate.py`, which exits 2 during a live
+`/parallel` run to keep a teammate's task open (ADR 0065). The
+`CLAUDE_KIT_*` switches named below turn a hook off or on.
 
 | Event | Script | Reads | Writes | Prints |
 |---|---|---|---|---|
@@ -47,6 +49,7 @@ blocks your work. The `CLAUDE_KIT_*` switches named below turn a hook off or on.
 | PreCompact | `hooks/precompact_keep.py` | `CLAUDE_KIT_PRECOMPACT` | nothing | one instruction for the compaction summary (off with `CLAUDE_KIT_PRECOMPACT=0`) |
 | SessionEnd | `hooks/handoff_snapshot.py` | the tail of the session transcript (your last few prompts), `git` status, log and upstream, and the open PR's URL through `gh pr view` | creates `.claude/handoffs/<branch>.md` (with your last few prompts), or replaces only its State section; writes a `.gitignore` of `*` in `.claude/handoffs/` so handoffs stay out of git | nothing, except errors |
 | Stop | `scripts/spec-index.py` | the specs and plans under `$CLAUDE_PROJECT_DIR/docs/superpowers/` (else the current folder's) | `docs/superpowers/README.md`, only when its content changed and it carries the generated marker | nothing, except errors |
+| TaskCompleted | `hooks/task_gate.py` | the event's `teammate_name` and, only during a live `/parallel` run, the `## Checks` block of `.worktrees/goal/docs/coordination/LANES.md` under the project | appends one line per call to `.claude/gate-log/task-completed.jsonl` (live runs only) | when a check fails or the teammate's worktree is missing, the failing command and the tail of its output, and exits 2 so the task stays open; elsewhere nothing (exits 0) |
 | UserPromptSubmit | `hooks/context_nudge.py` | the tail of the session transcript (token usage of the last API call) and `CLAUDE_KIT_NUDGE_AT`, `CLAUDE_KIT_NUDGE_STEP` | a small marker file, `<scratchpad>/claude-kit/nudge-level` in the session's scratchpad folder (else a `claude-kit-nudge-<session>` file in the system temp folder), holding the last threshold crossed | a one-sentence nudge to run `/handoff` and `/clear` when the context passes 300k tokens, then every further 100k |
 
 `hooks/run.py` runs the same hooks for Mistral Vibe, Codex and Cursor, which
