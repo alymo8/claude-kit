@@ -1,10 +1,10 @@
 # Gate: Parallel mode: `/parallel` runs one goal as a coordinator plus 2-3 lanes on Agent Teams
 
 - **Spec:** docs/superpowers/specs/2026-12-04-parallel-mode-design.md
-- **Spec SHA-256:** 8ba77c3f36d56f9ea7e5115e076ef740c53a74a923ada7a699c90427025095a7
+- **Spec SHA-256:** 48da97f0a2ac015791d655ea91a101d31b3749435eb1674b1fc8f7fa4740be1e
 - **Verdict:** pass
-- **Date:** 2026-12-04
-- **Rounds:** 3 discovery + 1 verification (re-gate after adding the Coordinating sessions rule; the first gate also took 3 + 1)
+- **Date:** 2026-12-05
+- **Rounds:** 1 discovery + 0 verification (re-gate during /ship after rewording one Scope sentence; earlier gates 3 + 1 each)
 
 ## Key decisions
 
@@ -29,6 +29,7 @@
 
 ## Findings fixed
 
+- re-gate (lint) [blocking] L8-path on the moved drafts: the Scope sentence names the drafts by file name inside `docs/next-steps/` instead of by full path, since this change moves them into the archive.
 - round 1 [blocking] Gate and agent type looked in the wrong checkout: coordinator runs in the main checkout; hook reads `.worktrees/goal/docs/coordination/LANES.md`; role copied untracked to `<repo-root>/.claude/agents/`, restart if not listed.
 - round 1 [blocking] Coordination files at release unsettled: archived under `docs/coordination/archive/<date>-<goal>/` before the PR.
 - round 1 [blocking] Owner messages counted non-typed records: owner message defined with exclusions.
@@ -61,6 +62,8 @@
 
 ## Plan questions
 
+- How is `<name>` derived, and does release detection match only this run's `archive/<date>-<name>/` folder? (Design, steps 3, 10, 11; answered by the plan's D6 and D8)
+- Does step 4 reuse a valid gate record for an unchanged spec, as `/ship` step 0 does? (Design, step 4)
 - Grader types and fixture formats for both eval cases; exact case names vs the `--case` glob; how the coach case loads the workspace rules and the routing case reaches the reference (Eval cases)
 - How `/ship` steps 5 to 11 are reused: run ledger location, first push of `goal/<name>`, Stop rules and handoff, and where the archive commit lands relative to steps 5 to 7 (step 11)
 - How `goal/<name>` and the archive folder name are derived, before a spec exists for goal text (step 3)

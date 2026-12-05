@@ -67,9 +67,9 @@ research behind them in `docs/next-steps/parallel-agents-learnings.md`
 - `docs/next-steps/learning/2026-12-04-parallel-mode-pilot.md` (new): the
   pilot as a learning note, in the README's template; backlog entry 4 in
   `docs/next-steps/backlog.md` updated to point at it and at this spec. The
-  untracked `docs/next-steps/parallel-agents-learnings.md`,
-  `docs/next-steps/parallel-mode-setup/`, `docs/next-steps/PROMPT-claude-kit.md`
-  and `docs/next-steps/README.local.md` are moved, unchanged, into
+  untracked drafts in `docs/next-steps/` (`parallel-agents-learnings.md`,
+  the `parallel-mode-setup` folder, `PROMPT-claude-kit.md` and
+  `README.local.md`) are moved, unchanged, into
   `docs/next-steps/archive/2026-12-03-parallel-mode-drafts/` (new) and committed
   (nothing is deleted; they were checked for private names on 2026-12-03),
   and the note links to them.
