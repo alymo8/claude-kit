@@ -72,3 +72,4 @@ the next number; superseded ones are never deleted.
 | [0064](0064-follow-up-ledger.md) | after merge checks get a committed follow-up ledger and one keep, fix forward or simplify decision | accepted | 2026-12-04 |
 | [0065](0065-parallel-mode.md) | `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes | accepted | 2026-12-04 |
 | [0066](0066-coordinating-sessions.md) | In a batch of sessions, the session that started the others coordinates them and alone talks to the user | accepted | 2026-12-04 |
+| [0067](0067-lean-ship-per-plan-task.md) | Lean /ship measured per plan task, with split plan gating and a coordinating main session | accepted | 2026-12-05 |

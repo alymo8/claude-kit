@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-10-02
 
+Amended by [ADR 0067](0067-lean-ship-per-plan-task.md): the plan gate's 3 discovery + 2 verification round limits can be lowered by its caller; `/ship` runs it at 2 + 1.
+
 ## Context
 The spec gate escalated to the user most of the time. Of the five spec gate
 records in the kit, three needed more than 3 rounds (blocking findings per

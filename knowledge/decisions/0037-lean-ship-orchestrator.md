@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-10-20
 
+Amended by [ADR 0067](0067-lean-ship-per-plan-task.md): cost is measured per plan task (baseline 1.31M, target 0.92M), plan writing and plan gating run as separate subagents, and red suites and red CI go to a fix subagent.
+
 ## Context
 A `/ship` run's tokens go mostly to its main session, whose context grows
 through brainstorming, plan writing and inline implementation and is re-read

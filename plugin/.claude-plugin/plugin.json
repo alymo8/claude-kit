@@ -1,6 +1,6 @@
 {
   "name": "agent-kit",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "homepage": "https://github.com/alymo8/claude-kit",
   "repository": "https://github.com/alymo8/claude-kit",
   "keywords": ["spec-driven", "workflow", "specs", "code-review", "git-worktrees", "conventions"],
