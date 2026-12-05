@@ -1,10 +1,8 @@
 import re
 
-import pytest
 from helpers import PLUGIN, REPO, command_text
 
 SHIP = command_text("ship")
-TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
 
 
 def _step(n):
@@ -720,7 +718,6 @@ def test_ship_plan_has_no_numbered_lines():
     assert not re.search(r"^\d+\. ", text, re.M)
 
 
-@TASK_4
 def test_step_four_sends_a_red_suite_to_a_fix_subagent():
     step = _step(4)
     for needle in (
@@ -735,7 +732,6 @@ def test_step_four_sends_a_red_suite_to_a_fix_subagent():
     assert "debugged and fixed in the main session" not in step
 
 
-@TASK_4
 def test_fix_loops_do_not_read_source_or_test_files():
     step = _step(4)
     assert "it does not read source or test files to work out a problem" in step
@@ -743,12 +739,10 @@ def test_fix_loops_do_not_read_source_or_test_files():
     assert rule < step.index("parallel-plan.py")
 
 
-@TASK_4
 def test_blocked_on_a_decision_is_a_stop_rule():
     assert "fix subagent's `Blocked:`" in " ".join(_stops().split())
 
 
-@TASK_4
 def test_step_five_sends_red_ci_to_the_fix_subagent():
     step = _step(5)
     for needle in (
@@ -761,7 +755,6 @@ def test_step_five_sends_red_ci_to_the_fix_subagent():
         assert needle in step, needle
 
 
-@TASK_4
 def test_step_eight_ci_loop_uses_the_fix_subagent():
     step = _step(8)
     assert "step-5 fix loop" in step and "fix subagent" in step

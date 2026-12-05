@@ -3,7 +3,7 @@
 Part of `commands/ship.md`, which reads this file when it reaches it. That command's Stop rules, Git lock retry and Frozen check apply here.
 
 8. **Green CI.** `gh pr checks --watch --fail-fast`. On red, repeat the step-5 fix
-   loop.
+   loop (its fix subagent, under step 4's fix-loop rule).
    8b. **Your checks.** If the plan has no bullet under `## Your checks`, go
    to step 9. A `Checks-passed: <YYYY-MM-DD>` trailer covers `HEAD` when it
    sits on a commit that touches no file (`git commit --allow-empty`) and no

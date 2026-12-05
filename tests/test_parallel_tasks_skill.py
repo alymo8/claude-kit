@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import pytest
 from helpers import CONVENTIONS, PLUGIN, REPO
 
 SKILL = PLUGIN / "skills" / "parallel-tasks" / "SKILL.md"
 SCRIPT_REL = "../../scripts/parallel-plan.py"
-TASK_4 = pytest.mark.xfail(strict=True, reason="checks first: Task 4 removes this mark")
 
 
 def body():
@@ -96,7 +94,6 @@ def test_non_zero_script_fallback_uses_sdd_under_ship():
     assert "any other caller" in part
 
 
-@TASK_4
 def test_after_wave_red_suite_goes_to_a_fix_subagent_under_ship():
     after = body().split("**After the wave:**", 1)[1]
     part = _flat(after.split("4. **Final review.**", 1)[0])

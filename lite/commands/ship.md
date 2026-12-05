@@ -35,8 +35,8 @@ the blocker and what you tried, and end your turn.
   and 8).
 - Eval rows could not run, or stay below threshold after 3 fix attempts
   (see `references/eval-rows.md`).
-- A review finding needs a scope, product, or behaviour decision the spec does not
-  settle. (Bugs, missing tests, style, naming: fix them yourself.)
+- A review finding or a fix subagent's `Blocked:` needs a scope, product, or
+  behaviour decision the spec does not settle. (Bugs, missing tests, style, naming: fix them yourself.)
 - `gh pr merge` refuses to merge (branch protection, required reviews, failed
   required checks). An error printed after the merge is not a refusal (step 9).
 - `git fetch origin` fails in step 1.
@@ -157,7 +157,11 @@ Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before 
    decisions approved.
    (3e) Commit the plan, its record and any ADRs from (3c), and continue to
    step 4.
-4. **Implement.**
+4. **Implement.** In this step's fix loops (and step 5's and step 8's), the
+   main session reads plans, specs, gate records, ledger and subagent
+   reports; it does not read source or test files to work out a problem
+   (reading a file to check a result, such as `git log`, the plan's
+   `**Spec:**` line or a record's `Verdict`, is fine).
    The Gate record check on the plan from step 3 must report `ok:`; otherwise
    return to step 3. Implement with `superpowers:subagent-driven-development`
    (SDD), one task at a time in plan order (agent-kit-lite has no parallel
@@ -172,12 +176,19 @@ Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before 
    clean-up. The plan's review checkpoints are progress notes, not pauses.
    When the final review returns, write a `Reviewed: <HEAD_SHA>` ledger line.
    After each task SDD marks complete, the main session runs the full test
-   suite and lint from `CLAUDE.md` with quiet output and confirms the task's
-   commit is on the branch; a red suite is debugged and fixed in the main
-   session with `superpowers:systematic-debugging` (not by resuming the
-   implementer) before the next task. Pass each implementer and task
-   reviewer this global constraint, with <list> the plan's `**Frozen:**`
-   paths (skip it when the plan has none): "Files under Frozen (`<list>`)
+   suite and lint from `CLAUDE.md`, keeping only each command's last lines
+   (its pass/fail summary), and confirms the task's commit is on the branch.
+   On red it does not debug itself: it dispatches a **new** general-purpose
+   fix subagent with the worktree path, the failing command, its summary
+   output, the task text from the plan and the Frozen constraint below; the
+   fix subagent uses `superpowers:systematic-debugging`, fixes, runs the
+   suite and lint, commits and returns one line, `Fixed: <sha>` or
+   `Blocked: <reason>`. A `Blocked:` on a decision the spec does not settle
+   is a stop rule; any other gets one more fix subagent, and only after a
+   second such `Blocked:` does the main session debug it with
+   `superpowers:systematic-debugging`. Then the next task. Pass each
+   implementer and task reviewer this global constraint, with <list> the
+   plan's `**Frozen:**` paths (skip it when the plan has none): "Files under Frozen (`<list>`)
    that exist are read-only. One that does not exist yet is created once,
    exactly as the plan gives it, and never changed after that commit. Report
    any other needed change as a blocker." A failing test or an unclear
@@ -190,8 +201,11 @@ Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before 
    steps 5 to 9), then `git push -u origin feat/<slug>`. Find the run for the pushed commit:
    `gh run list --commit $(git rev-parse HEAD) --json databaseId,status,conclusion`
    (retry every 15 s until it appears), then `gh run watch <id> --exit-status`.
-   On red: `gh run view <id> --log-failed`, use `superpowers:systematic-debugging`,
-   fix, commit, run the frozen check and evals, push, count one attempt.
+   On red: save `gh run view <id> --log-failed` to a scratchpad file and
+   dispatch step 4's fix subagent with that file's path in place of the
+   summary output (step 4's fix-loop rule applies). On `Fixed:`, run the
+   frozen check and evals, push, count one attempt; a `Blocked:` is handled
+   as in step 4 and counts no attempt by itself.
 6. **Review.** If this session did not get, in step 4 of this run,
    the report of that step's final whole-branch review
    (SDD's), as on a resumed run, first

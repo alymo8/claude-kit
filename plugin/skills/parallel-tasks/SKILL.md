@@ -89,8 +89,12 @@ built at the same time.
      worktree from the merged HEAD; for any other caller, implement it inline
      in the feature worktree from the merged HEAD, as today. Either way,
      write its `complete` line after its commit.
-   - **After the wave:** run the full test suite and lint. Red is debugged
-     with `superpowers:systematic-debugging`, fixed and committed. Then
+   - **After the wave:** run the full test suite and lint. When the caller
+     is `/ship`, a red suite goes to the fix subagent of `/ship` step 4 (it
+     returns `Fixed: <sha>` or `Blocked: <reason>`, handled as there), and
+     the main session does not read source or test files to work out the
+     problem; for any other caller, red is debugged with
+     `superpowers:systematic-debugging`, fixed and committed, as today. Then
      remove the wave's task worktrees (`git worktree remove --force`) and
      branches (`git branch -D`).
 4. **Final review.** Remove `<tmp>/claude-tasks/<branch-slug>/` if it is
