@@ -5,6 +5,8 @@ Usage:
   token-report.py [--project DIR] [--root DIR] [--cap N ...]   one project
   token-report.py --all [--root DIR] [--cap N ...]              all projects
   token-report.py --ship [--project DIR | --all] [--root DIR]   cost of each /ship run
+  token-report.py --parallel [--project DIR | --all] [--root DIR]
+                                                                /parallel coordinators
 
 Transcripts live under ``~/.claude/projects/<encoded cwd>/*.jsonl``. Prints
 sessions, turns, total input tokens, average context per call, the largest
@@ -26,6 +28,7 @@ import statistics
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 RESTART_COST = 45_000
@@ -46,6 +49,16 @@ USAGE_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_t
 FAMILY_RE = re.compile(r"(?:cd\s+\S+\s*(?:&&|;)\s*)*(\S+)")
 SHIP_COMMANDS = {"ship", "/ship", "/agent-kit:ship"}
 COMMAND_RE = re.compile(r"<command-name>\s*(.*?)\s*</command-name>", re.S)
+PARALLEL_COMMANDS = {"parallel", "/parallel", "/agent-kit:parallel"}
+OWNER_CAP_MINUTES = 10
+NOT_TYPED = (
+    "<task-notification>",
+    "<teammate-message",
+    "<local-command-stdout>",
+    "<local-command-caveat>",
+    "<user-prompt-submit-hook>",
+)
+REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 # Dollars per million tokens: input, cache write (5-minute), cache read, output.
 OPUS_5_5_PRICES = {"input": 4.0, "write": 5.0, "read": 0.20, "output": 20.0}
 PRICE_KINDS = ("input", "write", "read", "output")
@@ -287,6 +300,188 @@ def render_ship(rows: list[ShipRow]) -> str:
     return "\n".join(out)
 
 
+def user_text(record: dict) -> str | None:
+    """Text of a user record; None for tool results or any other shape."""
+    message = record.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+            return None
+        return "".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    return None
+
+
+def is_parallel_session(path: Path) -> bool:
+    for record in records(path):
+        if record.get("type") != "user":
+            continue
+        text = user_text(record)
+        if text is None:
+            continue
+        if any(name in PARALLEL_COMMANDS for name in COMMAND_RE.findall(text)):
+            return True
+    return False
+
+
+def parse_stamp(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=UTC)
+    return stamp
+
+
+def assistant_text(record: dict) -> str:
+    message = record.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    last = ""
+    if isinstance(content, list):
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "text":
+                last = str(block.get("text", ""))
+    return last
+
+
+def owner_stats(path: Path) -> tuple[int, float, int]:
+    """(owner messages, owner active minutes, unblocked asks) of a transcript."""
+    messages = 0
+    minutes = 0.0
+    asks = 0
+    last_time: datetime | None = None
+    last_text = ""
+    for record in records(path):
+        kind = record.get("type")
+        if kind == "assistant":
+            last_time = parse_stamp(record.get("timestamp"))
+            last_text = assistant_text(record)
+            continue
+        if kind != "user" or record.get("isMeta"):
+            continue
+        text = user_text(record)
+        if text is None or text.lstrip().startswith(NOT_TYPED):
+            continue
+        if not REMINDER_RE.sub("", text).strip():
+            continue
+        messages += 1
+        now = parse_stamp(record.get("timestamp"))
+        if last_time is not None and now is not None:
+            gap = (now - last_time).total_seconds() / 60
+            minutes += min(max(gap, 0.0), OWNER_CAP_MINUTES)
+        if last_text.rstrip().endswith("?") and "Waiting on you" not in last_text:
+            asks += 1
+    return messages, minutes, asks
+
+
+@dataclass
+class ParallelRow:
+    sid: str
+    start: str
+    end: str
+    date: str
+    main: float
+    teammates: float
+    owner_messages: int
+    active_minutes: float
+    unblocked_asks: int
+
+    @property
+    def total(self) -> float:
+        return self.main + self.teammates
+
+
+def span(path: Path) -> tuple[str, str]:
+    stamps = [parse_stamp(r.get("timestamp")) for r in records(path)]
+    found = [s for s in stamps if s is not None]
+    if not found:
+        return "-", "-"
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    return (
+        found[0].astimezone(UTC).strftime(fmt),
+        found[-1].astimezone(UTC).strftime(fmt),
+    )
+
+
+def parallel_rows(files: list[Path]) -> list[ParallelRow]:
+    rows: list[ParallelRow] = []
+    for path in files:
+        if not is_parallel_session(path):
+            continue
+        folder = path.parent / path.stem / "subagents"
+        teammates = sum(
+            transcript_cost(sub)[0] for sub in sorted(folder.glob("*.jsonl"))
+        )
+        start, end = span(path)
+        messages, minutes, asks = owner_stats(path)
+        rows.append(
+            ParallelRow(
+                path.stem[:8],
+                start,
+                end,
+                start[:10],
+                transcript_cost(path)[0],
+                teammates,
+                messages,
+                minutes,
+                asks,
+            )
+        )
+    return rows
+
+
+def render_parallel(rows: list[ParallelRow]) -> str:
+    if not rows:
+        return "no /parallel sessions found"
+
+    def line(sid, start, end, date, vals) -> str:
+        main, mates, total, msgs, mins, asks = (round(v) for v in vals)
+        cells = (
+            f"{main:>12,}  {mates:>12,}  {total:>12,}  {msgs:>10,}"
+            f"  {mins:>10,}  {asks:>14,}"
+        )
+        return f"{sid:<8}  {start:<20}  {end:<20}  {date:<10}  {cells}"
+
+    out = [
+        "cost = input + 1.25 x cache writes + 0.1 x cache reads + 5 x output; "
+        "teammates = every subagents/*.jsonl transcript of the session "
+        "(lanes and gate or review subagents)",
+        "owner active minutes = for each owner message, the time since the "
+        "previous assistant record, capped at 10 min (a proxy)",
+        f"{'id':<8}  {'start':<20}  {'end':<20}  {'date':<10}  {'main':>12}"
+        f"  {'teammates':>12}  {'total':>12}  {'owner msgs':>10}"
+        f"  {'active min':>10}  {'unblocked asks':>14}",
+    ]
+    ordered = sorted(rows, key=lambda r: (r.start, r.sid))
+    for r in ordered:
+        vals = [
+            r.main,
+            r.teammates,
+            r.total,
+            r.owner_messages,
+            r.active_minutes,
+            r.unblocked_asks,
+        ]
+        out.append(line(r.sid, r.start, r.end, r.date, vals))
+    sums = [
+        sum(getattr(r, a) for r in ordered)
+        for a in (
+            "main",
+            "teammates",
+            "total",
+            "owner_messages",
+            "active_minutes",
+            "unblocked_asks",
+        )
+    ]
+    out.append(line("total", "-", "-", "-", sums))
+    return "\n".join(out)
+
+
 def simulate(contexts: list[list[int]], cap: int, restart: int = RESTART_COST) -> int:
     total = 0
     for session in contexts:
@@ -410,6 +605,12 @@ def main(argv: list[str] | None = None) -> int:
         help="one row per /ship session: main, subagent and total cost, peak context",
     )
     parser.add_argument(
+        "--parallel",
+        action="store_true",
+        help="one row per /parallel coordinator session: cost, teammates, "
+        "owner messages, active minutes, unblocked asks",
+    )
+    parser.add_argument(
         "--dollars",
         action="store_true",
         help="add the cost in dollars and the restart simulation in dollars",
@@ -430,6 +631,9 @@ def main(argv: list[str] | None = None) -> int:
         files = sorted(folder.glob("*.jsonl")) if folder.is_dir() else []
     if not files:
         print("no transcripts found")
+        return 0
+    if args.parallel:
+        print(render_parallel(parallel_rows(files)))
         return 0
     if args.ship:
         print(render_ship(ship_rows(files)))
