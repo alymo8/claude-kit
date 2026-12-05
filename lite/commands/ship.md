@@ -203,9 +203,10 @@ Then run the spec's `before merge` eval rows (`references/eval-rows.md`) before 
    (retry every 15 s until it appears), then `gh run watch <id> --exit-status`.
    On red: save `gh run view <id> --log-failed` to a scratchpad file and
    dispatch step 4's fix subagent with that file's path in place of the
-   summary output (step 4's fix-loop rule applies). On `Fixed:`, run the
-   frozen check and evals, push, count one attempt; a `Blocked:` is handled
-   as in step 4 and counts no attempt by itself.
+   summary output (step 4's fix-loop rule applies). A `Blocked:` is handled
+   as in step 4 and counts no attempt by itself. Either way, once a fix is
+   committed (`Fixed:` or the main session's own): run the frozen check and
+   evals, push, count one attempt.
 6. **Review.** If this session did not get, in step 4 of this run,
    the report of that step's final whole-branch review
    (SDD's), as on a resumed run, first
