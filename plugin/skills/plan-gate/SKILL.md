@@ -1,6 +1,6 @@
 ---
 name: plan-gate
-description: Use when an implementation plan has just been written or revised, before offering an execution choice, or when /ship has written a plan. Lints the plan, runs up to 3 discovery rounds of a fresh-context reviewer subagent that checks it against its spec, then up to 2 verification rounds of its fixes, fixes what it finds, and writes a gate record under docs/superpowers/gates/plans/. The user signs off only on decisions the plan adds that the spec did not settle.
+description: Use when an implementation plan has just been written or revised, before offering an execution choice, or when /ship has written a plan. Lints the plan, runs up to 3 discovery rounds of a fresh-context reviewer subagent that checks it against its spec, then up to 2 verification rounds of its fixes, unless the caller sets lower caps, fixes what it finds, and writes a gate record under docs/superpowers/gates/plans/. The user signs off only on decisions the plan adds that the spec did not settle.
 argument-hint: "[path-to-plan.md]"
 ---
 
@@ -64,13 +64,18 @@ did not settle.
    for: that is a **spec finding**. Do not fix it in the plan; collect it for
    the Open list. Fix `[minor]` findings too when the fix is clear. Re-run
    the linter after editing.
-4. **Repeat, then verify.** Repeat steps 2 and 3 until a discovery round
-   returns no `[blocking]` findings, for at most 3 discovery rounds.
+4. **Repeat, then verify.** The caller may cap the rounds: when it states "at most D discovery
+   rounds and at most V verification rounds", this step uses D and V in
+   place of 3 and 2. A cap above 3 discovery or 2 verification rounds
+   counts as 3 or 2; with no caps stated, D is 3 and V is 2. Repeat steps 2
+   and 3 until a discovery round returns no `[blocking]` findings, for at
+   most 3 discovery rounds (D with caps). If the last allowed discovery
+   round leaves a `[blocking]` finding unfixed, the verdict is `fail`.
 
    If there are spec findings, skip verification: the verdict is `fail`.
 
    Otherwise, if the last discovery round had `[blocking]` findings (all now
-   fixed), run up to 2 **verification rounds**. For each:
+   fixed), run up to V **verification rounds**. For each:
 
    1. Write the fixes file `<name>.fixes-<R>.md` to the scratchpad: each
       fixed `[blocking]` finding's title and what changed. `<R>` names the
@@ -95,10 +100,10 @@ did not settle.
       `<name>.before-verify-<N>.md`, fix the findings, re-run the linter, and
       run the next verification round on those fixes only.
 
-   At most 5 review rounds in total (3 discovery + 2 verification).
-   If verification round 2 returns `[blocking]` findings, fix those that are
+   At most 5 review rounds in total (3 discovery + 2 verification), or D + V with caps.
+   If verification round V returns `[blocking]` findings, fix those that are
    clear, then list each one under Open as "fixed after verification round
-   2, not verified" (or "unresolved" if not fixed); the verdict is `fail`.
+   V, not verified" (or "unresolved" if not fixed); the verdict is `fail`.
 
    The **plan-introduced decisions** are the last discovery round's list plus
    every verification round's `## Decisions changed` entries (a changed
@@ -151,6 +156,11 @@ did not settle.
    `- **Spec SHA-256:** lite-git:<spec id>`, in place of the template's
    placeholders.
    -->
+
+   When the caller set caps, add
+   `- **Round caps:** D discovery, V verification (caller)` directly below
+   the `Verdict` line, with D and V the caller's caps (not the `Rounds:`
+   counts); write it only when the caller set caps. No hash covers it.
 
    The decisions section holds the plan-introduced decisions as defined in
    step 4; that exact list is what the user approves.
