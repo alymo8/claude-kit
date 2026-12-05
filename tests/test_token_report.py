@@ -496,6 +496,18 @@ def test_plan_tasks_uses_the_given_repo(tmp_path):
     assert mod.plan_tasks(transcript) is None
 
 
+def test_plan_tasks_tries_the_last_mentioned_plan_first(tmp_path):
+    mod = load_module(SCRIPT, "token_report")
+    repo = make_plan_repo(tmp_path)
+    other = "docs/superpowers/plans/2026-12-02-other.md"
+    two = PLAN_WITH_SPEC.split("### Task 3")[0]
+    (repo / other).write_text(two, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "other plan")
+    transcript = plan_transcript(tmp_path / "C--proj", repo, [FEAT, other, FEAT])
+    assert mod.plan_tasks(transcript) == 3
+
+
 def test_plan_tasks_is_none_without_a_plan_on_main(tmp_path):
     mod = load_module(SCRIPT, "token_report")
     repo = make_plan_repo(tmp_path)

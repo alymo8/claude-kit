@@ -329,7 +329,11 @@ def plan_tasks(path: Path, repo: Path | None = None) -> int | None:
     with path.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
             names.extend(PLAN_RE.findall(line))
-    for name in reversed(dict.fromkeys(names)):
+    seen: set[str] = set()
+    for name in reversed(names):
+        if name in seen:
+            continue
+        seen.add(name)
         text = git_out(repo, "show", f"{ref}:docs/superpowers/plans/{name}")
         if text is not None and SPEC_LINE in text:
             return len(TASK_RE.findall(text))
