@@ -1,13 +1,13 @@
 ---
 description: Use to build one goal as two or three parallel lanes (experimental, Claude Code Agent Teams) - this session becomes the coordinator, gates the spec and plan, splits the work into lanes in their own worktrees, merges each verified item into a goal branch, and releases it to main the /ship way
-argument-hint: "<spec path | goal text> | continue [checks: all pass | fail <n> <what I saw>]"
+argument-hint: "<spec path | goal text> | continue [<name>] [checks: all pass | fail <n> <what I saw>]"
 disable-model-invocation: true
 ---
 
 Run one goal as a coordinator plus 2 or 3 lanes. Parse `$ARGUMENTS`: a
 first token `continue` resumes a run (step 10), optionally followed by a
-`checks:` answer; else a first token naming an existing `*.md` file is the
-spec; else the whole text is the goal text.
+run name and a `checks:` answer; else a first token naming an existing
+`*.md` file is the spec; else the whole text is the goal text.
 
 Parallel mode is experimental and works in Claude Code only (Agent Teams).
 Invoking `/parallel` is the user's approval for everything below, the
@@ -20,13 +20,34 @@ read it at step 8 and before every reply to the user.
 Where `${CLAUDE_PLUGIN_ROOT}` is not expanded, use the plugin root stated in the kit map, else `~/.claude/skills/agent-kit`, in its place.
 
 The coordinator runs in the main checkout (`<repo-root>`), never inside a
-worktree, and never implements a lane item. `<goal>` below is
-`<repo-root>/.worktrees/goal`. Run every goal-branch git command as
-`git -C <goal> ...` and every lane command as
-`git -C <repo-root>/.worktrees/<lane> ...`. Commit coordination-file edits
-on the goal branch as soon as each batch is done (after step 6, after each
-merge's `RUN-LOG.md` row, after each round of question routing); lanes see
-them by merging the goal branch.
+worktree, and never implements a lane item. `<goal>` below is the run's
+goal worktree (Run names). Run every goal-branch git command as
+`git -C <goal> ...` and every lane command as `git -C <lane worktree> ...`.
+Commit coordination-file edits on the goal branch as soon as each batch
+is done (after step 6, after each merge's `RUN-LOG.md` row, after each
+round of question routing); lanes see them by merging the goal branch.
+
+## Run names
+
+Several goals can run at once in one checkout, one coordinator session
+each. Every new run is goal-scoped; a legacy run (started before
+goal-scoped names) keeps the legacy layout until it is released.
+
+| Name | Goal-scoped run | Legacy run |
+|---|---|---|
+| `<goal>` | `<repo-root>/.worktrees/goal-<name>` | `<repo-root>/.worktrees/goal` |
+| Goal branch | `goal/<name>` | `goal/<name>` |
+| `<lane worktree>` | `<repo-root>/.worktrees/<name>-<lane>` | `<repo-root>/.worktrees/<lane>` |
+| `<lane branch>` | `lane/<name>/<lane>` | `lane/<lane>` |
+| `<teammate>` | `<name>-<lane>` | `<lane>` |
+| `<gate log>` | `<repo-root>/.claude/gate-log/task-completed-<name>.jsonl` | `<repo-root>/.claude/gate-log/task-completed.jsonl` |
+
+`<lane>` is `a`, `b` or `c`. A **goal worktree** is a worktree at
+`.worktrees/goal-<name>` whose checked-out branch is `goal/<name>` (read
+branches from `git worktree list --porcelain`), or the legacy
+`.worktrees/goal`, known by its folder alone. A `goal-*` folder on another
+branch (a lane on `lane/goal-x/a`, a `/ship` worktree on `feat/goal-x`) is
+not one. `<session id>` is the first 8 characters of `${CLAUDE_SESSION_ID}`.
 
 ## Stops
 
@@ -35,7 +56,7 @@ questions and spec approval (below). Each stop ends the turn with its one
 line; the files hold the state.
 
 - An Agent Teams switch is missing: step 1's launch line.
-- A run is in progress (step 2).
+- A run of this goal is in progress (step 3): `/parallel continue <name>`.
 - `git fetch origin` fails.
 - The spec gate fails: report the gate record's Open items.
 - The plan gate returns `fail`, or holds an irreversible plan-introduced
@@ -43,7 +64,11 @@ line; the files hold the state.
 - No split (step 6): recommend `/agent-kit:ship <spec>`.
 - The `lane-worker` agent type is not available (step 7): "restart with
   `/parallel continue`".
-- `/parallel continue` finds no run (step 10): "no run in progress".
+- A lane worktree or branch already exists and is not this run's (step 7).
+- `/parallel continue` (step 10) finds no run: "no run in progress"; no
+  run named `<name>`; several runs and no name: list each as
+  `/parallel continue <name>`; or cannot tell which run owns `lane/a`...:
+  list the runs.
 
 Writing a spec from goal text may stop to ask the user the decisions the
 design needs (step 4). After a passing spec gate, always stop for the
@@ -66,14 +91,21 @@ rules apply, with the handoff of `goal/<name>` written by the
    tasks complete, and the done gate never fires.
 2. **Pre-flight.** Confirm the session is in the main checkout, then
    `git fetch origin`. Never check or stop for local `main`'s state: the
-   goal branch is cut from `origin/main` (ADR 0013). If
-   `<repo-root>/.worktrees/goal` exists and the argument is not `continue`,
-   stop with "a run is in progress: `/parallel continue`".
+   goal branch is cut from `origin/main` (ADR 0013).
 3. **Goal branch.** Choose `<name>`: with a spec path, the spec's slug by
    `/ship` step 2's rule; with goal text, its first five words, lowercased,
    ASCII letters and digits only, joined by `-`, at most 40 characters. If
-   `goal/<name>` exists locally or on `origin`, add `-2`, `-3`, ... Run
-   `git worktree add <repo-root>/.worktrees/goal -b goal/<name> origin/main`.
+   a run named `<name>` or `<name>-<n>` is live (a goal worktree or a
+   branch-only run, step 10), stop with "a run of this goal is in progress:
+   `/parallel continue <name>`", with that run's name. Otherwise add `-2`,
+   `-3`, ... while `goal/<name>` exists locally or on `origin`,
+   `.worktrees/goal-<name>` or any `.worktrees/<name>-<lane>` exists, or a
+   local branch `lane/<name>` (git cannot hold it beside `lane/<name>/a`)
+   or `lane/<name>/<lane>` is left over. Run
+   `git worktree add <repo-root>/.worktrees/goal-<name> -b goal/<name> origin/main`.
+   When another goal worktree exists, say in one line which goals are live
+   and that their checks share this machine's CPU, memory and any fixed
+   test-database name, then go on.
    In the goal worktree: if `docs/coordination/LANES.md` already exists (an
    earlier run not archived), move `docs/coordination/` except `archive/`
    into `docs/coordination/archive/<today>-unarchived/`; copy `LANES.md`,
@@ -81,9 +113,12 @@ rules apply, with the handoff of `goal/<name>` written by the
    `${CLAUDE_PLUGIN_ROOT}/templates/coordination/` into `docs/coordination/`.
    In the main checkout: copy the role
    `${CLAUDE_PLUGIN_ROOT}/templates/agents/lane-worker.md` to
-   `<repo-root>/.claude/agents/lane-worker.md`, and add each missing entry
-   of `.worktrees/`, `.claude/gate-log/` and `.claude/agents/lane-worker.md`
-   to `.git/info/exclude`. Commit in the goal worktree:
+   `<repo-root>/.claude/agents/lane-worker.md` only when it is missing (it
+   is the same for every run), and add each missing entry of
+   `.worktrees/`, `.claude/gate-log/` and `.claude/agents/lane-worker.md`
+   to `.git/info/exclude`. Add this session's `Session:` row
+   (`${CLAUDE_PLUGIN_ROOT}/references/parallel-runs.md`, "Session rows").
+   Commit in the goal worktree:
    `coordinator: start goal/<name>`. If `goal/<name>@{u}` is `origin/main`,
    run `git -C <goal> branch --unset-upstream`.
 4. **Spec.** Take the given spec, or write one from the goal text with
@@ -129,11 +164,12 @@ rules apply, with the handoff of `goal/<name>` written by the
    file-disjoint groups of at least 3 tasks each. If it has no two
    file-disjoint groups of at least 2 tasks each, spawn nothing and stop
    with a one-line recommendation to run `/agent-kit:ship <spec>` instead.
-   Lane names are `a`, `b`, `c`, never `goal`. Fill in `LANES.md`: each
-   lane's Owns, Must not touch and Items, the pool, and `## Checks` with the
-   repo's full checks, one command per line, forward slashes, no shell
-   (pipes, `&&`, redirects). A file moved to another lane later gets the
-   reassignment note in the receiving lane's Owns:
+   Lane names are `a`, `b`, `c`. Fill in `LANES.md`: each lane's
+   `**Worktree:**` (the absolute `<lane worktree>`), Owns, Must not touch
+   and Items, the pool, and `## Checks` with the repo's full checks, one
+   command per line, forward slashes, no shell (pipes, `&&`, redirects). A
+   file moved to another lane later gets the reassignment note in the
+   receiving lane's Owns:
    `<path> (reassigned from <lane> <YYYY-MM-DD HH:MM>: <why>)`, before any
    lane is told. Commit at once.
 7. **Spawn.** If the `lane-worker` agent type is not available to this
@@ -141,11 +177,13 @@ rules apply, with the handoff of `goal/<name>` written by the
    stop with "restart with `/parallel continue`". For each lane: create
    `docs/coordination/STATUS-<lane>.md` from the `STATUS.md` template and
    commit it on the goal branch, then run
-   `git worktree add <repo-root>/.worktrees/<lane> -b lane/<lane> goal/<name>`.
-   Add one task per lane item to the shared task list. Spawn one teammate
-   per lane from the `lane-worker` agent type, named exactly as the lane
-   letter: the done gate finds the worktree by the event's `teammate_name`.
-   Each spawn prompt names the lane, the absolute worktree path, the
+   `git worktree add <lane worktree> -b <lane branch> goal/<name>`; if
+   `<lane worktree>` or `<lane branch>` already exists, stop with "it
+   already exists and is not this run's", naming it. Add one task per
+   lane item to the shared task list. Spawn one teammate per lane from
+   the `lane-worker` agent type, named exactly `<teammate>`: the done gate
+   finds the goal and the worktree by the event's `teammate_name`. Each
+   spawn prompt names the lane, the absolute `<lane worktree>`, the
    absolute path of `references/parallel-questions.md`, the skills
    `superpowers:test-driven-development`,
    `superpowers:systematic-debugging` and
@@ -166,9 +204,11 @@ rules apply, with the handoff of `goal/<name>` written by the
      merges until it is green. Once the checks are green, tell the other
      lanes to sync.
 
-   This merge-time check is the gate. The hook's log
-   `<repo-root>/.claude/gate-log/task-completed.jsonl` is an early warning
-   only. Read each lane's STATUS file from its lane worktree. Route every
+   This merge-time check is the gate. The hook's log `<gate log>` is an
+   early warning only; also read new lines of
+   `<repo-root>/.claude/gate-log/task-completed.jsonl` with
+   `"goal": null` (a teammate no live goal claims, such as a misnamed
+   lane). Read each lane's STATUS file from its lane worktree. Route every
    question by the reference; record cross-lane engineering decisions in
    `LANES.md` "Common rules" as `- Decided <YYYY-MM-DD>: <decision> (<why>)`.
    Spare work goes to the pool: write the owner in "Claimed by" before
@@ -186,10 +226,12 @@ rules apply, with the handoff of `goal/<name>` written by the
     command in the goal worktree as step 8 does, write a "Paused" note
     with the next steps into `LANES.md` "Current state", and commit.
 
-    On `/parallel continue`, first find the goal worktree: if there is no
-    `.worktrees/goal`, re-add it from the one local `goal/*` branch when
-    there is exactly one; otherwise say "no run in progress" and stop. Then
-    read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
+    On `/parallel continue [<name>]`, first find the run by
+    `${CLAUDE_PLUGIN_ROOT}/references/parallel-runs.md` "Finding a run".
+    Copy `${CLAUDE_PLUGIN_ROOT}/templates/agents/lane-worker.md` to
+    `<repo-root>/.claude/agents/lane-worker.md` when it is missing (another
+    run's release may have removed it), and add this session's `Session:`
+    row. Then read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
     and the handoff of `goal/<name>` if one exists, and resume without
     asking the user what the goal is. Find where from the files:
     - No commit on the goal branch beyond `origin/main`: finish step 3 in
@@ -201,16 +243,19 @@ rules apply, with the handoff of `goal/<name>` written by the
     - No `LANES.md` but a `docs/coordination/archive/<date>-<name>/`
       folder not on `origin/main`: the release; resume `/ship` from the
       step the `goal/<name>` handoff names.
-    - Otherwise step 8: re-add a missing lane worktree from `lane/<lane>`
+    - Otherwise step 8: re-add a missing `<lane worktree>` from
+      `<lane branch>`
       (else from the goal branch), recreate a missing `STATUS-<lane>.md`
       from the template, and re-add one shared-task-list task per open
       item. Check that the `lane-worker` agent type is available (else
-      step 7's restart stop), then respawn the lanes with open items as in
-      step 7 (in-process teammates do not survive a restart).
+      step 7's restart stop), then respawn the lanes with open items as
+      `<teammate>`, as in step 7 (in-process teammates do not survive a
+      restart).
 
     Apply a `checks:` answer as `/ship` step 8b does.
-11. **Release.** When every lane item is merged, run the full checks on the
-    goal tip, then run `/ship` steps 5 to 11: from
+11. **Release.** When every lane item is merged, shut down every teammate
+    still running, run the full checks on the goal tip, then run `/ship`
+    steps 5 to 11: from
     `${CLAUDE_PLUGIN_ROOT}/commands/ship.md` its Stop rules, Git lock retry,
     Frozen check and steps 5 to 7, and from
     `${CLAUDE_PLUGIN_ROOT}/references/ship-finish.md` steps 8 to 11, with
@@ -233,12 +278,16 @@ rules apply, with the handoff of `goal/<name>` written by the
     - Make the CI, review and late-check fixes yourself in the goal
       worktree: the rule that you own no product files ends once every lane
       item is merged.
-    - Before clean-up, shut down every teammate still running. Clean-up
-      then also removes each lane worktree, each `lane/<lane>` branch and
-      `<repo-root>/.claude/agents/lane-worker.md`.
+    - Clean-up also removes each `<lane worktree>` and each `<lane branch>`,
+      and removes `<repo-root>/.claude/agents/lane-worker.md` only when no
+      other run remains: no goal worktree other than this run's and no
+      branch-only run (step 10).
 12. **Report.** Start the final message with `/ship` step 12's status line,
     then the results table: items merged, owner replies, owner active
     minutes and cost from
-    `python "${CLAUDE_PLUGIN_ROOT}/scripts/token-report.py" --parallel`, and
+    `python "${CLAUDE_PLUGIN_ROOT}/scripts/token-report.py" --parallel`,
+    summed over this run's sessions only
+    (`${CLAUDE_PLUGIN_ROOT}/references/parallel-runs.md`, "A run's cost"),
+    and
     the incidents with the rule proposed for each. Then the rest of
     `/ship` step 12's report.

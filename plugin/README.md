@@ -78,8 +78,8 @@ hooks file and `AGENTS.md` line.
 
 `/parallel` (experimental, Claude Code with Agent Teams only) runs one goal
 as a coordinator session plus 2 or 3 teammates: it creates a `goal/<name>`
-branch and one `lane/<lane>` branch per lane in worktrees under
-`.worktrees/`, copies the coordination templates (`templates/coordination/`)
+branch in `.worktrees/goal-<name>` and one `lane/<name>/<lane>` branch per
+lane in `.worktrees/<name>-<lane>`, copies the coordination templates (`templates/coordination/`)
 into `docs/coordination/` on the goal branch and the lane-worker role
 (`templates/agents/lane-worker.md`) to the repo's untracked
 `.claude/agents/`, merges each verified item into the goal branch, and
@@ -87,7 +87,10 @@ releases it to `main` through `/ship`'s steps (push, pull request,
 squash-merge, clean-up). `scripts/token-report.py --parallel` reads your
 local Claude Code transcripts and prints one row per `/parallel` session:
 cost, teammate cost, your messages, your active minutes and the questions
-asked outside a "Waiting on you" block.
+asked outside a "Waiting on you" block. Several goals can run at once in
+one repository, each from its own coordinator session;
+`/parallel continue [<name>]` resumes one, and a run started before
+version 2.4.0 keeps its `.worktrees/goal` layout until it is released.
 
 ## Network
 
