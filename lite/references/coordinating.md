@@ -144,7 +144,7 @@ On a child's `done` report, in order:
    `git merge --no-ff -m "integrate: <branch>" <branch>`, fix the files,
    `git add` them, `git commit --no-edit`, run the checks, and push only if
    they pass (else `git reset --hard HEAD~1` and send the child the
-   failure).
+   failure); once pushed, go on to step 3.
 3. Archive the child with `archive_session`. If the app refuses (the
    child is still working, pinned, holds unsaved changes or is open on
    screen), stop here for that child: keep its row with the reason in

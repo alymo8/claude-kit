@@ -32,11 +32,21 @@ def git(cwd: Path | str, *args: str) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
     )
 
 
 def err(message: str) -> None:
     print(message, file=sys.stderr)
+
+
+def push(tree: Path, branch: str, failure: str) -> bool:
+    """Push the integration branch with upstream; on failure print `failure`."""
+    pushed = git(tree, "push", "-q", "-u", "origin", branch)
+    if pushed.returncode:
+        err(failure.format(stderr=pushed.stderr.strip()))
+        return False
+    return True
 
 
 def worktree_of(repo: Path, name: str) -> Path:
@@ -83,12 +93,8 @@ def cmd_start(args: argparse.Namespace) -> int:
         err(f"git worktree add failed: {added.stderr.strip()}")
         return 1
     if not args.no_push:
-        pushed = git(tree, "push", "-q", "-u", "origin", branch)
-        if pushed.returncode:
-            err(
-                f"git push failed: {pushed.stderr.strip()}\n"
-                f"finish with: git -C {tree} push -u origin {branch}"
-            )
+        hint = f"finish with: git -C {tree} push -u origin {branch}"
+        if not push(tree, branch, "git push failed: {stderr}\n" + hint):
             return 1
     print(f"started {branch} {tree}")
     return 0
@@ -113,11 +119,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
         err(f"branch not found, locally or on origin: {args.branch}")
         return 1
     if git(tree, "merge-base", "--is-ancestor", ref, "HEAD").returncode == 0:
-        if not args.no_push:
-            pushed = git(tree, "push", "-q", "-u", "origin", branch)
-            if pushed.returncode:
-                err(f"git push failed: {pushed.stderr.strip()}")
-                return 1
+        if not args.no_push and not push(tree, branch, "git push failed: {stderr}"):
+            return 1
         print(f"already merged {args.branch}")
         return 0
     dirty = git(tree, "status", "--porcelain", "--untracked-files=no")
@@ -150,11 +153,9 @@ def cmd_merge(args: argparse.Namespace) -> int:
             print(f"check failed: {check}")
             print("\n".join(lines))
             return 4
-    if not args.no_push:
-        pushed = git(tree, "push", "-q", "-u", "origin", branch)
-        if pushed.returncode:
-            err(f"git push failed, the merge is local only: {pushed.stderr.strip()}")
-            return 1
+    local_only = "git push failed, the merge is local only: {stderr}"
+    if not args.no_push and not push(tree, branch, local_only):
+        return 1
     print(f"merged {args.branch} {git(tree, 'rev-parse', 'HEAD').stdout.strip()}")
     return 0
 
@@ -206,8 +207,8 @@ def cmd_verify_clean(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--repo", default=".")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
