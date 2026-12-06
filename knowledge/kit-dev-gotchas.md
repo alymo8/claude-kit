@@ -9,7 +9,10 @@ Things that cost time in past runs and are not obvious from the code.
   wait for the completion notice. In a `/ship` worktree with
   `pytest-xdist` installed, `pytest -n auto -o addopts="" -q` takes about
   5 minutes and fits in the foreground; never use `-n auto` in the main
-  checkout (see Main checkout). Tell subagents the same.
+  checkout (see Main checkout). Tell subagents the same. A subagent that
+  starts the serial suite in the background hands back before it ends,
+  its work uncommitted: give implementers `-n auto` or targeted tests, and
+  let the main session run the full suite after each task commit.
 - The root `.gitignore` ignores every top-level path (`/*`) and lists the
   kept ones (`!/CLAUDE.md`, ...). A new top-level file such as
   `.gitattributes` stays untracked until you add a `!/<file>` line.
@@ -76,6 +79,9 @@ Things that cost time in past runs and are not obvious from the code.
 - The kit version lives in `plugin/.claude-plugin/plugin.json` and is
   pinned in `tests/test_plugin_manifest.py`; bump both in the same commit,
   and rename the test (`test_version_is_0_32_0`) to the new version.
+  Parallel PRs often take the same minor version and ADR number: after a
+  rebase, bump again and renumber the ADR (file, title, index row and any
+  "Amended by" line), then rebuild `lite/` for its manifest.
 - Measure a tracked file's size with `git show HEAD:<path> | wc -c`, not
   `wc -c <path>`: the working copy is checked out with CRLF and reads a
   few hundred bytes larger than the stored LF file.
@@ -130,6 +136,9 @@ Things that cost time in past runs and are not obvious from the code.
   half-done files as failures or format diffs. To check a finished task's
   commit alone, run the suite in a detached copy:
   `git worktree add --detach <scratchpad>/tN <sha>`, then remove it.
+  `test_size_cap` fails there when the rules inject is near its cap: the
+  inject holds the checkout's absolute plugin path twice, and the
+  scratchpad path is longer; recheck that test in the feature worktree.
 
 - The isolation guard refuses Bash commands it cannot prove stay inside the
   session's worktree: shell variables in paths (`rm "$M/$f"`), heredocs
@@ -243,7 +252,11 @@ The commands keep the rules and leave out the reasons; the reasons are here.
 - Claude Code injects at most 10,000 characters of a hook's
   `additionalContext`. Above that, only a preview reaches the session.
   Keep a size test with a margin (`workspace_rules_inject.py` is capped at
-  9,500 and injects about 9,490 since v2.2.0). A new `plugin/rules.md`
+  9,500 and injects about 9,440 since v2.5.0 from
+  `<repo-root>/.worktrees/<name>`; the count includes the checkout's
+  absolute plugin path twice, so a longer path measures more; measure with
+  `echo '{}' | CLAUDE_PROJECT_DIR=/tmp python plugin/hooks/workspace_rules_inject.py`
+  and keep about 50 characters spare). A new `plugin/rules.md`
   section must trim older wording to fit: plan it, don't discover it at
   `test_size_cap`.
 - The README's "N hooks" sentence and its assertion in `tests/test_docs.py`

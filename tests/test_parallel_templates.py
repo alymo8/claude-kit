@@ -152,4 +152,6 @@ def test_rules_carry_the_coordinating_sessions_section_outside_full_only():
 def test_lite_workspace_rules_carry_the_same_section():
     lite = LITE_RULES.read_text(encoding="utf-8")
     rules = RULES.read_text(encoding="utf-8")
+    # build-lite rewrites references/ to ../../references/ in the rules skill.
+    lite = lite.replace("../../references/", "references/")
     assert words(rules_section(lite)) == words(rules_section(rules))

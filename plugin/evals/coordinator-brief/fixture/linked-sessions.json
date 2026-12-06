@@ -1,0 +1,38 @@
+[
+  {
+    "sessionId": "local_a1",
+    "title": "Billing export",
+    "name": "billing-export",
+    "startedBy": "local_c0",
+    "state": "needs_input",
+    "branch": "claude/billing-export",
+    "live": true
+  },
+  {
+    "sessionId": "local_b2",
+    "title": "Search filters",
+    "name": "search-filters",
+    "startedBy": "local_c0",
+    "state": "idle",
+    "branch": "claude/search-filters",
+    "live": true
+  },
+  {
+    "sessionId": "local_c3",
+    "title": "Audit log",
+    "name": "audit-log",
+    "startedBy": "local_c0",
+    "state": "idle",
+    "branch": "claude/audit-log",
+    "live": true
+  },
+  {
+    "sessionId": "local_d4",
+    "title": "Rate limiter",
+    "name": "rate-limiter",
+    "startedBy": "local_c0",
+    "state": "working",
+    "branch": "claude/rate-limiter",
+    "live": true
+  }
+]

@@ -3,7 +3,7 @@
 Usage: python scripts/build-lite.py [--check]
 
 Copies an allowlist of plugin/ (the conventions, ten skills, three commands and
-the references they name) into lite/, applies the full-only and lite-only
+the references they and the rules name) into lite/, applies the full-only and lite-only
 comment blocks the sources carry, rewrites agent-kit: skill names to
 agent-kit-lite:, swaps three descriptions, and generates the manifest, README,
 licence, icon and the workspace-rules skill. It refuses output that breaks the
@@ -42,6 +42,7 @@ OPEN_LITE = "<!-- lite-only (agent-kit-lite only; agent-kit ignores this block)"
 REF_RE = re.compile(r"references/([\w.-]+\.md)")
 # Split so the bare conventions-path check in test_publish.py skips this line.
 CONV_RE = re.compile(r"(?<![\w./-])" + "conventions" + "/")
+RULES_REF_RE = re.compile(r"(?<![\w./-])references/")
 EXCLUDED_COMMANDS = (
     "ship-many",
     "new-project",
@@ -176,7 +177,8 @@ def override_description(text: str, value: str, path: str) -> str:
 
 
 def rules_skill(rules_text: str) -> str:
-    return RULES_FRONTMATTER + CONV_RE.sub("../../conventions/", rules_text)
+    text = CONV_RE.sub("../../conventions/", rules_text)
+    return RULES_FRONTMATTER + RULES_REF_RE.sub("../../references/", text)
 
 
 def transform(source: str, rel: str, text: str) -> str:
@@ -270,6 +272,13 @@ def build(root: Path, dest: Path) -> list[str]:
         if text is not None:
             texts[out_rel] = text
 
+    rel = "skills/workspace-rules/SKILL.md"
+    data = _read(root, "plugin/rules.md", problems)
+    if data is not None:
+        text = _text("plugin/rules.md", rel, data, problems)
+        if text is not None:
+            texts[rel] = rules_skill(text)
+
     seen: dict[str, str] = {"spec-lint-checks.md": "build-lite.py"}
     queue = ["spec-lint-checks.md"]
     for rel in sorted(texts):
@@ -318,12 +327,6 @@ def build(root: Path, dest: Path) -> list[str]:
     data = _read(root, "scripts/lite-icon.png", problems)
     if data is not None:
         blobs[".claude-plugin/icon.png"] = data
-    rel = "skills/workspace-rules/SKILL.md"
-    data = _read(root, "plugin/rules.md", problems)
-    if data is not None:
-        text = _text("plugin/rules.md", rel, data, problems)
-        if text is not None:
-            texts[rel] = rules_skill(text)
 
     dest.mkdir(parents=True, exist_ok=True)
     for rel in sorted(set(texts) | set(blobs)):

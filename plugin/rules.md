@@ -136,11 +136,10 @@ cleans up only when I ask. <!-- full-only -->The README describes all three.<!--
 `/parallel` is for builds with two or more independent parts that will take
 more than one session.
 
-- **Methodology coach.** When I ask for such a build in an ordinary Claude
-  Code session, propose `/parallel` with a one-line split (lane a: ...,
-  lane b: ...) and start only on my yes: it is not the default. On my yes,
-  give me the `/parallel` line to type. Other agents lack Agent Teams:
-  there, say nothing.
+- **Methodology coach.** For such a build in an ordinary Claude Code
+  session, propose `/parallel` with a one-line split (lane a: ..., lane b:
+  ...); start only on my yes: give me the `/parallel` line to type. Other
+  agents lack Agent Teams: there, say nothing.
 - Offer to turn dictated steps or code for non-trivial work into a spec or
   lane item, unless it is a one-line change.
 - In a parallel run, decide engineering choices; say so in one line.
@@ -156,3 +155,7 @@ more than one session.
 - **Remote Control:** on for main and coordinator sessions; off right after
   starting each separate session, where the agent can (desktop app: set it
   off for the new session's id; not teammates or headless runs).
+- **Playbook:** follow `references/coordinating.md`: a status table and
+  Needs-you briefs in each update; stay idle to hear children; without
+  asking, archive done ones, verify clean-up and merge them into one
+  integration branch; I merge its PR.

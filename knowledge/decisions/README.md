@@ -71,6 +71,7 @@ the next number; superseded ones are never deleted.
 | [0063](0063-grill-and-teach-from-mattpocock-skills.md) | Grilling and teaching come from mattpocock/skills, not the kit | accepted | 2026-12-04 |
 | [0064](0064-follow-up-ledger.md) | after merge checks get a committed follow-up ledger and one keep, fix forward or simplify decision | accepted | 2026-12-04 |
 | [0065](0065-parallel-mode.md) | `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes | accepted; amended by 0068 | 2026-12-04 |
-| [0066](0066-coordinating-sessions.md) | In a batch of sessions, the session that started the others coordinates them and alone talks to the user | accepted | 2026-12-04 |
+| [0066](0066-coordinating-sessions.md) | In a batch of sessions, the session that started the others coordinates them and alone talks to the user | accepted; amended by 0069 | 2026-12-04 |
 | [0067](0067-lean-ship-per-plan-task.md) | Lean /ship measured per plan task, with split plan gating and a coordinating main session | accepted | 2026-12-05 |
 | [0068](0068-parallel-many-goals.md) | `/parallel` runs several goals per repository | accepted | 2026-12-06 |
+| [0069](0069-coordinator-playbook.md) | Coordinators brief on time, archive done children and integrate them into one branch | accepted | 2026-12-06 |
