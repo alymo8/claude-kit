@@ -211,6 +211,8 @@ def gate(event: dict, project: Path) -> int:
 
 
 def main() -> int:
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     try:
         raw = sys.stdin.read()
         try:

@@ -98,9 +98,7 @@ rules apply, with the handoff of `goal/<name>` written by the
    a run named `<name>` or `<name>-<n>` is live (a goal worktree or a
    branch-only run, step 10), stop with "a run of this goal is in progress:
    `/parallel continue <name>`", with that run's name. Otherwise add `-2`,
-   `-3`, ... while `<name>` is `goal`, `a`, `b` or `c` (their folders
-   would collide with another run's goal or lane worktrees), while
-   `goal/<name>` exists locally or on `origin`,
+   `-3`, ... while `goal/<name>` exists locally or on `origin`,
    `.worktrees/goal-<name>` or any `.worktrees/<name>-<lane>` exists, or a
    local branch `lane/<name>` (git cannot hold it beside `lane/<name>/a`)
    or `lane/<name>/<lane>` is left over. Run
