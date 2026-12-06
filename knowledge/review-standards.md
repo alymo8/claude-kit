@@ -1,7 +1,7 @@
 ---
 title: Review standards
 status: stable
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 sources: []
 ---
 
@@ -66,7 +66,13 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
   frozen check) after its own commit.
 - Wording trimmed to fit a size budget must stay true and keep its
   consequence clause (what happens after the last retry, who uses a path).
-- A script or hook that prints repository text (titles, criteria) calls
+- A script or hook that prints repository text (titles, criteria) or
+  event input (a teammate name) calls
   `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` first, as
-  `hooks/run.py` does: on Windows a piped cp1252 stdout otherwise raises on
-  `≥` or `→` and, inside a catch-all, drops every line.
+  `hooks/run.py` does, and the same on `sys.stderr` when it prints there:
+  on Windows a piped cp1252 stream otherwise raises on `≥` or `→` and,
+  inside a catch-all, drops every line (or turns a hook's exit 2 into 0).
+- When a command step reuses another step ("finish step 3", "as step 8
+  does"), check that guards the reused step gained (a live-run stop, a name
+  suffix, a log row) do not fire on the run being resumed; name the part to
+  skip.

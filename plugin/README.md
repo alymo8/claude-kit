@@ -49,7 +49,7 @@ blocks your work, except `task_gate.py`, which exits 2 during a live
 | PreCompact | `hooks/precompact_keep.py` | `CLAUDE_KIT_PRECOMPACT` | nothing | one instruction for the compaction summary (off with `CLAUDE_KIT_PRECOMPACT=0`) |
 | SessionEnd | `hooks/handoff_snapshot.py` | the tail of the session transcript (your last few prompts), `git` status, log and upstream, and the open PR's URL through `gh pr view` | creates `.claude/handoffs/<branch>.md` (with your last few prompts), or replaces only its State section; writes a `.gitignore` of `*` in `.claude/handoffs/` so handoffs stay out of git | nothing, except errors |
 | Stop | `scripts/spec-index.py` | the specs and plans under `$CLAUDE_PROJECT_DIR/docs/superpowers/` (else the current folder's) | `docs/superpowers/README.md`, only when its content changed and it carries the generated marker | nothing, except errors |
-| TaskCompleted | `hooks/task_gate.py` | the event's `teammate_name` and, only during a live `/parallel` run, the `## Checks` block of `.worktrees/goal/docs/coordination/LANES.md` under the project | appends one line per call to `.claude/gate-log/task-completed.jsonl` (live runs only) | when a check fails or the teammate's worktree is missing, the failing command and the tail of its output, and exits 2 so the task stays open; elsewhere nothing (exits 0) |
+| TaskCompleted | `hooks/task_gate.py` | the event's `teammate_name` and, only during a live `/parallel` run, the `## Checks` block of the `LANES.md` of the goal that teammate belongs to (teammate `<name>-<lane>`: `.worktrees/goal-<name>/docs/coordination/LANES.md`, found through its `goal/<name>` branch; a legacy run's `.worktrees/goal/docs/coordination/LANES.md`) under the project | appends one line per call to that goal's `.claude/gate-log/task-completed-<name>.jsonl`, or `task-completed.jsonl` for a legacy run or a teammate no goal claims (live runs only) | when a check fails, the teammate's worktree is missing or no live goal claims the teammate, the reason and the tail of a failing check's output, and exits 2 so the task stays open; elsewhere nothing (exits 0) |
 | UserPromptSubmit | `hooks/context_nudge.py` | the tail of the session transcript (token usage of the last API call) and `CLAUDE_KIT_NUDGE_AT`, `CLAUDE_KIT_NUDGE_STEP` | a small marker file, `<scratchpad>/claude-kit/nudge-level` in the session's scratchpad folder (else a `claude-kit-nudge-<session>` file in the system temp folder), holding the last threshold crossed | a one-sentence nudge to run `/handoff` and `/clear` when the context passes 300k tokens, then every further 100k; Claude gets a separate note that you have been told and that it should finish the current step |
 
 `hooks/run.py` runs the same hooks for Mistral Vibe, Codex and Cursor, which
@@ -78,8 +78,8 @@ hooks file and `AGENTS.md` line.
 
 `/parallel` (experimental, Claude Code with Agent Teams only) runs one goal
 as a coordinator session plus 2 or 3 teammates: it creates a `goal/<name>`
-branch and one `lane/<lane>` branch per lane in worktrees under
-`.worktrees/`, copies the coordination templates (`templates/coordination/`)
+branch in `.worktrees/goal-<name>` and one `lane/<name>/<lane>` branch per
+lane in `.worktrees/<name>-<lane>`, copies the coordination templates (`templates/coordination/`)
 into `docs/coordination/` on the goal branch and the lane-worker role
 (`templates/agents/lane-worker.md`) to the repo's untracked
 `.claude/agents/`, merges each verified item into the goal branch, and
@@ -87,7 +87,10 @@ releases it to `main` through `/ship`'s steps (push, pull request,
 squash-merge, clean-up). `scripts/token-report.py --parallel` reads your
 local Claude Code transcripts and prints one row per `/parallel` session:
 cost, teammate cost, your messages, your active minutes and the questions
-asked outside a "Waiting on you" block.
+asked outside a "Waiting on you" block. Several goals can run at once in
+one repository, each from its own coordinator session;
+`/parallel continue [<name>]` resumes one, and a run started before
+version 2.4.0 keeps its `.worktrees/goal` layout until it is released.
 
 ## Network
 

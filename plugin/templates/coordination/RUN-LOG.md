@@ -21,6 +21,12 @@ Checks after: `green`, or `red: <command>`.
 
 - <time> <what happened> - rule proposed: <the rule>
 
+## Sessions
+
+One line per coordinator session of the run.
+
+- <time> Session: <id>
+
 ## Results
 
 | Measure | Value |
