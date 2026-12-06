@@ -92,3 +92,17 @@ def test_non_zero_script_fallback_uses_sdd_under_ship():
     assert "non-zero" in part
     assert "`/ship`" in part and SDD in part
     assert "any other caller" in part
+
+
+def test_after_wave_red_suite_goes_to_a_fix_subagent_under_ship():
+    after = body().split("**After the wave:**", 1)[1]
+    part = _flat(after.split("4. **Final review.**", 1)[0])
+    for needle in (
+        "`/ship`",
+        "fix subagent",
+        "`Fixed: <sha>`",
+        "any other caller",
+        "does not read source or test files",
+        "superpowers:systematic-debugging",
+    ):
+        assert needle in part, needle

@@ -131,3 +131,23 @@ def test_check_1_exempts_after_merge_rows_through_the_ledger():
     assert "follow-up ledger entry" in check
     assert "until the follow-up ledger exists" not in check
     assert "`<row> → after merge, not checked by this plan`" in check
+
+
+def test_caller_can_cap_the_rounds():
+    body = " ".join(read("SKILL.md").split())
+    for needle in (
+        "at most D discovery rounds and at most V verification rounds",
+        "uses D and V in place of 3 and 2",
+        "A cap above 3 discovery or 2 verification rounds counts as 3 or 2",
+        "verification round V",
+    ):
+        assert needle in body, needle
+    assert "verification round 2" not in body
+    description = frontmatter(read("SKILL.md"))["description"]
+    assert "unless the caller sets lower caps" in description
+
+
+def test_round_caps_are_recorded_only_when_set():
+    body = " ".join(read("SKILL.md").split())
+    assert "- **Round caps:** D discovery, V verification (caller)" in body
+    assert "only when the caller set caps" in body

@@ -78,18 +78,23 @@ Things that cost time in past runs and are not obvious from the code.
 - Measure a tracked file's size with `git show HEAD:<path> | wc -c`, not
   `wc -c <path>`: the working copy is checked out with CRLF and reads a
   few hundred bytes larger than the stored LF file.
-- Since v1.6.0, `plugin/commands/ship.md` sits within 2 bytes of its
-  19,800-byte budget in `tests/test_ship_command.py`, which measures the
-  CRLF working copy (about 300 bytes more than the LF blob CI sees). An
-  edit that adds text there must trim nearby wording or raise the budget
-  (it must stay under the 20,000-byte hard limit), or move the text to
-  `plugin/references/ship-finish.md` or `plugin/references/eval-rows.md`.
+- `tests/test_ship_command.py` holds `plugin/commands/ship.md` below
+  19,798 bytes counted as a CRLF checkout (LF bytes plus one per line) on
+  every platform; since v2.3.0 it is about 18,400. Text that would push it
+  over moves to `plugin/references/ship-plan.md`, `ship-finish.md` or
+  `eval-rows.md` (20,000 bytes is the hard limit).
 - `claude plugin eval` refuses the git bundled with Git Bash (2.30). Put
   a newer git first on `PATH` for the run, e.g.
   `PATH="$HOME/scoop/apps/git/current/cmd:$PATH" claude plugin eval plugin
   --case "plan-gate-checks-first*" --no-publish --trust-plugin --scaffold
   --ablation none --output-dir <scratchpad>/eval`. That suite takes about
   4 minutes and $1.20 for its 6 runs.
+- An eval `type: regex` grader in a YAML single-quoted string needs `\\]`
+  for a literal backslash before `]` (`[/\\]`); `\]` leaves the class
+  open, the grader throws "Unterminated character class" on every run and
+  counts as a fail. Subagents copying a plan's case file have collapsed
+  `\\` to `\`: after writing one, compare its pattern lines with the plan
+  and compile each with `node -e "new RegExp(...)"`.
 - The eval agent obeys the rules text it is given. A coach line "Without
   Agent Teams, say nothing" silenced the coach eval, whose agent has no
   Agent Teams; name who stays silent instead ("Other agents lack Agent
@@ -141,6 +146,11 @@ Things that cost time in past runs and are not obvious from the code.
   `git worktree add <tmp>/claude-tasks/<branch-slug>/task-N
   -b feat/<slug>-task-N HEAD`, as `parallel-tasks` does, then
   `git merge --ff-only` it into the feature branch and remove it.
+- In Git Bash, take `<tmp>` from `cygpath -m "$TEMP"`. An empty `<tmp>`
+  (a failed `python -c` quoting the backslash in `tempfile`) makes
+  `git worktree add /claude-tasks/...` resolve under the Git install
+  (`Permission denied`) yet still create the `-task-N` branches: delete
+  them before retrying.
 - A frozen test that pins old behaviour blocks a review fix to that
   behaviour; check `**Frozen:**` tests before fixing, and report the fix as
   a follow-up if the spec keeps the old behaviour.

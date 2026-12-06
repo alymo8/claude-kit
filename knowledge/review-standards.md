@@ -1,7 +1,7 @@
 ---
 title: Review standards
 status: stable
-last_updated: 2026-12-04
+last_updated: 2026-12-05
 sources: []
 ---
 
@@ -9,6 +9,9 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
 
 ## Rules
 
+- When code picks "the last mentioned" item, check the dedupe keeps last
+  positions: `dict.fromkeys(names)` keeps first ones, so reversing it
+  tries items in first-mention order. Ask for a test that names A, B, A.
 - When a change starts running an existing parser on every file in a batch
   path, check that its `except` covers every error the parser raises on
   damaged input (for `zipfile`: `zlib.error`, `NotImplementedError`,

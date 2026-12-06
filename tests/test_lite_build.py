@@ -419,3 +419,9 @@ def test_lite_has_no_parallel_command_or_templates():
 def test_build_excludes_the_parallel_command():
     build = load_module(REPO / "scripts" / "build-lite.py", "kit_build_lite")
     assert "parallel" in build.EXCLUDED_COMMANDS
+
+
+def test_lite_ships_the_ship_plan_reference():
+    assert (LITE / "references" / "ship-plan.md").is_file()
+    ship = (LITE / "commands" / "ship.md").read_text(encoding="utf-8")
+    assert "references/ship-plan.md" in ship
