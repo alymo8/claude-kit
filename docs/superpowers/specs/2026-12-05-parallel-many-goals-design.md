@@ -1,6 +1,6 @@
 # Parallel mode, many goals: `/parallel` names each run's worktrees, branches and teammates after its goal
 
-- **Status:** draft
+- **Status:** approved
 - **Date:** 2026-12-05
 - **Frozen:** `tests/test_task_gate_goals.py`, `tests/test_parallel_many_goals.py`, `tests/test_task_gate_edges.py`, `tests/test_task_gate.py`, `tests/test_parallel_templates.py`
 
