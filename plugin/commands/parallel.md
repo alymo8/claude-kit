@@ -98,7 +98,9 @@ rules apply, with the handoff of `goal/<name>` written by the
    a run named `<name>` or `<name>-<n>` is live (a goal worktree or a
    branch-only run, step 10), stop with "a run of this goal is in progress:
    `/parallel continue <name>`", with that run's name. Otherwise add `-2`,
-   `-3`, ... while `goal/<name>` exists locally or on `origin`,
+   `-3`, ... while `<name>` is `goal`, `a`, `b` or `c` (their folders
+   would collide with another run's goal or lane worktrees), while
+   `goal/<name>` exists locally or on `origin`,
    `.worktrees/goal-<name>` or any `.worktrees/<name>-<lane>` exists, or a
    local branch `lane/<name>` (git cannot hold it beside `lane/<name>/a`)
    or `lane/<name>/<lane>` is left over. Run
@@ -231,7 +233,8 @@ rules apply, with the handoff of `goal/<name>` written by the
     Copy `${CLAUDE_PLUGIN_ROOT}/templates/agents/lane-worker.md` to
     `<repo-root>/.claude/agents/lane-worker.md` when it is missing (another
     run's release may have removed it), and add this session's `Session:`
-    row (on the path below that finishes step 3, step 3 adds it). Then read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
+    row (step 3 adds it when the first case below finishes step 3). Then
+    read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
     and the handoff of `goal/<name>` if one exists, and resume without
     asking the user what the goal is. Find where from the files:
     - No commit on the goal branch beyond `origin/main`: finish step 3 in
