@@ -11,8 +11,8 @@ current item, or idle.
 
 ## Common rules
 
-- Work only inside your worktree, `<repo-root>/.worktrees/<lane>`, running
-  git as `git -C <that path>`; merge `goal/<name>` before each item.
+- Work only inside your worktree, the `Worktree:` path in your lane section,
+  running git as `git -C <that path>`; merge `goal/<name>` before each item.
 - Write the test first; one verified commit per item:
   `<lane>: <item> - <one line>`.
 - Never push, merge your lane anywhere, open a pull request, or edit another
@@ -44,6 +44,7 @@ committed, and its STATUS file lists it with its evidence.
 
 ## Lane a: <name>
 
+- **Worktree:** <lane worktree>
 - **Owns:** `docs/coordination/STATUS-a.md`, <paths>
 - **Must not touch:** <the other lanes' paths>
 - **Items:**
@@ -51,6 +52,7 @@ committed, and its STATUS file lists it with its evidence.
 
 ## Lane b: <name>
 
+- **Worktree:** <lane worktree>
 - **Owns:** `docs/coordination/STATUS-b.md`, <paths>
 - **Must not touch:** <the other lanes' paths>
 - **Items:**
