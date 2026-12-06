@@ -2,7 +2,7 @@
 
 - **Status:** draft
 - **Date:** 2026-12-05
-- **Frozen:** `tests/test_task_gate_goals.py`, `tests/test_parallel_many_goals.py`, `tests/test_task_gate_edges.py`
+- **Frozen:** `tests/test_task_gate_goals.py`, `tests/test_parallel_many_goals.py`, `tests/test_task_gate_edges.py`, `tests/test_task_gate.py`, `tests/test_parallel_templates.py`
 
 ## Purpose
 
@@ -42,8 +42,9 @@ coordinator session, and runs started under the old layout still resume.
 - `plugin/hooks/task_gate.py` and its module docstring: find the goal a
   finished task belongs to, and one gate log per goal (Design, The done
   gate).
-- `plugin/templates/coordination/LANES.md`: the lane worktree path in "Common
-  rules" becomes `<lane worktree>` (Design, Templates).
+- `plugin/templates/coordination/LANES.md`: "Common rules" drops its
+  worktree path and each lane section gains a `Worktree:` line (Design,
+  Templates).
 - `plugin/templates/coordination/RUN-LOG.md`: a `## Sessions` section
   (Design, Templates).
 - `tests/test_task_gate_goals.py` (new) and `tests/test_parallel_many_goals.py`
@@ -57,6 +58,9 @@ coordinator session, and runs started under the old layout still resume.
   the `task_gate.py` row of the hooks table names the goal lookup and the
   per-goal log.
 - `plugin/.claude-plugin/plugin.json`: the next minor version.
+- `lite/`: rerun `python scripts/build-lite.py` and commit the result (the
+  version change only; `build-lite.py` copies the version into
+  `lite/.claude-plugin/plugin.json`).
 
 **Out:**
 
@@ -64,8 +68,9 @@ coordinator session, and runs started under the old layout still resume.
   each running the full checks share the machine, and a repo whose tests use
   a fixed database name may need one database per goal; renaming does not fix
   either. The coordinator only warns in one line (Design, The command).
-- `lite/`: `/parallel`, its templates and the hook are already excluded from
-  agent-kit-lite (`EXCLUDED_COMMANDS`); `build-lite.py --check` must still pass.
+- `/parallel` content in `lite/`: the command, its templates and the hook
+  stay excluded from agent-kit-lite (`EXCLUDED_COMMANDS`); only the version
+  change reaches `lite/` (Scope In).
 - A per-goal filter in `token-report.py --parallel`: it already prints one row
   per coordinator session with its session id, and the run's `RUN-LOG.md`
   names its own sessions (Design, Measuring).
@@ -73,8 +78,8 @@ coordinator session, and runs started under the old layout still resume.
   session).
 - Changes to the frozen files of the parallel-mode spec
   (`tests/test_task_gate.py`, `tests/test_parallel_templates.py`, the
-  `parallel-routing` and `parallel-coach` evals): they stay untouched and keep
-  passing, which is how the old layout is shown to still work.
+  `parallel-routing` and `parallel-coach` evals): they stay untouched, and the two test files keep
+  passing (row 3), which is how the old layout is shown to still work.
 
 ## Design
 
@@ -110,8 +115,11 @@ later step uses the names `<goal>`, `<lane worktree>`, `<lane branch>`,
 ### The command
 
 - **Step 2 (pre-flight).** Remove the "a run is in progress" stop.
-- **Step 3 (goal branch).** The name rule
-  gains collisions: add `-2`, `-3`, ... while `goal/<name>` exists locally or
+- **Step 3 (goal branch).** When the base `<name>` (before any `-2`) is a
+  live run (a goal worktree or a branch-only run, as step 10 defines them),
+  stop with "a run of this goal is in progress: `/parallel continue <name>`",
+  as step 2 does today for the single run. Otherwise the name rule gains
+  collisions, for leftovers that are not live runs: add `-2`, `-3`, ... while `goal/<name>` exists locally or
   on `origin`, `.worktrees/goal-<name>` exists, any `.worktrees/<name>-<lane>`
   for `a`, `b`, `c` exists, a local branch `lane/<name>` exists (git cannot
   hold both `lane/<name>` and `lane/<name>/a`), or a local branch
@@ -129,19 +137,30 @@ later step uses the names `<goal>`, `<lane worktree>`, `<lane branch>`,
 - **Step 7 (spawn).** `git worktree add <lane worktree> -b <lane branch> goal/<name>`;
   each teammate is named exactly `<teammate>`; the spawn prompt names the
   absolute `<lane worktree>`.
-- **Step 8 (run loop).** The early-warning log is `<gate log>`. Lane commands
+- **Step 8 (run loop).** The early-warning log is `<gate log>`; the
+  coordinator also reads new lines of `task-completed.jsonl` with
+  `"goal": null`, where rule 5 logs a teammate no goal claims (a misnamed lane
+  of its own would show there). Lane commands
   run as `git -C <lane worktree> ...`.
 - **Step 10 (continue).** Arguments: `continue [<name>] [checks: ...]`; a
   token after `continue` that does not start with `checks:` is the name.
   The **runs** are each goal worktree (as defined in Run names; the legacy
   one's name is its branch's `<name>`) plus each local `goal/<name>` branch
   checked out in no worktree (a **branch-only run**).
-  - Re-adding a branch-only run: when no `.worktrees/goal` exists and local
-    legacy lane branches exist (`lane/a`, `lane/b` or `lane/c`), re-add it as
-    the legacy `.worktrees/goal`, so its lane work is kept; otherwise as
-    `.worktrees/goal-<name>`. When two or more branch-only runs exist and
-    legacy lane branches exist, stop with "cannot tell which run owns
-    `lane/a`..." and list the runs, since only one legacy run can own them.
+  - A branch-only run's layout comes from its own goal branch: it is
+    **legacy** when that branch's `docs/coordination/LANES.md` "Common rules"
+    still holds the old template's literal `.worktrees/<lane>` (new runs'
+    "Common rules" have no path; see Templates) and no local
+    `lane/<name>/*` branch exists; otherwise goal-scoped. Read the file with
+    `git show goal/<name>:docs/coordination/LANES.md`; when
+    `docs/coordination/LANES.md` is absent (a run past step 11's archive
+    commit), read the newest `docs/coordination/archive/*-<name>/LANES.md` on
+    that branch for the same test; a branch with neither is goal-scoped. Re-add a legacy run as `.worktrees/goal` (its
+    `lane/<lane>` branches keep its lane work) and a goal-scoped one as
+    `.worktrees/goal-<name>`. When two or more branch-only runs read as
+    legacy, or one does while `.worktrees/goal` exists, stop with "cannot
+    tell which run owns `lane/a`..." and list the runs, since only one
+    legacy run can own them.
   - With a name: the run of that name, re-added as above if branch-only; no
     such run: stop with "no run named `<name>`" and list the runs.
   - Without a name: exactly one run: resume it (re-added as above if
@@ -165,12 +184,22 @@ later step uses the names `<goal>`, `<lane worktree>`, `<lane branch>`,
   `token-report.py --parallel`), and commits it with the step's next commit.
 - **Step 12 (report).** The cost and owner figures are the sum of the
   `token-report.py --parallel` rows whose `id` is one of this run's
-  `Session:` entries, not the sum of all rows (Measuring). That sum, not the
+  `Session:` entries, not the sum of all rows (Measuring). A run whose
+  `## Sessions` was added at a `continue` (a legacy run) also sums the
+  `/parallel` sessions of the repo whose span starts before its first
+  `Session:` row and overlaps the run's span (the old one-run-per-repo
+  rule, valid because a legacy run was the repo's only run), leaving out any
+  session id listed as a `Session:` row of another run's `RUN-LOG.md` (live
+  or archived on `origin/main`), and step 12
+  says so in one line. That sum, not the
   results table filled at step 11, is the run's cost; step 12 only reports it
   (the goal branch is merged and gone by then) and says in its message when
   it differs from the archived table.
-- **Stop list.** "a run is in progress" is removed; "no run named `<name>`"
-  and "cannot tell which run owns `lane/a`..." are added.
+- **Stop list.** "a run is in progress" (step 2) is replaced by "a run of
+  this goal is in progress: `/parallel continue <name>`" (step 3); added are
+  "no run named `<name>`", "`/parallel continue` with no name finds several
+  runs: list each as `/parallel continue <name>`" and "cannot tell which run
+  owns `lane/a`..." (all step 10).
 
 ### The done gate
 
@@ -194,7 +223,8 @@ run:
    teammate `goal` refused, log `task-completed.jsonl`).
 5. Otherwise (live goals exist but none matches): print
    `No goal for teammate '<teammate_name>'; live goals: <names>` on stderr,
-   exit 2, and log to `task-completed.jsonl` with `"goal": ""`. This keeps today's behaviour for
+   exit 2, and log to `task-completed.jsonl` with `"goal": null` (legacy-run
+   lines carry `"goal": ""`, so the two are told apart). This keeps today's behaviour for
    an unknown teammate during a run.
 
 A goal-scoped match whose lane worktree is missing prints the existing "No
@@ -209,9 +239,10 @@ goal lookup goes in new helper functions.
 ### Templates
 
 `LANES.md` "Common rules" reads
-`Work only inside your worktree, <lane worktree>, running git as git -C <that path>`,
-and the coordinator writes the absolute path per lane at step 6 (it already
-fills each lane section). The `lane-worker.md` role is unchanged: it already
+`Work only inside your worktree, the Worktree: path in your lane section, running git as git -C <that path>`,
+with no path of its own, and each lane section gains a
+`Worktree: <lane worktree>` line that the coordinator fills with the
+absolute path at step 6 (it already fills each lane section). The `lane-worker.md` role is unchanged: it already
 takes its worktree path and `goal/<name>` from the spawn prompt. Existing
 `LANES.md` files of legacy runs are not rewritten.
 
@@ -247,8 +278,7 @@ use the next free number in the file, the index, this spec's Scope and row
   goal from a separate clone": a clone needs its own dependencies and disk
   and is easy to get wrong, and the change is local to one command, one hook
   and one template. (User's pick, 2026-12-05.)
-- **No per-goal coordination folder.** The other session's proposal put
-  coordination files in `docs/coordination/<name>/`. Each goal has its own
+- **No per-goal coordination folder.** An alternative put coordination files in `docs/coordination/<name>/`. Each goal has its own
   branch and worktree, so `docs/coordination/` never collides between runs,
   and the release already archives into `archive/<date>-<name>/`. Only the
   hook needed to read the right worktree. (My call.)
@@ -291,7 +321,7 @@ use the next free number in the file, the index, this spec's Scope and row
 
 | # | Criterion | Check | Command | Pass | When |
 |---|---|---|---|---|---|
-| 1 | With live goals `alpha` and `beta-x` (hyphenated) and lane worktrees `.worktrees/alpha-a` and `.worktrees/beta-x-b`: teammate `alpha-a` runs only `alpha`'s checks, in `.worktrees/alpha-a`, logged in `task-completed-alpha.jsonl` with `"goal": "alpha"`; teammate `beta-x-b` runs only `beta-x`'s checks in its worktree and logs to `task-completed-beta-x.jsonl`; a failing check in one goal does not affect the other; a goal whose `LANES.md` has no commands is not live; with only goal-scoped goals live, teammate `gamma-a` with no `goal-gamma` exits 2 with "No goal for teammate"; a goal-scoped match with no lane worktree exits 2 with "No worktree at"; with only the legacy `.worktrees/goal` live, teammate `a` behaves as before and logs to `task-completed.jsonl` with `"goal": ""`; with both legacy and goal-scoped runs live, each teammate reaches its own run; a lane worktree `.worktrees/goal-x-a` on branch `lane/goal-x/a` holding a filled `LANES.md` is not a live goal, and teammate `goal-x-a` of live goal `goal-x` reaches it; a `.worktrees/goal-y` on a non-goal branch is not live; no live goal exits 0 with no log | test | `pytest tests/test_task_gate_goals.py` | exit 0 | before merge |
-| 2 | `parallel.md` has the run-names table with both layouts; has no "a run is in progress" stop; uses `.worktrees/goal-<name>`, `lane/<name>/<lane>` and `<name>-<lane>`; its argument hint and step 10 accept `continue [<name>]` and list the runs when there are several; step 10 re-adds a branch-only run as `.worktrees/goal` when legacy `lane/<lane>` branches exist; goal worktrees are identified by their `goal/<name>` branch; `RUN-LOG.md` has a `## Sessions` section and stays within its 40-line cap; step 3 and step 10 log a `Session:` row there with the first 8 characters of `${CLAUDE_SESSION_ID}`; step 12 sums the `token-report.py --parallel` rows of this run's `Session:` ids; step 11 removes `lane-worker.md` only when no other run (goal worktree or branch-only run) remains; step 10 copies `lane-worker.md` back when it is missing; step 3 warns about shared CPU, memory and test databases when another goal is live; `LANES.md` "Common rules" names `<lane worktree>` | test | `pytest tests/test_parallel_many_goals.py` | exit 0 | before merge |
+| 1 | With live goals `alpha` and `beta-x` (hyphenated) and lane worktrees `.worktrees/alpha-a` and `.worktrees/beta-x-b`: teammate `alpha-a` runs only `alpha`'s checks, in `.worktrees/alpha-a`, logged in `task-completed-alpha.jsonl` with `"goal": "alpha"`; teammate `beta-x-b` runs only `beta-x`'s checks in its worktree and logs to `task-completed-beta-x.jsonl`; a failing check in one goal does not affect the other; a goal whose `LANES.md` has no commands is not live; with only goal-scoped goals live, teammate `gamma-a` with no `goal-gamma` exits 2 with "No goal for teammate" and logs `"goal": null`; a goal-scoped match with no lane worktree exits 2 with "No worktree at"; with only the legacy `.worktrees/goal` live, teammate `a` behaves as before and logs to `task-completed.jsonl` with `"goal": ""`; with both legacy and goal-scoped runs live, each teammate reaches its own run; a lane worktree `.worktrees/goal-x-a` on branch `lane/goal-x/a` holding a filled `LANES.md` is not a live goal, and teammate `goal-x-a` of live goal `goal-x` reaches it; a `.worktrees/goal-y` on a non-goal branch is not live; no live goal exits 0 with no log | test | `pytest tests/test_task_gate_goals.py` | exit 0 | before merge |
+| 2 | `parallel.md` has the run-names table with both layouts; has no "a run is in progress" stop; uses `.worktrees/goal-<name>`, `lane/<name>/<lane>` and `<name>-<lane>`; its argument hint and step 10 accept `continue [<name>]` and list the runs when there are several; step 10 re-adds a branch-only run that reads as legacy as `.worktrees/goal`, and a goal-scoped one as `.worktrees/goal-<name>`; goal worktrees are identified by their `goal/<name>` branch; `RUN-LOG.md` has a `## Sessions` section and stays within its 40-line cap; step 3 and step 10 log a `Session:` row there with the first 8 characters of `${CLAUDE_SESSION_ID}`; step 12 sums the `token-report.py --parallel` rows of this run's `Session:` ids; step 11 removes `lane-worker.md` only when no other run (goal worktree or branch-only run) remains; step 10 copies `lane-worker.md` back when it is missing; step 3 stops with "a run of this goal is in progress" when the base name is a live run; the Stops section lists that stop, "no run named", the several-runs listing and "cannot tell"; step 3 warns about shared CPU, memory and test databases when another goal is live; `LANES.md` "Common rules" names no worktree path and each lane section has a `Worktree:` line; step 10 decides a branch-only run's layout from its own `LANES.md` (old literal `.worktrees/<lane>` and no `lane/<name>/*` branch: legacy) and stops "cannot tell" only when two legacy candidates exist; step 12 also sums the overlapping pre-`Session:` sessions for a legacy run | test | `pytest tests/test_parallel_many_goals.py` | exit 0 | before merge |
 | 3 | The parallel-mode spec's frozen tests still pass unchanged; ADR 0068 and its index row exist and 0065's row says "amended by 0068"; the follow-up file carries the overlap sentence; this spec lints clean; the lite build is current; full suite and lint pass | test | `pytest tests/test_task_gate.py tests/test_task_gate_edges.py tests/test_parallel_templates.py`, `ls knowledge/decisions/0068-parallel-many-goals.md`, `grep -c "amended by 0068" knowledge/decisions/README.md`, `grep -c "did not overlap another goal" docs/superpowers/followups/2026-12-04-parallel-mode-7.md`, `python plugin/scripts/spec-lint.py docs/superpowers/specs/2026-12-05-parallel-many-goals-design.md`, `python scripts/build-lite.py --check`, `pytest`, `ruff check plugin tests scripts` and `ruff format --check plugin tests scripts` | all exit 0, each `grep` prints at least `1` | before merge |
 | 4 | Two `/parallel` coordinator sessions in one repo, each with its own goal and at least one lane, run at the same time: each lane's finished task is gated by its own goal's checks (its line in its own `task-completed-<name>.jsonl`), neither run touches the other's worktrees or branches, and releasing the first keeps `.claude/agents/lane-worker.md` for the second | manual | each goal's `.claude/gate-log/task-completed-<name>.jsonl`, `git worktree list` and `git branch --list "lane/*"` after the first release | each log holds only its goal's teammates; after the first release the second run's worktrees, branches and `lane-worker.md` remain | after merge: after 1 /parallel run with two goals |
