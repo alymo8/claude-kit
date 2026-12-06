@@ -4,9 +4,12 @@ Things that cost time in past runs and are not obvious from the code.
 
 ## Tests and lint
 
-- The full `pytest` run takes 10 to 17 minutes, past the Bash tool's
-  600-second limit: run it with `run_in_background: true` and wait for the
-  completion notice. Tell subagents the same.
+- The serial full `pytest` run takes 15 to 18 minutes on Windows, past the
+  Bash tool's 600-second limit: run it with `run_in_background: true` and
+  wait for the completion notice. In a `/ship` worktree with
+  `pytest-xdist` installed, `pytest -n auto -o addopts="" -q` takes about
+  5 minutes and fits in the foreground; never use `-n auto` in the main
+  checkout (see Main checkout). Tell subagents the same.
 - The root `.gitignore` ignores every top-level path (`/*`) and lists the
   kept ones (`!/CLAUDE.md`, ...). A new top-level file such as
   `.gitattributes` stays untracked until you add a `!/<file>` line.
@@ -20,8 +23,6 @@ Things that cost time in past runs and are not obvious from the code.
 - `pyproject.toml` already sets `addopts = "-q"`, so `pytest -q` runs at
   `-qq` and prints no summary line. Run plain `pytest` (or
   `pytest -o addopts=""`) when you need the pass count.
-- The full suite takes 15 to 18 minutes on Windows: run it with
-  `run_in_background` and keep working; targeted files run in seconds.
 - Test code written in a plan is copied verbatim into `tests/`, so it must
   fit ruff's 88-character line limit; a longer line fails
   `ruff format --check plugin tests`. `ruff format` never splits a long
@@ -310,7 +311,8 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   `tracked_files()` in `tests/test_install_vibe.py` does.
 - Several sessions running the full suite at once share the machine's
   cores: the serial suite takes about 5 minutes alone and over 11 with two
-  other runs going.
+  other runs going. With three going at once, one run can die silently
+  partway (exit 127, no failure printed): rerun it alone before trusting it.
 
 - The spec-index hook rewrites `docs/superpowers/README.md` in the main
   checkout with LF endings, which shows as modified and makes
