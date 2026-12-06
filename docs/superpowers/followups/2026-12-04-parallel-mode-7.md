@@ -8,6 +8,8 @@
 - **Trigger:** after 1 /ship run (spec: "after 1 /parallel run"; a `/parallel` release adds a plan, so it counts; check that the run was a `/parallel` one)
 - **Status:** open
 
+Measure a run that did not overlap another goal's run in the same repo; with overlapping runs, sum only the rows whose `id` is one of that run's `Session:` entries in its archived `RUN-LOG.md`.
+
 ## Evidence
 
 ## Decision
