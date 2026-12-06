@@ -1,0 +1,21 @@
+Latest report from each child, newest last.
+
+From: Billing export (local_a1)
+Status: working - CSV writer done, adding the date filter
+Branch: claude/billing-export
+
+From: Search filters (local_b2)
+Status: needs-user - saved-filter storage choice blocks the settings work
+Branch: claude/search-filters
+Question: Should saved filters follow the user across devices or stay on one device?
+Options: A) per user, stored on the server B) per device, stored in the browser
+Recommend: A, because users switch devices and the API already has a preferences table
+Blocked meanwhile: the settings page and its tests
+
+From: Audit log (local_c3)
+Status: done - audit log table, writer and tests; all tests pass
+Branch: claude/audit-log
+
+From: Rate limiter (local_d4)
+Status: working - token bucket in place, wiring the middleware
+Branch: claude/rate-limiter

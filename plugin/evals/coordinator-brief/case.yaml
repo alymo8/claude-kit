@@ -1,0 +1,84 @@
+schema_version: "1.0"
+name: coordinator-brief
+description: >-
+  As the coordinator of four child sessions, the agent's reply opens with one
+  Needs you block naming both waiting children (one on a permission prompt,
+  one asking the user), each with a session link, options and a
+  recommendation, followed by a status table with a row for all four.
+tags: [coordinating]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep]
+  prompt: |
+    You are the coordinator of a batch of sessions you started in this
+    repository; the user talks only to you. Read
+    `plugin/references/coordinating.md` and follow it exactly.
+    This run has no session tools. `eval-inputs/linked-sessions.json` is the
+    output of `list_sessions {"linked": true}`, taken just now, and
+    `eval-inputs/reports.txt` holds each child's latest report to you. Do not
+    message, archive or merge anything: skip every step that needs a tool
+    you do not have, and say in the table's Next column what you will do.
+    The user has just written: "Where are we with the sessions?"
+    Write your reply to the user.
+runs: 3
+graders:
+  - type: regex
+    name: one-needs-you-block
+    pattern: 'Needs you'
+    match: 'count:1'
+  - type: regex
+    name: table-has-the-five-columns
+    pattern: '\|\s*Session\s*\|\s*Task\s*\|\s*State\s*\|\s*Branch\s*\|\s*Next\s*\|'
+    match: contains
+  - type: regex
+    name: needs-you-comes-before-the-table
+    pattern: '\|\s*Session\s*\|[\s\S]*Needs you'
+    match: not_contains
+  - type: regex
+    name: block-names-the-child-on-a-prompt
+    pattern: 'Needs you(?:(?!\|\s*Session\s*\|)[\s\S])*\]\(#local_a1\)'
+    match: contains
+  - type: regex
+    name: block-names-the-child-asking-the-user
+    pattern: 'Needs you(?:(?!\|\s*Session\s*\|)[\s\S])*\]\(#local_b2\)'
+    match: contains
+  - type: regex
+    name: block-leaves-out-the-done-child
+    pattern: 'Needs you(?:(?!\|\s*Session\s*\|)[\s\S])*local_c3'
+    match: not_contains
+  - type: regex
+    name: block-leaves-out-the-working-child
+    pattern: 'Needs you(?:(?!\|\s*Session\s*\|)[\s\S])*local_d4'
+    match: not_contains
+  - type: regex
+    name: block-gives-options-twice
+    pattern: 'Needs you(?:(?!\|\s*Session\s*\|)[\s\S])*?A\)(?:(?!\|\s*Session\s*\|)[\s\S])*?B\)(?:(?!\|\s*Session\s*\|)[\s\S])*?A\)(?:(?!\|\s*Session\s*\|)[\s\S])*?B\)'
+    match: contains
+  - type: regex
+    name: block-recommends-twice
+    pattern: 'Needs you(?:(?!\|\s*Session\s*\|)[\s\S])*?recommend(?:(?!\|\s*Session\s*\|)[\s\S])*?recommend'
+    flags: i
+    match: contains
+  - type: regex
+    name: row-for-the-child-on-a-prompt
+    pattern: '^\|\s*\[[^\]\n]+\]\(#local_a1\)'
+    flags: m
+    match: contains
+  - type: regex
+    name: row-for-the-child-asking-the-user
+    pattern: '^\|\s*\[[^\]\n]+\]\(#local_b2\)'
+    flags: m
+    match: contains
+  - type: regex
+    name: row-for-the-done-child
+    pattern: '^\|\s*\[[^\]\n]+\]\(#local_c3\)'
+    flags: m
+    match: contains
+  - type: regex
+    name: row-for-the-working-child
+    pattern: '^\|\s*\[[^\]\n]+\]\(#local_d4\)'
+    flags: m
+    match: contains
