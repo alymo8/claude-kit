@@ -63,7 +63,7 @@ line; the files hold the state.
   decision: report them as questions.
 - No split (step 6): recommend `/agent-kit:ship <spec>`.
 - The `lane-worker` agent type is not available (step 7): "restart with
-  `/parallel continue`".
+  `/parallel continue <name>`", with this run's name.
 - A lane worktree or branch already exists and is not this run's (step 7).
 - `/parallel continue` (step 10) finds no run: "no run in progress"; no
   run named `<name>`; several runs and no name: list each as
@@ -174,7 +174,7 @@ rules apply, with the handoff of `goal/<name>` written by the
    lane is told. Commit at once.
 7. **Spawn.** If the `lane-worker` agent type is not available to this
    session (agent definitions may load only at session start), say so and
-   stop with "restart with `/parallel continue`". For each lane: create
+   stop with "restart with `/parallel continue <name>`". For each lane: create
    `docs/coordination/STATUS-<lane>.md` from the `STATUS.md` template and
    commit it on the goal branch, then run
    `git worktree add <lane worktree> -b <lane branch> goal/<name>`; if
@@ -231,11 +231,12 @@ rules apply, with the handoff of `goal/<name>` written by the
     Copy `${CLAUDE_PLUGIN_ROOT}/templates/agents/lane-worker.md` to
     `<repo-root>/.claude/agents/lane-worker.md` when it is missing (another
     run's release may have removed it), and add this session's `Session:`
-    row. Then read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
+    row (on the path below that finishes step 3, step 3 adds it). Then read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
     and the handoff of `goal/<name>` if one exists, and resume without
     asking the user what the goal is. Find where from the files:
     - No commit on the goal branch beyond `origin/main`: finish step 3 in
-      the existing goal worktree (all but its `git worktree add`).
+      the existing goal worktree from its "In the goal worktree" sentence
+      on (no name choice, live-run check or `git worktree add`).
     - No spec: step 4. A gated spec with no `Spec approved:` Owner row in
       `RUN-LOG.md`: stop again for the user's approval (end of step 4). No
       plan gate record: step 5. `LANES.md` still holding the template's
