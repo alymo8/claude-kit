@@ -36,10 +36,12 @@ in progress, done (with PR or ADR).
 
 ## 4. Goal layer for 10x work
 
-- **Status:** first slice built: parallel mode
-  ([spec](../superpowers/specs/2026-12-04-parallel-mode-design.md),
+- **Status:** first slice shipped: parallel mode (#93, ADR 0065, v2.2.0;
+  [spec](../superpowers/specs/2026-12-04-parallel-mode-design.md),
   [pilot note](learning/2026-12-04-parallel-mode-pilot.md)); the rest not
-  started
+  started. Decided 2026-12-05: pilot first. The first real `/parallel` run
+  in a project repo (closing parallel mode's row 7) comes before any goal
+  layer design
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Goals above specs (`docs/goals/<goal>.md`), a product-level check suite,
   an orchestrator that turns a goal into a graph of specs and ships them,
@@ -64,7 +66,9 @@ in progress, done (with PR or ADR).
 
 ## 7. Marketing machine pilot
 
-- **Status:** spec approved in its own private repo; `/ship` next there
+- **Status:** build shipped in its own private repo; the manual two-week
+  run starts 2026-12-21 (its prerequisites shipped in the product repo).
+  No longer a `/parallel` pilot candidate: what is left is manual
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Repo + landing page + brief → ICP, positioning, channel plan with metrics
   and decision dates, first assets; a manual run for one product app, then
@@ -72,9 +76,9 @@ in progress, done (with PR or ADR).
 
 ## 8. Parallel mode (`/parallel`)
 
-- **Status:** in progress: spec approved and gated 2026-12-04
-  (`docs/superpowers/specs/2026-12-04-parallel-mode-design.md`, on branch
-  `feat/parallel-mode`); `/ship` next
+- **Status:** done (#93, ADR 0065, v2.2.0); coordinator rule ADR 0066;
+  row 7 checked after the first `/parallel` run
+  ([follow-up](../superpowers/followups/2026-12-04-parallel-mode-7.md))
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
   (entry 4) and a hand-run pilot on a private project repo (2026-12-03 to
   2026-12-04)
