@@ -42,6 +42,7 @@ OPEN_LITE = "<!-- lite-only (agent-kit-lite only; agent-kit ignores this block)"
 REF_RE = re.compile(r"references/([\w.-]+\.md)")
 # Split so the bare conventions-path check in test_publish.py skips this line.
 CONV_RE = re.compile(r"(?<![\w./-])" + "conventions" + "/")
+RULES_REF_RE = re.compile(r"(?<![\w./-])references/")
 EXCLUDED_COMMANDS = (
     "ship-many",
     "new-project",
@@ -176,7 +177,8 @@ def override_description(text: str, value: str, path: str) -> str:
 
 
 def rules_skill(rules_text: str) -> str:
-    return RULES_FRONTMATTER + CONV_RE.sub("../../conventions/", rules_text)
+    text = CONV_RE.sub("../../conventions/", rules_text)
+    return RULES_FRONTMATTER + RULES_REF_RE.sub("../../references/", text)
 
 
 def transform(source: str, rel: str, text: str) -> str:

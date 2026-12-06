@@ -47,8 +47,15 @@ def ref_exists(cwd: Path | str, ref: str) -> bool:
     return git(cwd, "rev-parse", "-q", "--verify", ref).returncode == 0
 
 
+class RemoteError(Exception):
+    pass
+
+
 def remote_has(cwd: Path | str, branch: str) -> bool:
-    return bool(git(cwd, "ls-remote", "--heads", "origin", branch).stdout.strip())
+    listed = git(cwd, "ls-remote", "--heads", "origin", branch)
+    if listed.returncode:
+        raise RemoteError(f"git ls-remote failed: {listed.stderr.strip()}")
+    return bool(listed.stdout.strip())
 
 
 def cmd_start(args: argparse.Namespace) -> int:
@@ -78,7 +85,10 @@ def cmd_start(args: argparse.Namespace) -> int:
     if not args.no_push:
         pushed = git(tree, "push", "-q", "-u", "origin", branch)
         if pushed.returncode:
-            err(f"git push failed: {pushed.stderr.strip()}")
+            err(
+                f"git push failed: {pushed.stderr.strip()}\n"
+                f"finish with: git -C {tree} push -u origin {branch}"
+            )
             return 1
     print(f"started {branch} {tree}")
     return 0
@@ -103,8 +113,17 @@ def cmd_merge(args: argparse.Namespace) -> int:
         err(f"branch not found, locally or on origin: {args.branch}")
         return 1
     if git(tree, "merge-base", "--is-ancestor", ref, "HEAD").returncode == 0:
+        if not args.no_push:
+            pushed = git(tree, "push", "-q", "-u", "origin", branch)
+            if pushed.returncode:
+                err(f"git push failed: {pushed.stderr.strip()}")
+                return 1
         print(f"already merged {args.branch}")
         return 0
+    dirty = git(tree, "status", "--porcelain", "--untracked-files=no")
+    if dirty.returncode or dirty.stdout.strip():
+        err(f"uncommitted changes in {tree}: commit or stash them first")
+        return 1
     pre = git(tree, "rev-parse", "HEAD").stdout.strip()
     merged = git(tree, "merge", "--no-ff", "-m", f"integrate: {args.branch}", ref)
     if merged.returncode:
@@ -165,14 +184,15 @@ def cmd_verify_clean(args: argparse.Namespace) -> int:
     repo = Path(args.repo).resolve()
     left: list[str] = []
     if args.worktree:
-        wanted = os.path.normcase(os.path.abspath(args.worktree))
+        path = os.path.join(str(repo), args.worktree)  # absolute P wins
+        wanted = os.path.normcase(os.path.abspath(path))
         listed = git(repo, "worktree", "list", "--porcelain").stdout.splitlines()
         known = {
             os.path.normcase(os.path.abspath(line[len("worktree ") :]))
             for line in listed
             if line.startswith("worktree ")
         }
-        if wanted in known or os.path.exists(args.worktree):
+        if wanted in known or os.path.exists(path):
             left.append(f"worktree: {args.worktree}")
     if ref_exists(repo, f"refs/heads/{args.branch}"):
         left.append(f"local branch: {args.branch}")
@@ -216,7 +236,11 @@ def main(argv: list[str] | None = None) -> int:
     verify.set_defaults(func=cmd_verify_clean)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except RemoteError as exc:
+        err(str(exc))
+        return 1
 
 
 if __name__ == "__main__":

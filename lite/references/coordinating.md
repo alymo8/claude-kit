@@ -196,7 +196,8 @@ replacing a per-session ask.
 When every child is merged, archived and verified:
 
 1. Bring the integration branch up to date: note its tip, then
-   `git merge origin/main` in its worktree (never rebase), run the checks,
+   `git fetch origin` then `git merge origin/main` in its worktree (never
+   rebase), run the checks,
    push. A conflict that is only mechanical you resolve yourself: fix the
    files, `git add` them, `git commit --no-edit` (keep git's default merge
    message, never an `integrate:` one), run the checks, and push only if

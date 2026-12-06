@@ -135,7 +135,7 @@ cleans up only when I ask. The README describes both.
 - **Remote Control:** on for main and coordinator sessions; off right after
   starting each separate session, where the agent can (desktop app: set it
   off for the new session's id; not teammates or headless runs).
-- **Playbook:** follow `references/coordinating.md`: a status table and
+- **Playbook:** follow `../../references/coordinating.md`: a status table and
   Needs-you briefs in each update; stay idle to hear children; without
   asking, archive done ones, verify clean-up and merge them into one
   integration branch; I merge its PR.
