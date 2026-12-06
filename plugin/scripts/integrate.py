@@ -55,7 +55,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     if not NAME_RE.fullmatch(args.name):
         err(f"invalid --name: {args.name}")
         return 1
-    repo = Path(args.repo)
+    repo = Path(args.repo).resolve()
     branch = f"integration/{args.name}"
     tree = worktree_of(repo, args.name)
     fetched = git(repo, "fetch", "-q", "origin")
@@ -85,7 +85,7 @@ def cmd_start(args: argparse.Namespace) -> int:
 
 
 def cmd_merge(args: argparse.Namespace) -> int:
-    repo = Path(args.repo)
+    repo = Path(args.repo).resolve()
     branch = f"integration/{args.name}"
     tree = worktree_of(repo, args.name)
     if not tree.is_dir():
@@ -141,7 +141,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    tree = worktree_of(Path(args.repo), args.name)
+    tree = worktree_of(Path(args.repo).resolve(), args.name)
     log = git(
         tree,
         "log",
@@ -162,7 +162,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_verify_clean(args: argparse.Namespace) -> int:
-    repo = Path(args.repo)
+    repo = Path(args.repo).resolve()
     left: list[str] = []
     if args.worktree:
         wanted = os.path.normcase(os.path.abspath(args.worktree))
@@ -187,6 +187,7 @@ def cmd_verify_clean(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--repo", default=".")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
