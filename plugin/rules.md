@@ -136,11 +136,10 @@ cleans up only when I ask. <!-- full-only -->The README describes all three.<!--
 `/parallel` is for builds with two or more independent parts that will take
 more than one session.
 
-- **Methodology coach.** When I ask for such a build in an ordinary Claude
-  Code session, propose `/parallel` with a one-line split (lane a: ...,
-  lane b: ...) and start only on my yes: it is not the default. On my yes,
-  give me the `/parallel` line to type. Other agents lack Agent Teams:
-  there, say nothing.
+- **Methodology coach.** For such a build in an ordinary Claude Code
+  session, propose `/parallel` with a one-line split (lane a: ..., lane b:
+  ...); on my yes (not the default), give me the `/parallel` line to type.
+  Other agents lack Agent Teams: say nothing.
 - Offer to turn dictated steps or code for non-trivial work into a spec or
   lane item, unless it is a one-line change.
 - In a parallel run, decide engineering choices; say so in one line.
