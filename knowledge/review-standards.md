@@ -76,3 +76,6 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
   does"), check that guards the reused step gained (a live-run stop, a name
   suffix, a log row) do not fire on the run being resumed; name the part to
   skip.
+- A script that discards work in a worktree (`git reset --hard`,
+  `checkout --`, `clean`) first refuses when that worktree holds
+  uncommitted changes it did not make.
