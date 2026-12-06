@@ -3,7 +3,7 @@
 Usage: python scripts/build-lite.py [--check]
 
 Copies an allowlist of plugin/ (the conventions, ten skills, three commands and
-the references they name) into lite/, applies the full-only and lite-only
+the references they and the rules name) into lite/, applies the full-only and lite-only
 comment blocks the sources carry, rewrites agent-kit: skill names to
 agent-kit-lite:, swaps three descriptions, and generates the manifest, README,
 licence, icon and the workspace-rules skill. It refuses output that breaks the
@@ -270,6 +270,13 @@ def build(root: Path, dest: Path) -> list[str]:
         if text is not None:
             texts[out_rel] = text
 
+    rel = "skills/workspace-rules/SKILL.md"
+    data = _read(root, "plugin/rules.md", problems)
+    if data is not None:
+        text = _text("plugin/rules.md", rel, data, problems)
+        if text is not None:
+            texts[rel] = rules_skill(text)
+
     seen: dict[str, str] = {"spec-lint-checks.md": "build-lite.py"}
     queue = ["spec-lint-checks.md"]
     for rel in sorted(texts):
@@ -318,12 +325,6 @@ def build(root: Path, dest: Path) -> list[str]:
     data = _read(root, "scripts/lite-icon.png", problems)
     if data is not None:
         blobs[".claude-plugin/icon.png"] = data
-    rel = "skills/workspace-rules/SKILL.md"
-    data = _read(root, "plugin/rules.md", problems)
-    if data is not None:
-        text = _text("plugin/rules.md", rel, data, problems)
-        if text is not None:
-            texts[rel] = rules_skill(text)
 
     dest.mkdir(parents=True, exist_ok=True)
     for rel in sorted(set(texts) | set(blobs)):
