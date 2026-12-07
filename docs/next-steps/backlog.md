@@ -100,7 +100,7 @@ in progress, done (with PR or ADR).
 
 ## 10. Context nudge: a separate sentence for Claude (harness audit F5)
 
-- **Status:** in progress on branch `feat/nudge-model-wording`
+- **Status:** done (#95)
 - **From:** harness audit of 2026-12-04 against Opus 5.5 (the report,
   `docs/audit/harness-audit.md`, is kept out of git); its F2 shipped in #88
 - `context_nudge.py` sent the user's sentence (token count, "every turn
