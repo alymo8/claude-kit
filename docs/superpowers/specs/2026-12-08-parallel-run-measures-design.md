@@ -1,6 +1,6 @@
 # Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine
 
-- **Status:** draft
+- **Status:** approved
 - **Date:** 2026-12-08
 - **Frozen:** `tests/test_token_report_window.py`, `tests/test_task_gate_checks_first.py`, `tests/test_parallel_run_measures.py`, `tests/test_task_gate.py`, `tests/test_task_gate_edges.py`, `tests/test_task_gate_goals.py`, `tests/test_parallel_templates.py`, `tests/test_parallel_many_goals.py`
 
