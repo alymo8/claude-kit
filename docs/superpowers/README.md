@@ -58,6 +58,7 @@
 
 | Date | Plan | Status |
 |---|---|---|
+| 2026-12-09 | [Parallel run measures Implementation Plan](plans/2026-12-09-parallel-run-measures.md) | approved |
 | 2026-12-06 | [Coordinator playbook Implementation Plan](plans/2026-12-06-coordinator-playbook.md) | approved |
 | 2026-12-06 | [Parallel mode, many goals Implementation Plan](plans/2026-12-06-parallel-many-goals.md) | approved |
 | 2026-12-05 | [Lean `/ship` under its cost targets Implementation Plan](plans/2026-12-05-lean-ship-under-target.md) | approved |
