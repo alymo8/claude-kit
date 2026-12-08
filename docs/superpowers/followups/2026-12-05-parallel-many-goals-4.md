@@ -7,7 +7,10 @@
 - **Pass:** each log holds only its goal's teammates; after the first release the second run's worktrees, branches and `lane-worker.md` remain
 - **Trigger:** after 1 /ship run (spec: "after 1 /parallel run with two goals"; a `/parallel` release adds a plan, so it counts; check that the run overlapped a second goal's run)
 - **Status:** open
+- **Re-armed at:** b79ce7b5ee3788ec66fab842e3f0a296bd2913ed (1 more)
 
 ## Evidence
+
+- 2026-12-07: read a private project repo's two runs: the health metrics release merged 2026-12-06 20:10Z and the medication check run started 2026-12-06 22:01Z, so the runs never overlapped; no `task-completed-<name>.jsonl` gate logs remain to check. Verdict: not enough evidence.
 
 ## Decision
