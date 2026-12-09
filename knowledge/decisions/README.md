@@ -12,7 +12,7 @@ the next number; superseded ones are never deleted.
 | [0004](0004-adrs-under-knowledge-decisions.md) | ADRs live under `knowledge/decisions/` | accepted | 2026-09-14 |
 | [0005](0005-kit-is-a-skills-dir-plugin.md) | Kit is a skills-dir Claude Code plugin in `plugin/`, installed by junction | accepted; amended by 0033, 0052 | 2026-09-14 |
 | [0006](0006-kit-main-gate.md) | Kit `main` gate: CI on every push; PRs for feature work | accepted | 2026-09-14 |
-| [0007](0007-hooks-are-python-exit-zero.md) | Hook handlers are Python scripts that always exit 0 | accepted; amended by 0065 | 2026-09-14 |
+| [0007](0007-hooks-are-python-exit-zero.md) | Hook handlers are Python scripts that always exit 0 | accepted; amended by 0065, 0070 | 2026-09-14 |
 | [0008](0008-handoff-is-gitignored-per-branch.md) | Session handoff files are gitignored, per branch, per work tree | accepted | 2026-09-18 |
 | [0009](0009-no-service-backed-memory.md) | No service-backed memory in the kit | accepted | 2026-09-18 |
 | [0010](0010-spec-html-on-demand-only.md) | Spec/plan HTML is rendered on demand only | accepted | 2026-09-19 |
@@ -70,8 +70,9 @@ the next number; superseded ones are never deleted.
 | [0062](0062-executable-criteria-and-behaviour-evals.md) | Success criteria are a table of executable checks, written first, with behaviour evals for prompt changes | accepted | 2026-12-03 |
 | [0063](0063-grill-and-teach-from-mattpocock-skills.md) | Grilling and teaching come from mattpocock/skills, not the kit | accepted | 2026-12-04 |
 | [0064](0064-follow-up-ledger.md) | after merge checks get a committed follow-up ledger and one keep, fix forward or simplify decision | accepted | 2026-12-04 |
-| [0065](0065-parallel-mode.md) | `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes | accepted; amended by 0068 | 2026-12-04 |
+| [0065](0065-parallel-mode.md) | `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes | accepted; amended by 0068, 0070 | 2026-12-04 |
 | [0066](0066-coordinating-sessions.md) | In a batch of sessions, the session that started the others coordinates them and alone talks to the user | accepted; amended by 0069 | 2026-12-04 |
 | [0067](0067-lean-ship-per-plan-task.md) | Lean /ship measured per plan task, with split plan gating and a coordinating main session | accepted | 2026-12-05 |
 | [0068](0068-parallel-many-goals.md) | `/parallel` runs several goals per repository | accepted | 2026-12-06 |
 | [0069](0069-coordinator-playbook.md) | Coordinators brief on time, archive done children and integrate them into one branch | accepted | 2026-12-06 |
+| [0070](0070-parallel-run-measures.md) | Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine | accepted | 2026-12-09 |

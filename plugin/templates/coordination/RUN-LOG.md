@@ -12,7 +12,8 @@ Every question put to the owner and every owner reply.
 ## Merges
 
 Owned: `yes`, or `reassigned: <path>` naming the `LANES.md` note.
-Checks after: `green`, or `red: <command>`.
+Checks after: `green`, `expected red: <check files>` (each listed under
+`## Expected red`), or `red: <command>`.
 
 | Time | Lane | Item | Sha | Files changed | Owned | Checks after |
 |---|---|---|---|---|---|---|

@@ -164,6 +164,13 @@ Things that cost time in past runs and are not obvious from the code.
 - A frozen test that pins old behaviour blocks a review fix to that
   behaviour; check `**Frozen:**` tests before fixing, and report the fix as
   a follow-up if the spec keeps the old behaviour.
+- A final-review fix that adds behaviour the spec does not name (say, a new
+  CLI refusal) is flagged as scope creep by step 6's `agent-kit:review` and
+  removed again. Take only final-review fixes that the spec or plan backs;
+  park the rest in the ledger.
+- The spec-index hook also runs in a `/ship` worktree: after the plan
+  writer, `docs/superpowers/README.md` gains the plan's row as `draft`,
+  uncommitted. Set it to `approved` and commit it with the plan.
 - A feature worktree made with `git worktree add -b feat/<slug> <path>
   origin/main` tracks `origin/main`, so `handoff.py state` reports
   "upstream: origin/main". The first push must be

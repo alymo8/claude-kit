@@ -6,6 +6,7 @@
 
 | Date | Spec | Status |
 |---|---|---|
+| 2026-12-08 | [Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine](specs/2026-12-08-parallel-run-measures-design.md) | approved |
 | 2026-12-05 | [Coordinator playbook: timely briefs, self-cleaning sessions and one integration branch](specs/2026-12-05-coordinator-playbook-design.md) | approved |
 | 2026-12-05 | [Lean `/ship` gets under its cost targets: separate plan gating and a coordinating main session](specs/2026-12-05-lean-ship-under-target-design.md) | approved |
 | 2026-12-05 | [Parallel mode, many goals: `/parallel` names each run's worktrees, branches and teammates after its goal](specs/2026-12-05-parallel-many-goals-design.md) | approved |
@@ -57,6 +58,7 @@
 
 | Date | Plan | Status |
 |---|---|---|
+| 2026-12-09 | [Parallel run measures Implementation Plan](plans/2026-12-09-parallel-run-measures.md) | approved |
 | 2026-12-06 | [Coordinator playbook Implementation Plan](plans/2026-12-06-coordinator-playbook.md) | approved |
 | 2026-12-06 | [Parallel mode, many goals Implementation Plan](plans/2026-12-06-parallel-many-goals.md) | approved |
 | 2026-12-05 | [Lean `/ship` under its cost targets Implementation Plan](plans/2026-12-05-lean-ship-under-target.md) | approved |

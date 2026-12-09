@@ -1,6 +1,6 @@
 # ADR 0065: `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0068, 0070
 - **Date:** 2026-12-04
 
 ## Context
