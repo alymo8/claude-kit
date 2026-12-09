@@ -372,6 +372,22 @@ def test_cli_parallel_without_sessions(tmp_path):
     assert "no /parallel sessions found" in out.stdout
 
 
+def test_cli_refuses_a_window_that_ends_before_it_starts(tmp_path):
+    out = run_script(
+        SCRIPT,
+        "--all",
+        "--root",
+        str(tmp_path),
+        "--parallel",
+        "--from",
+        "2026-12-05T10:00:00+00:00",
+        "--to",
+        "2026-12-05T09:00:00+00:00",
+    )
+    assert out.returncode == 2
+    assert "--from is later than --to" in out.stderr
+
+
 def tool_only(mid: str, time: str) -> str:
     content = [{"type": "tool_use", "id": "t9", "name": "Bash", "input": {}}]
     message = {"id": mid, "content": content}

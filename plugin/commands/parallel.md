@@ -169,8 +169,9 @@ rules apply, with the handoff of `goal/<name>` written by the
    `**Worktree:**` (the absolute `<lane worktree>`), Owns, Must not touch
    and Items, the pool, and `## Checks` with the repo's full checks, one
    command per line, forward slashes, no shell (pipes, `&&`, redirects).
-   Mark checks-first items and write `Needs Docker: yes` by `parallel-runs.md` "Checks-first items" and "Machine guards". A
-   file moved to another lane later gets the reassignment note in the
+   Mark checks-first items and write `Needs Docker: yes` by
+   `parallel-runs.md` "Checks-first items" and "Machine guards".
+   A file moved to another lane later gets the reassignment note in the
    receiving lane's Owns:
    `<path> (reassigned from <lane> <YYYY-MM-DD HH:MM>: <why>)`, before any
    lane is told. Commit at once.
@@ -200,7 +201,7 @@ rules apply, with the handoff of `goal/<name>` written by the
    - Review the diff, then merge that `<sha>`, never a later branch tip:
      `git -C <goal> merge --no-ff -m "<lane>: merge <item> <sha>" <sha>`.
    - Run every `## Checks` command in the goal worktree, after
-     `parallel-runs.md` "Machine guards" (`docker info`, `hold checks`).
+     `parallel-runs.md` "Machine guards" (`docker info`, `hold checks`, keep-awake).
    - List the files changed with `git -C <goal> diff --name-only HEAD^1 HEAD`
      and add the `RUN-LOG.md` Merges row: Owned `yes` when all are inside
      the lane's owned files, `reassigned: <path>` when a `LANES.md` note

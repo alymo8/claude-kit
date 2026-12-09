@@ -94,9 +94,10 @@ Read at steps 6, 7, 8 and 11.
 - **Task subject (step 7).** Its task's subject is the item line up to
   ` - done when`, so it ends with `(checks first)`.
 - **Expected red (step 8).** When a checks-first item merges, copy its
-  `- <check file> until ...` lines under `LANES.md`'s `## Expected red` and
-  commit. Lines under that heading that start with `- `, up to the next
-  `## `, are its entries; nothing else is.
+  `- <check file> until ...` lines, unindented (each starts with `- ` at
+  the start of the line; the Items list indents them), under `LANES.md`'s `## Expected red` and
+  commit. Lines under that heading that start with `- ` at column 0, up
+  to the next `## `, are its entries; nothing else is.
 - **Merge (step 8).** After each merge, when every `## Checks` failure is
   in a file listed under `## Expected red`, the Merges row's Checks after
   reads `expected red: <check file>, ...` (the failing files); other merges

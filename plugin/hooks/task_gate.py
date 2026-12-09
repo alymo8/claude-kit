@@ -151,16 +151,16 @@ def goal_tree(project: Path, goal: str) -> Path:
     return root / "goal" if goal == "" else root / f"goal-{goal}"
 
 
-def lanes_text(goal_tree: Path) -> str | None:
-    lanes = goal_tree / "docs" / "coordination" / "LANES.md"
+def lanes_text(tree: Path) -> str | None:
+    lanes = tree / "docs" / "coordination" / "LANES.md"
     try:
         return lanes.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return None
 
 
-def lanes_checks(goal_tree: Path) -> list[str] | None:
-    text = lanes_text(goal_tree)
+def lanes_checks(tree: Path) -> list[str] | None:
+    text = lanes_text(tree)
     if text is None:
         return None
     return checks(text)
