@@ -739,8 +739,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if (args.start is not None or args.end is not None) and not args.parallel:
         parser.error("--from and --to need --parallel")
-    if args.start is not None and args.end is not None and args.start > args.end:
-        parser.error("--from is later than --to")
     root = Path(args.root)
     if args.all:
         files = sorted(root.glob("*/*.jsonl")) if root.is_dir() else []

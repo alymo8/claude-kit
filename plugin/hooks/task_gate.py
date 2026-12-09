@@ -39,7 +39,7 @@ CHECK_TIMEOUT = 540
 GOAL_REF = "ref: refs/heads/goal/"
 LANE_LETTERS = ("a", "b", "c")
 CHECKS_FIRST = "(checks first)"
-EXPECTED_RED = "## Expected red"
+EXPECTED_RED_HEADING = "## Expected red"
 
 
 def is_checks_first(subject: object) -> bool:
@@ -51,7 +51,7 @@ def expected_red(text: str) -> list[str]:
     """Entries under `## Expected red`: lines starting `- ` before the next `## `."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     try:
-        start = lines.index(EXPECTED_RED) + 1
+        start = lines.index(EXPECTED_RED_HEADING) + 1
     except ValueError:
         return []
     entries: list[str] = []
@@ -170,7 +170,7 @@ def live_goals(project: Path) -> dict[str, list[str]]:
     """Goal name to check commands for each live goal; `""` is the legacy run."""
     goals: dict[str, list[str]] = {}
     root = project / ".worktrees"
-    legacy = lanes_checks(root / "goal")
+    legacy = lanes_checks(goal_tree(project, ""))
     if legacy is not None:
         goals[""] = legacy
     if not root.is_dir():
@@ -181,7 +181,7 @@ def live_goals(project: Path) -> dict[str, list[str]]:
         name = tree.name[len("goal-") :]
         if not NAME_RE.fullmatch(name) or goal_branch(tree) != name:
             continue
-        commands = lanes_checks(tree)
+        commands = lanes_checks(goal_tree(project, name))
         if commands is not None:
             goals[name] = commands
     return goals
@@ -252,11 +252,7 @@ def gate(event: dict, project: Path) -> int:
                 failed = True
                 break
         record["passed"] = not failed
-        if failed and first:
-            print("Check failed but allowed: checks-first task", file=sys.stderr)
-        elif failed and red:
-            print("Check failed but allowed: expected red outstanding", file=sys.stderr)
-        elif failed:
+        if failed and not (first or red):
             result = 2
     if goal == "":
         log = project / LOG
