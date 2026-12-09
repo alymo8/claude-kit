@@ -24,14 +24,18 @@ current item, or idle.
 ## Definition of done
 
 An item is done when its test was written first and failed without the
-change, every `## Checks` command passes in the lane's worktree, the item is
-committed, and its STATUS file lists it with its evidence.
+change, every `## Checks` command passes in the lane's worktree (or every
+failure is in the item's own new check files, for a `(checks first)` item, or
+in a file listed under `## Expected red` whose line is not marked ` (due)`),
+the item is committed, and its STATUS file lists it with its evidence.
 
 ## Checks
 
 ```
 # One command per line, run from the worktree root without a shell (filled in at step 6).
 ```
+
+## Expected red
 
 ## Coordinator owns
 
@@ -48,7 +52,9 @@ committed, and its STATUS file lists it with its evidence.
 - **Owns:** `docs/coordination/STATUS-a.md`, <paths>
 - **Must not touch:** <the other lanes' paths>
 - **Items:**
-  1. a1: <item> - done when <check>.
+  1. a1: <item> (checks first) - done when <check>.
+     - <check file> until <item>[, <item>...]
+  2. a2: <item> - done when <check>.
 
 ## Lane b: <name>
 
