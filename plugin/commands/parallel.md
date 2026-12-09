@@ -121,6 +121,7 @@ rules apply, with the handoff of `goal/<name>` written by the
    Commit in the goal worktree:
    `coordinator: start goal/<name>`. If `goal/<name>@{u}` is `origin/main`,
    run `git -C <goal> branch --unset-upstream`.
+   Keep the machine awake by `${CLAUDE_PLUGIN_ROOT}/references/parallel-runs.md` "Machine guards".
 4. **Spec.** Take the given spec, or write one from the goal text with
    `superpowers:brainstorming` (ask the user only the decisions the design
    needs), saved as `docs/superpowers/specs/<today>-<name>-design.md`.
@@ -167,7 +168,8 @@ rules apply, with the handoff of `goal/<name>` written by the
    Lane names are `a`, `b`, `c`. Fill in `LANES.md`: each lane's
    `**Worktree:**` (the absolute `<lane worktree>`), Owns, Must not touch
    and Items, the pool, and `## Checks` with the repo's full checks, one
-   command per line, forward slashes, no shell (pipes, `&&`, redirects). A
+   command per line, forward slashes, no shell (pipes, `&&`, redirects).
+   Mark checks-first items and write `Needs Docker: yes` by `parallel-runs.md` "Checks-first items" and "Machine guards". A
    file moved to another lane later gets the reassignment note in the
    receiving lane's Owns:
    `<path> (reassigned from <lane> <YYYY-MM-DD HH:MM>: <why>)`, before any
@@ -180,7 +182,9 @@ rules apply, with the handoff of `goal/<name>` written by the
    `git worktree add <lane worktree> -b <lane branch> goal/<name>`; if
    `<lane worktree>` or `<lane branch>` already exists, stop with "it
    already exists and is not this run's", naming it. Add one task per
-   lane item to the shared task list. Spawn one teammate per lane from
+   lane item to the shared task list. A `(checks first)` item's task
+   subject ends with `(checks first)` (`parallel-runs.md`, "Checks-first
+   items"). Spawn one teammate per lane from
    the `lane-worker` agent type, named exactly `<teammate>`: the done gate
    finds the goal and the worktree by the event's `teammate_name`. Each
    spawn prompt names the lane, the absolute `<lane worktree>`, the
@@ -195,14 +199,16 @@ rules apply, with the handoff of `goal/<name>` written by the
    message:
    - Review the diff, then merge that `<sha>`, never a later branch tip:
      `git -C <goal> merge --no-ff -m "<lane>: merge <item> <sha>" <sha>`.
-   - Run every `## Checks` command in the goal worktree.
+   - Run every `## Checks` command in the goal worktree, after
+     `parallel-runs.md` "Machine guards" (`docker info`, `hold checks`).
    - List the files changed with `git -C <goal> diff --name-only HEAD^1 HEAD`
      and add the `RUN-LOG.md` Merges row: Owned `yes` when all are inside
      the lane's owned files, `reassigned: <path>` when a `LANES.md` note
      allowed it. Commit.
    - A red check sends the failure back to the lane, and nothing else
-     merges until it is green. Once the checks are green, tell the other
-     lanes to sync.
+     merges until it is green. An `expected red` merge (`parallel-runs.md`,
+     "Checks-first items") blocks nothing. Once the checks are green or
+     expected red, tell the other lanes to sync.
 
    This merge-time check is the gate. The hook's log `<gate log>` is an
    early warning only; also read new lines of
@@ -231,7 +237,9 @@ rules apply, with the handoff of `goal/<name>` written by the
     Copy `${CLAUDE_PLUGIN_ROOT}/templates/agents/lane-worker.md` to
     `<repo-root>/.claude/agents/lane-worker.md` when it is missing (another
     run's release may have removed it), and add this session's `Session:`
-    row (step 3 adds it when the first case below finishes step 3). Then
+    row (step 3 adds it when the first case below finishes step 3).
+    Request keep-awake again; checks run on a pause follow
+    `parallel-runs.md` "Machine guards" as step 8 does. Then
     read `LANES.md`, every STATUS "Current", `DECISIONS.md`, `RUN-LOG.md`
     and the handoff of `goal/<name>` if one exists, and resume without
     asking the user what the goal is. Find where from the files:
@@ -255,8 +263,11 @@ rules apply, with the handoff of `goal/<name>` written by the
       restart).
 
     Apply a `checks:` answer as `/ship` step 8b does.
-11. **Release.** When every lane item is merged, shut down every teammate
-    still running, run the full checks on the goal tip, then run `/ship`
+11. **Release.** When every lane item is merged and `LANES.md`'s
+    `## Expected red` is empty (`parallel-runs.md`, "Checks-first items"),
+    shut down every teammate still running, run the full checks on the goal
+    tip (after `docker info` when `Needs Docker: yes`, "Machine guards"),
+    then run `/ship`
     steps 5 to 11: from
     `${CLAUDE_PLUGIN_ROOT}/commands/ship.md` its Stop rules, Git lock retry,
     Frozen check and steps 5 to 7, and from
@@ -287,9 +298,10 @@ rules apply, with the handoff of `goal/<name>` written by the
 12. **Report.** Start the final message with `/ship` step 12's status line,
     then the results table: items merged, owner replies, owner active
     minutes and cost from
-    `python "${CLAUDE_PLUGIN_ROOT}/scripts/token-report.py" --parallel`,
-    summed over this run's sessions only
+    `python "${CLAUDE_PLUGIN_ROOT}/scripts/token-report.py" --parallel --from <start> --to <merged>`,
+    the run's window, summed over this run's sessions only
     (`${CLAUDE_PLUGIN_ROOT}/references/parallel-runs.md`, "A run's cost"),
     and
-    the incidents with the rule proposed for each. Then the rest of
+    the incidents with the rule proposed for each; name the window in the
+    results line. Then the rest of
     `/ship` step 12's report.
