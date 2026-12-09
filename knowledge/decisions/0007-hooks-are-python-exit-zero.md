@@ -1,6 +1,6 @@
 # ADR 0007: Hook handlers are Python scripts that always exit 0
 
-- **Status:** accepted; amended by 0065
+- **Status:** accepted; amended by 0065, 0070
 - **Date:** 2026-09-14
 
 ## Context
