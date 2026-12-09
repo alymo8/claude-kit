@@ -9,6 +9,14 @@ branch `goal/<name>` (or the legacy `.worktrees/goal`) whose LANES.md has a
 `## Checks` block. Teammate `<name>-<lane>` belongs to goal `<name>`; each
 goal logs to `.claude/gate-log/task-completed-<name>.jsonl`, the legacy run
 and unclaimed teammates to `task-completed.jsonl`.
+
+Two exits (ADR 0070; spec
+docs/superpowers/specs/2026-12-08-parallel-run-measures-design.md): when a
+lane's checks fail, the gate still exits 0 for a task whose subject ends with
+`(checks first)`, and for any task while the goal's LANES.md has an entry
+under `## Expected red`. The checks still run and are logged, with
+`checks_first` / `expected_red` keys; a missing lane worktree or an unclaimed
+teammate still exits 2.
 """
 
 from __future__ import annotations
@@ -30,6 +38,29 @@ TAIL = 2_000
 CHECK_TIMEOUT = 540
 GOAL_REF = "ref: refs/heads/goal/"
 LANE_LETTERS = ("a", "b", "c")
+CHECKS_FIRST = "(checks first)"
+EXPECTED_RED = "## Expected red"
+
+
+def is_checks_first(subject: object) -> bool:
+    """Whether a task subject marks a checks-first item (case-sensitive)."""
+    return isinstance(subject, str) and subject.rstrip().endswith(CHECKS_FIRST)
+
+
+def expected_red(text: str) -> list[str]:
+    """Entries under `## Expected red`: lines starting `- ` before the next `## `."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    try:
+        start = lines.index(EXPECTED_RED) + 1
+    except ValueError:
+        return []
+    entries: list[str] = []
+    for line in lines[start:]:
+        if line.startswith("## "):
+            break
+        if line.startswith("- "):
+            entries.append(line)
+    return entries
 
 
 def checks(text: str) -> list[str] | None:
@@ -114,11 +145,23 @@ def goal_branch(worktree: Path) -> str | None:
     return None
 
 
-def lanes_checks(goal_tree: Path) -> list[str] | None:
+def goal_tree(project: Path, goal: str) -> Path:
+    """The goal's worktree: `.worktrees/goal` for the legacy run `""`."""
+    root = project / ".worktrees"
+    return root / "goal" if goal == "" else root / f"goal-{goal}"
+
+
+def lanes_text(goal_tree: Path) -> str | None:
     lanes = goal_tree / "docs" / "coordination" / "LANES.md"
     try:
-        text = lanes.read_text(encoding="utf-8-sig", errors="replace")
+        return lanes.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
+        return None
+
+
+def lanes_checks(goal_tree: Path) -> list[str] | None:
+    text = lanes_text(goal_tree)
+    if text is None:
         return None
     return checks(text)
 
@@ -193,15 +236,28 @@ def gate(event: dict, project: Path) -> int:
         print(f"No worktree at {worktree} for teammate '{name}'", file=sys.stderr)
         result = 2
     else:
+        first = is_checks_first(event.get("task_subject"))
+        red = bool(expected_red(lanes_text(goal_tree(project, goal)) or ""))
+        if first:
+            record["checks_first"] = True
+        if red:
+            record["expected_red"] = True
+        failed = False
         for command in goals[goal]:
             code, output = run_check(command, worktree)
             record["checks"].append({"command": command, "exit_code": code})
             if code != 0:
                 print(f"Check failed in {worktree}: {command}", file=sys.stderr)
                 print(output[-TAIL:], file=sys.stderr)
-                result = 2
+                failed = True
                 break
-    record["passed"] = result == 0
+        record["passed"] = not failed
+        if failed and first:
+            print("Check failed but allowed: checks-first task", file=sys.stderr)
+        elif failed and red:
+            print("Check failed but allowed: expected red outstanding", file=sys.stderr)
+        elif failed:
+            result = 2
     if goal == "":
         log = project / LOG
     else:
