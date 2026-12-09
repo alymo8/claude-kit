@@ -7,7 +7,7 @@ Usage:
   token-report.py --ship [--project DIR | --all] [--root DIR]
                                                                 /ship cost per plan task
   token-report.py --parallel [--project DIR | --all] [--root DIR]
-                                                                /parallel coordinators
+                  [--from TIME] [--to TIME]                     /parallel coordinators
 
 Transcripts live under ``~/.claude/projects/<encoded cwd>/*.jsonl``. Prints
 sessions, turns, total input tokens, average context per call, the largest
@@ -29,6 +29,7 @@ import statistics
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -253,13 +254,15 @@ class ShipRow:
         return self.total / self.tasks if self.tasks else None
 
 
-def transcript_cost(path: Path) -> tuple[float, int, str]:
+def transcript_cost(
+    path: Path, start: datetime | None = None, end: datetime | None = None
+) -> tuple[float, int, str]:
     """(cost, peak context, date) of one transcript, each message.id once."""
     cost = 0.0
     peak = 0
     date = "-"
     seen: set[str] = set()
-    for record in records(path):
+    for record in windowed(path, start, end):
         stamp = record.get("timestamp")
         if date == "-" and isinstance(stamp, str):
             date = stamp[:10]
@@ -281,10 +284,14 @@ def transcript_cost(path: Path) -> tuple[float, int, str]:
     return cost, peak, date
 
 
-def subagent_cost(path: Path) -> float:
+def subagent_cost(
+    path: Path, start: datetime | None = None, end: datetime | None = None
+) -> float:
     """Summed cost of every ``<stem>/subagents/*.jsonl`` beside a transcript."""
     folder = path.parent / path.stem / "subagents"
-    return sum(transcript_cost(sub)[0] for sub in sorted(folder.glob("*.jsonl")))
+    return sum(
+        transcript_cost(sub, start, end)[0] for sub in sorted(folder.glob("*.jsonl"))
+    )
 
 
 def git_out(repo: Path, *args: str) -> str | None:
@@ -402,6 +409,35 @@ def parse_stamp(value: object) -> datetime | None:
     return stamp
 
 
+def window_time(value: str) -> datetime:
+    """An ``--from``/``--to`` time; a time with no offset reads as UTC."""
+    stamp = parse_stamp(value)
+    if stamp is None:
+        raise argparse.ArgumentTypeError(f"not an ISO 8601 time: {value}")
+    return stamp
+
+
+def windowed(
+    path: Path, start: datetime | None, end: datetime | None
+) -> Iterator[dict]:
+    """Records of a transcript inside ``[start, end]``; a None bound is open.
+
+    With no bound at all, every record (also those with no timestamp).
+    """
+    if start is None and end is None:
+        yield from records(path)
+        return
+    for record in records(path):
+        stamp = parse_stamp(record.get("timestamp"))
+        if stamp is None:
+            continue
+        if start is not None and stamp < start:
+            continue
+        if end is not None and stamp > end:
+            continue
+        yield record
+
+
 def assistant_text(record: dict) -> str:
     message = record.get("message")
     content = message.get("content") if isinstance(message, dict) else None
@@ -413,14 +449,16 @@ def assistant_text(record: dict) -> str:
     return last
 
 
-def owner_stats(path: Path) -> tuple[int, float, int]:
+def owner_stats(
+    path: Path, start: datetime | None = None, end: datetime | None = None
+) -> tuple[int, float, int]:
     """(owner messages, owner active minutes, unblocked asks) of a transcript."""
     messages = 0
     minutes = 0.0
     asks = 0
     last_time: datetime | None = None
     last_text = ""
-    for record in records(path):
+    for record in windowed(path, start, end):
         kind = record.get("type")
         if kind == "assistant":
             last_time = parse_stamp(record.get("timestamp"))
@@ -462,8 +500,10 @@ class ParallelRow:
         return self.main + self.teammates
 
 
-def span(path: Path) -> tuple[str, str]:
-    stamps = [parse_stamp(r.get("timestamp")) for r in records(path)]
+def span(
+    path: Path, start: datetime | None = None, end: datetime | None = None
+) -> tuple[str, str]:
+    stamps = [parse_stamp(r.get("timestamp")) for r in windowed(path, start, end)]
     found = [s for s in stamps if s is not None]
     if not found:
         return "-", "-"
@@ -474,21 +514,27 @@ def span(path: Path) -> tuple[str, str]:
     )
 
 
-def parallel_rows(files: list[Path]) -> list[ParallelRow]:
+def parallel_rows(
+    files: list[Path],
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> list[ParallelRow]:
     rows: list[ParallelRow] = []
     for path in files:
         if not is_parallel_session(path):
             continue
-        teammates = subagent_cost(path)
-        start, end = span(path)
-        messages, minutes, asks = owner_stats(path)
+        first, last = span(path, start, end)
+        if (start is not None or end is not None) and first == "-":
+            continue  # no main-transcript record in the window: no row
+        teammates = subagent_cost(path, start, end)
+        messages, minutes, asks = owner_stats(path, start, end)
         rows.append(
             ParallelRow(
                 path.stem[:8],
-                start,
-                end,
-                start[:10],
-                transcript_cost(path)[0],
+                first,
+                last,
+                first[:10],
+                transcript_cost(path, start, end)[0],
                 teammates,
                 messages,
                 minutes,
@@ -667,6 +713,18 @@ def main(argv: list[str] | None = None) -> int:
         "owner messages, active minutes, unblocked asks",
     )
     parser.add_argument(
+        "--from",
+        dest="start",
+        type=window_time,
+        help="with --parallel: count only records at or after this ISO 8601 time",
+    )
+    parser.add_argument(
+        "--to",
+        dest="end",
+        type=window_time,
+        help="with --parallel: count only records at or before this ISO 8601 time",
+    )
+    parser.add_argument(
         "--dollars",
         action="store_true",
         help="add the cost in dollars and the restart simulation in dollars",
@@ -679,6 +737,8 @@ def main(argv: list[str] | None = None) -> int:
         help="dollars per MTok for --dollars (default: Opus 5.5 list prices)",
     )
     args = parser.parse_args(argv)
+    if (args.start is not None or args.end is not None) and not args.parallel:
+        parser.error("--from and --to need --parallel")
     root = Path(args.root)
     if args.all:
         files = sorted(root.glob("*/*.jsonl")) if root.is_dir() else []
@@ -689,7 +749,7 @@ def main(argv: list[str] | None = None) -> int:
         print("no transcripts found")
         return 0
     if args.parallel:
-        print(render_parallel(parallel_rows(files)))
+        print(render_parallel(parallel_rows(files, args.start, args.end)))
         return 0
     if args.ship:
         repo = None if args.all else Path(args.project).resolve()
