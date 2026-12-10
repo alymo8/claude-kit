@@ -1,0 +1,316 @@
+=== task.json ===
+{"id": "t6-discounts", "size": "medium", "kind": "feature",
+ "spec": "docs/superpowers/specs/2026-12-10-discount-rules-design.md",
+ "intent": "The user wants the discount rules exactly as specified. If asked: integer cents everywhere, best single rule per line, ties go to the earlier rule in the list, follow the spec, no new dependencies."}
+=== repo/CLAUDE.md ===
+# shop
+
+Pricing for a small shop. Money is integer cents.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/shop/__init__.py ===
+=== repo/shop/pricing.py ===
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Line:
+    sku: str
+    qty: int
+    unit_cents: int
+
+
+@dataclass
+class Cart:
+    lines: list = field(default_factory=list)
+
+    def add(self, sku, qty, unit_cents):
+        if qty < 1 or unit_cents < 0:
+            raise ValueError("bad line")
+        for line in self.lines:
+            if line.sku == sku and line.unit_cents == unit_cents:
+                line.qty += qty
+                return
+        self.lines.append(Line(sku, qty, unit_cents))
+
+
+def line_total(line):
+    return line.qty * line.unit_cents
+
+
+def cart_total(cart):
+    return sum(line_total(x) for x in cart.lines)
+=== repo/tests/test_pricing.py ===
+from shop.pricing import Cart, cart_total
+
+
+def test_total():
+    c = Cart()
+    c.add("apple", 3, 50)
+    c.add("apple", 1, 50)
+    c.add("pear", 1, 80)
+    assert cart_total(c) == 280
+=== repo/docs/superpowers/specs/2026-12-10-discount-rules-design.md ===
+# shop: discount rules and receipts
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Marketing wants promotions (percentage off, buy-X-get-Y, bulk prices and a
+cap on the total discount) and the till needs a receipt that shows which
+promotion each line got.
+
+## Scope
+
+- `shop/discounts.py` (new): the rule classes and `price(cart, rules, cap=None)`.
+- `tests/test_discounts.py` (new): tests for each rule below.
+
+**Out:**
+- Coupon codes, stacking several rules on one line, tax.
+- Changes to `Cart`, `line_total` or `cart_total`.
+
+## Design
+
+All money is integer cents. Each rule has a `name` attribute and a method
+`discount(line) -> int` giving the discount in cents for a `Line` (0 when it
+does not apply). A rule never discounts more than the line's gross.
+
+- `PercentOff(pct, sku=None, name=...)`: `pct` from 1 to 100 (else
+  `ValueError`). Applies to lines of `sku`, or every line when `sku` is
+  `None`. Discount = gross × pct / 100, rounded half up to a whole cent.
+- `BuyXGetY(sku, x, y, name=...)`: for every complete group of `x + y`
+  units of `sku`, `y` units are free (`x, y >= 1`, else `ValueError`).
+  Discount = free units × unit price.
+- `BulkPrice(sku, min_qty, unit_cents, name=...)`: when the line has at
+  least `min_qty` units, every unit costs `unit_cents` instead. Discount =
+  gross − qty × unit_cents, never negative.
+- Default names: `"{pct}% off"`, `"buy {x} get {y}"`, `"bulk {min_qty}+"`.
+
+`price(cart, rules, cap=None) -> Receipt`:
+
+- Per line, only the single rule with the largest discount applies; on a
+  tie, the rule earlier in `rules` wins; when every discount is 0 the line
+  has no rule (`rule` is `None`).
+- `Receipt.lines` is a list of `ReceiptLine(sku, qty, gross, discount, net,
+  rule)` in cart order, with `rule` the winning rule's name.
+- `cap`: when given (cents, >= 0), the total discount is reduced to at most
+  `cap`. The reduction is taken from the lines with the largest discounts
+  first (cart order breaks ties), each line's discount never going below 0;
+  `net` is recomputed.
+- `Receipt.gross`, `Receipt.discount` and `Receipt.total` are the sums
+  over lines, and `total == gross - discount`.
+
+## Decisions
+
+- Rounding is half up on the cent (`Decimal` with `ROUND_HALF_UP`, or
+  integer arithmetic giving the same result).
+- `Receipt` and `ReceiptLine` are dataclasses.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each rule in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Existing pricing tests still pass | test | `python -m pytest -q tests/test_pricing.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import pytest
+
+from shop.discounts import BulkPrice, BuyXGetY, PercentOff, price
+from shop.pricing import Cart, Line
+
+
+def test_percent_rounding_half_up():
+    assert PercentOff(15).discount(Line("a", 1, 10)) == 2  # 1.5 -> 2
+    assert PercentOff(10).discount(Line("a", 1, 14)) == 1  # 1.4 -> 1
+    assert PercentOff(100).discount(Line("a", 2, 30)) == 60
+
+
+def test_percent_sku_filter():
+    r = PercentOff(50, sku="a")
+    assert r.discount(Line("b", 1, 100)) == 0
+    assert r.discount(Line("a", 1, 100)) == 50
+
+
+def test_percent_bad():
+    for p in (0, 101):
+        with pytest.raises(ValueError):
+            PercentOff(p)
+
+
+def test_bxgy():
+    r = BuyXGetY("a", 2, 1)
+    assert r.discount(Line("a", 2, 100)) == 0
+    assert r.discount(Line("a", 3, 100)) == 100
+    assert r.discount(Line("a", 7, 100)) == 200
+    assert r.discount(Line("b", 9, 100)) == 0
+    with pytest.raises(ValueError):
+        BuyXGetY("a", 0, 1)
+
+
+def test_bulk():
+    r = BulkPrice("a", 10, 80)
+    assert r.discount(Line("a", 9, 100)) == 0
+    assert r.discount(Line("a", 10, 100)) == 200
+    assert r.discount(Line("a", 10, 70)) == 0
+
+
+def test_default_names():
+    assert PercentOff(10).name == "10% off"
+    assert BuyXGetY("a", 2, 1).name == "buy 2 get 1"
+    assert BulkPrice("a", 5, 1).name == "bulk 5+"
+    assert PercentOff(10, name="promo").name == "promo"
+
+
+def cart():
+    c = Cart()
+    c.add("a", 3, 100)
+    c.add("b", 10, 50)
+    c.add("c", 1, 999)
+    return c
+
+
+def test_best_rule_per_line():
+    rules = [PercentOff(10), BuyXGetY("a", 2, 1), BulkPrice("b", 10, 40)]
+    r = price(cart(), rules)
+    by = {x.sku: x for x in r.lines}
+    assert (by["a"].discount, by["a"].rule) == (100, "buy 2 get 1")
+    assert (by["b"].discount, by["b"].rule) == (100, "bulk 10+")
+    assert (by["c"].discount, by["c"].rule) == (100, "10% off")
+    assert [x.sku for x in r.lines] == ["a", "b", "c"]
+    assert r.gross == 300 + 500 + 999
+    assert r.discount == 300
+    assert r.total == r.gross - r.discount
+
+
+def test_tie_earlier_wins():
+    r = price(cart(), [PercentOff(20, sku="b", name="first"), BulkPrice("b", 10, 40, name="second")])
+    assert [x.rule for x in r.lines if x.sku == "b"] == ["first"]
+
+
+def test_no_rule():
+    r = price(cart(), [PercentOff(10, sku="zzz")])
+    assert all(x.rule is None and x.discount == 0 and x.net == x.gross for x in r.lines)
+
+
+def test_cap_takes_from_largest_first():
+    rules = [BuyXGetY("a", 2, 1), BulkPrice("b", 10, 45), PercentOff(1, sku="c")]
+    # discounts: a=100, b=50, c=10 -> 160; cap 100 -> reduce 60 from a first
+    r = price(cart(), rules, cap=100)
+    by = {x.sku: x for x in r.lines}
+    assert (by["a"].discount, by["b"].discount, by["c"].discount) == (40, 50, 10)
+    assert r.discount == 100
+    assert by["a"].net == 260
+
+
+def test_cap_spills_over():
+    rules = [BuyXGetY("a", 2, 1), BulkPrice("b", 10, 45)]
+    r = price(cart(), rules, cap=20)
+    by = {x.sku: x for x in r.lines}
+    assert (by["a"].discount, by["b"].discount) == (0, 20)
+    assert r.discount == 20
+
+
+def test_cap_zero_and_large():
+    rules = [PercentOff(10)]
+    assert price(cart(), rules, cap=0).discount == 0
+    assert price(cart(), rules, cap=10_000).discount == price(cart(), rules).discount
+=== reference/shop/discounts.py ===
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+
+from .pricing import line_total
+
+
+class PercentOff:
+    def __init__(self, pct, sku=None, name=None):
+        if not 1 <= pct <= 100:
+            raise ValueError("pct")
+        self.pct, self.sku = pct, sku
+        self.name = name or f"{pct}% off"
+
+    def discount(self, line):
+        if self.sku is not None and line.sku != self.sku:
+            return 0
+        d = (Decimal(line_total(line)) * self.pct / 100).quantize(Decimal(1), ROUND_HALF_UP)
+        return min(int(d), line_total(line))
+
+
+class BuyXGetY:
+    def __init__(self, sku, x, y, name=None):
+        if x < 1 or y < 1:
+            raise ValueError("x, y")
+        self.sku, self.x, self.y = sku, x, y
+        self.name = name or f"buy {x} get {y}"
+
+    def discount(self, line):
+        if line.sku != self.sku:
+            return 0
+        return (line.qty // (self.x + self.y)) * self.y * line.unit_cents
+
+
+class BulkPrice:
+    def __init__(self, sku, min_qty, unit_cents, name=None):
+        self.sku, self.min_qty, self.unit_cents = sku, min_qty, unit_cents
+        self.name = name or f"bulk {min_qty}+"
+
+    def discount(self, line):
+        if line.sku != self.sku or line.qty < self.min_qty:
+            return 0
+        return max(0, line_total(line) - line.qty * self.unit_cents)
+
+
+@dataclass
+class ReceiptLine:
+    sku: str
+    qty: int
+    gross: int
+    discount: int
+    net: int
+    rule: object
+
+
+@dataclass
+class Receipt:
+    lines: list
+
+    @property
+    def gross(self):
+        return sum(x.gross for x in self.lines)
+
+    @property
+    def discount(self):
+        return sum(x.discount for x in self.lines)
+
+    @property
+    def total(self):
+        return self.gross - self.discount
+
+
+def price(cart, rules, cap=None):
+    out = []
+    for line in cart.lines:
+        best, name = 0, None
+        for r in rules:
+            d = r.discount(line)
+            if d > best:
+                best, name = d, r.name
+        g = line_total(line)
+        out.append(ReceiptLine(line.sku, line.qty, g, best, g - best, name))
+    if cap is not None:
+        excess = sum(x.discount for x in out) - cap
+        order = sorted(range(len(out)), key=lambda i: -out[i].discount)
+        for i in order:
+            if excess <= 0:
+                break
+            take = min(excess, out[i].discount)
+            out[i].discount -= take
+            out[i].net = out[i].gross - out[i].discount
+            excess -= take
+    return Receipt(out)

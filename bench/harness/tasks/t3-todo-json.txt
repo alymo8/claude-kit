@@ -1,0 +1,268 @@
+=== task.json ===
+{"id": "t3-todo-json", "size": "small", "kind": "feature",
+ "spec": "docs/superpowers/specs/2026-12-10-todo-json-output-design.md",
+ "intent": "The user wants the todo CLI changes exactly as specified. If asked: follow the spec, keep the storage format, exit codes as in the spec, no new dependencies."}
+=== repo/CLAUDE.md ===
+# todo
+
+A tiny to-do CLI. Entry point: `python -m todo`.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/todo/__init__.py ===
+=== repo/todo/__main__.py ===
+import sys
+
+from .cli import main
+
+sys.exit(main(sys.argv[1:]))
+=== repo/todo/store.py ===
+import json
+import os
+
+
+def load(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save(path, items):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2)
+=== repo/todo/cli.py ===
+import argparse
+import os
+
+from . import store
+
+
+def default_path():
+    return os.environ.get("TODO_FILE", "todo.json")
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="todo")
+    p.add_argument("--file", default=None)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("add")
+    a.add_argument("text")
+    sub.add_parser("list")
+    d = sub.add_parser("done")
+    d.add_argument("id", type=int)
+    args = p.parse_args(argv)
+    path = args.file or default_path()
+    items = store.load(path)
+    if args.cmd == "add":
+        new_id = max((i["id"] for i in items), default=0) + 1
+        items.append({"id": new_id, "text": args.text, "done": False})
+        store.save(path, items)
+        print(new_id)
+    elif args.cmd == "list":
+        for i in items:
+            mark = "x" if i["done"] else " "
+            print(f"[{mark}] {i['id']}: {i['text']}")
+    elif args.cmd == "done":
+        for i in items:
+            if i["id"] == args.id:
+                i["done"] = True
+        store.save(path, items)
+    return 0
+=== repo/tests/test_cli.py ===
+from todo.cli import main
+
+
+def test_add_list(tmp_path, capsys):
+    f = str(tmp_path / "t.json")
+    assert main(["--file", f, "add", "milk"]) == 0
+    assert main(["--file", f, "list"]) == 0
+    out = capsys.readouterr().out
+    assert "[ ] 1: milk" in out
+=== repo/docs/superpowers/specs/2026-12-10-todo-json-output-design.md ===
+# todo: JSON output, status filter and error exit codes
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Scripts that read the to-do list have to parse the human text. They need a
+JSON form, a way to list only open or only done items, and a non-zero exit
+when `done` is given an id that does not exist (today it silently succeeds).
+
+## Scope
+
+- `todo/cli.py`: `list --json`, `list --status`, `done` error handling, and a
+  new `remove` command.
+- `tests/test_cli.py`: tests for each behaviour below.
+
+**Out:**
+- Changing the storage file format.
+- Colours or other output styling.
+
+## Design
+
+- `list` accepts `--status {open,done,all}` (default `all`). `open` keeps
+  items with `done` false, `done` keeps items with `done` true.
+- `list --json` prints one JSON array (and a newline) of the selected items,
+  each an object with exactly the keys `id`, `text`, `done`, in id order.
+  Without `--json` the existing text format is unchanged, in id order.
+- `done <id>` with an unknown id prints `error: no item <id>` to stderr,
+  leaves the file unchanged, and returns exit code 2. Marking an already
+  done item done again is allowed and returns 0.
+- New `remove <id>`: deletes the item and returns 0; an unknown id behaves
+  like `done` with an unknown id (stderr message, exit 2). Ids of the other
+  items do not change, and `add` keeps using max id + 1.
+- `main(argv)` returns the exit code; it never calls `sys.exit` itself for
+  these cases.
+
+## Decisions
+
+- Error message text is exactly `error: no item <id>`.
+- Standard library only.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each behaviour in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Text output of `list` without flags is unchanged | test | `python -m pytest -q tests/test_cli.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import json
+
+import pytest
+
+from todo.cli import main
+
+
+@pytest.fixture
+def f(tmp_path):
+    path = str(tmp_path / "t.json")
+    for t in ["milk", "eggs", "bread"]:
+        main(["--file", path, "add", t])
+    main(["--file", path, "done", "2"])
+    return path
+
+
+def out_of(capsys):
+    return capsys.readouterr()
+
+
+def test_text_unchanged(f, capsys):
+    out_of(capsys)
+    assert main(["--file", f, "list"]) == 0
+    assert out_of(capsys).out.splitlines() == ["[ ] 1: milk", "[x] 2: eggs", "[ ] 3: bread"]
+
+
+def test_json_all(f, capsys):
+    out_of(capsys)
+    assert main(["--file", f, "list", "--json"]) == 0
+    data = json.loads(out_of(capsys).out)
+    assert data == [
+        {"id": 1, "text": "milk", "done": False},
+        {"id": 2, "text": "eggs", "done": True},
+        {"id": 3, "text": "bread", "done": False},
+    ]
+
+
+def test_status_open_json(f, capsys):
+    out_of(capsys)
+    main(["--file", f, "list", "--status", "open", "--json"])
+    assert [i["id"] for i in json.loads(out_of(capsys).out)] == [1, 3]
+
+
+def test_status_done_text(f, capsys):
+    out_of(capsys)
+    main(["--file", f, "list", "--status", "done"])
+    assert out_of(capsys).out.splitlines() == ["[x] 2: eggs"]
+
+
+def test_done_unknown(f, capsys):
+    before = open(f, encoding="utf-8").read()
+    out_of(capsys)
+    assert main(["--file", f, "done", "99"]) == 2
+    assert "error: no item 99" in out_of(capsys).err
+    assert open(f, encoding="utf-8").read() == before
+
+
+def test_done_twice_ok(f):
+    assert main(["--file", f, "done", "2"]) == 0
+
+
+def test_remove(f, capsys):
+    assert main(["--file", f, "remove", "1"]) == 0
+    out_of(capsys)
+    main(["--file", f, "list", "--json"])
+    assert [i["id"] for i in json.loads(out_of(capsys).out)] == [2, 3]
+    main(["--file", f, "add", "tea"])
+    assert out_of(capsys).out.strip() == "4"
+
+
+def test_remove_unknown(f, capsys):
+    out_of(capsys)
+    assert main(["--file", f, "remove", "42"]) == 2
+    assert "error: no item 42" in out_of(capsys).err
+
+
+def test_json_empty(tmp_path, capsys):
+    path = str(tmp_path / "e.json")
+    assert main(["--file", path, "list", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+=== reference/todo/cli.py ===
+import argparse
+import json
+import os
+import sys
+
+from . import store
+
+
+def default_path():
+    return os.environ.get("TODO_FILE", "todo.json")
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="todo")
+    p.add_argument("--file", default=None)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("add")
+    a.add_argument("text")
+    ls = sub.add_parser("list")
+    ls.add_argument("--json", action="store_true")
+    ls.add_argument("--status", choices=["open", "done", "all"], default="all")
+    d = sub.add_parser("done")
+    d.add_argument("id", type=int)
+    r = sub.add_parser("remove")
+    r.add_argument("id", type=int)
+    args = p.parse_args(argv)
+    path = args.file or default_path()
+    items = sorted(store.load(path), key=lambda i: i["id"])
+    if args.cmd == "add":
+        new_id = max((i["id"] for i in items), default=0) + 1
+        items.append({"id": new_id, "text": args.text, "done": False})
+        store.save(path, items)
+        print(new_id)
+    elif args.cmd == "list":
+        sel = [i for i in items if args.status == "all" or i["done"] == (args.status == "done")]
+        if args.json:
+            print(json.dumps([{"id": i["id"], "text": i["text"], "done": i["done"]} for i in sel]))
+        else:
+            for i in sel:
+                mark = "x" if i["done"] else " "
+                print(f"[{mark}] {i['id']}: {i['text']}")
+    elif args.cmd in ("done", "remove"):
+        match = [i for i in items if i["id"] == args.id]
+        if not match:
+            print(f"error: no item {args.id}", file=sys.stderr)
+            return 2
+        if args.cmd == "done":
+            match[0]["done"] = True
+        else:
+            items.remove(match[0])
+        store.save(path, items)
+    return 0

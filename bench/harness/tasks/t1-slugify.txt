@@ -1,0 +1,190 @@
+=== task.json ===
+{"id": "t1-slugify", "size": "small", "kind": "fix",
+ "spec": "docs/superpowers/specs/2026-12-10-slugify-fix-design.md",
+ "intent": "The user wants slugify() to behave exactly as the spec says. If asked anything, the answer is: follow the spec; keep the public signature; no new dependencies; ASCII output only."}
+=== repo/CLAUDE.md ===
+# textkit
+
+Small text helpers.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/textkit/__init__.py ===
+from .slug import slugify
+
+__all__ = ["slugify"]
+=== repo/textkit/slug.py ===
+import re
+
+
+def slugify(text, max_len=None, sep="-"):
+    """Turn text into a URL slug."""
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9]", sep, text)
+    if max_len is not None:
+        text = text[:max_len]
+    return text
+=== repo/tests/test_slug.py ===
+from textkit import slugify
+
+
+def test_simple():
+    assert slugify("Hello World") == "hello-world"
+
+
+def test_digits_kept():
+    assert slugify("Top 10 tips") == "top-10-tips"
+=== repo/docs/superpowers/specs/2026-12-10-slugify-fix-design.md ===
+# Fix slugify edge cases
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+`textkit.slugify` produces broken slugs: runs of separators, leading and
+trailing separators, accented letters dropped instead of transliterated, and
+`max_len` cutting words in half. Links built from these slugs look wrong.
+
+## Scope
+
+- `textkit/slug.py`: fix `slugify(text, max_len=None, sep="-")`.
+- `tests/test_slug.py`: add tests for each rule below.
+
+**Out:**
+- Non-Latin scripts (Cyrillic, CJK): characters with no ASCII decomposition are simply dropped.
+- Any change to the function's signature.
+
+## Design
+
+Rules, applied in this order:
+
+1. Normalise with Unicode NFKD and drop combining marks, so `Crème Brûlée`
+   becomes `Creme Brulee`. Characters that still are not ASCII are dropped.
+2. Lower-case.
+3. An apostrophe (`'` or `’`) is removed without leaving a separator:
+   `Don't stop` gives `dont-stop`.
+4. Every run of characters other than `a-z` and `0-9` becomes one `sep`.
+5. Strip `sep` from both ends.
+6. If `max_len` is given and the slug is longer, cut it to at most `max_len`
+   characters at a `sep` boundary: keep the longest prefix made of whole
+   words that fits. If even the first word is longer than `max_len`, cut that
+   word at `max_len`. The result never ends with `sep`.
+7. `sep` may be any non-empty string (for example `_` or `--`); an empty
+   `sep` raises `ValueError`. `max_len` below 1 raises `ValueError`.
+8. Input that yields nothing (for example `"!!!"` or `""`) returns `""`.
+
+## Decisions
+
+- Standard library only (`unicodedata`, `re`).
+- The cut in rule 6 counts characters of the final slug, separators included.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Every rule in Design has at least one test and all tests pass | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Existing tests in `tests/test_slug.py` still pass unchanged | test | `python -m pytest -q tests/test_slug.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import pytest
+
+from textkit import slugify
+
+
+def test_basic():
+    assert slugify("Hello World") == "hello-world"
+
+
+def test_collapse_runs():
+    assert slugify("a  --  b") == "a-b"
+
+
+def test_strip_ends():
+    assert slugify("  --Hello!--  ") == "hello"
+
+
+def test_accents():
+    assert slugify("Crème Brûlée") == "creme-brulee"
+
+
+def test_non_ascii_dropped():
+    assert slugify("naïve 東京 café") == "naive-cafe"
+
+
+def test_apostrophe():
+    assert slugify("Don't stop") == "dont-stop"
+    assert slugify("It’s here") == "its-here"
+
+
+def test_max_len_word_boundary():
+    assert slugify("the quick brown fox", max_len=12) == "the-quick"
+    assert slugify("the quick brown fox", max_len=15) == "the-quick-brown"
+
+
+def test_max_len_exact_fit():
+    assert slugify("ab cd", max_len=5) == "ab-cd"
+
+
+def test_max_len_long_first_word():
+    assert slugify("supercalifragilistic word", max_len=5) == "super"
+
+
+def test_max_len_no_trailing_sep():
+    s = slugify("aa bb cc", max_len=6)
+    assert s == "aa-bb"
+    assert not s.endswith("-")
+
+
+def test_custom_sep():
+    assert slugify("Hello  World", sep="_") == "hello_world"
+    assert slugify("a b c", sep="--") == "a--b--c"
+
+
+def test_custom_sep_max_len():
+    assert slugify("aa bb cc", sep="--", max_len=7) == "aa--bb"
+
+
+def test_empty_results():
+    assert slugify("!!!") == ""
+    assert slugify("") == ""
+
+
+def test_bad_args():
+    with pytest.raises(ValueError):
+        slugify("x", sep="")
+    with pytest.raises(ValueError):
+        slugify("x", max_len=0)
+
+
+def test_digits():
+    assert slugify("Top 10 tips") == "top-10-tips"
+=== reference/textkit/slug.py ===
+import re
+import unicodedata
+
+
+def slugify(text, max_len=None, sep="-"):
+    """Turn text into a URL slug."""
+    if not sep:
+        raise ValueError("sep must be non-empty")
+    if max_len is not None and max_len < 1:
+        raise ValueError("max_len must be >= 1")
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    text = text.encode("ascii", "ignore").decode("ascii").lower()
+    text = re.sub(r"['’]", "", text)
+    words = [w for w in re.split(r"[^a-z0-9]+", text) if w]
+    slug = sep.join(words)
+    if max_len is not None and len(slug) > max_len:
+        out = ""
+        for w in words:
+            cand = w if not out else out + sep + w
+            if len(cand) > max_len:
+                break
+            out = cand
+        slug = out or words[0][:max_len]
+    return slug
