@@ -1,7 +1,10 @@
 """Score benchmark runs and print a Markdown report.
 
 score = 0.5 * quality + 0.25 * cost_score + 0.25 * time_score, per run, where
-quality = hidden-test pass share (halved when the change did not land on main),
+quality = hidden-test pass share (halved when the change did not land on main); for runs
+graded with requirement weights (the hard tasks) quality = 0.6 * requirement-weighted hidden
+share + 0.2 * share of the repo's original tests still passing + 0.2 * blind review score
+(judge.py), halved when not landed,
 cost_score = best / this run's API-price cost, and time_score = best / this
 run's wall time, with "best" the lowest per-variant median on that task.
 A variant's score is the mean over its runs; the 90% interval comes from a
@@ -24,6 +27,22 @@ WORK = pathlib.Path(os.environ.get("HARNESS_BENCH_DIR", pathlib.Path.home() / "h
 def load(path, min_rep, variants):
     rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
     rows = [r for r in rows if r["rep"] >= min_rep and (not variants or r["variant"] in variants)]
+    rp = path.parent / "reviews.jsonl"
+    reviews = {}
+    if rp.exists():
+        for x in rp.read_text(encoding="utf-8").splitlines():
+            if x.strip():
+                rv = json.loads(x)
+                reviews[(rv["variant"], rv["task"], rv["rep"])] = rv
+    for r in rows:
+        if "hidden_weighted" not in r:
+            continue
+        rv = reviews.get((r["variant"], r["task"], r["rep"]))
+        r["review"] = rv["review"] if rv else None
+        r["flag"] = rv["flag_score"] if rv else None
+        parts = 0.6 * r["hidden_weighted"] + 0.2 * r["regress"]
+        q = parts + 0.2 * r["review"] if rv else parts / 0.8
+        r["quality"] = round(q * (1.0 if r["landed"] else 0.5), 4)
     return rows
 
 

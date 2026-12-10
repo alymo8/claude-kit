@@ -1,0 +1,971 @@
+=== task.json ===
+{"id": "h1-orders", "size": "hard", "kind": "brownfield",
+ "spec": "docs/superpowers/specs/2026-12-10-backorders-design.md",
+ "intent": "The owner wants backorders exactly as the spec says, following every convention in CLAUDE.md (events, errors, validation, schema migrations). Existing behaviour must not change. If asked: follow the spec and the repo conventions; no new dependencies."}
+=== hidden/test_hidden.py ===
+import json
+
+import pytest
+
+from shop import store
+from shop.errors import InvalidState, OutOfStock, UnknownOrder, UnknownSku
+from shop.events import EventLog
+from shop.inventory import Inventory
+from shop.models import Line, Product
+from shop.orders import OrderService
+from shop.reports import order_summary
+
+
+def make():
+    events = EventLog()
+    catalog = {"A": Product("A", "Apple", 50), "B": Product("B", "Bread", 250), "C": Product("C", "Cheese", 900)}
+    inv = Inventory(events, catalog)
+    return events, inv, OrderService(inv, events)
+
+
+def lines(order):
+    return [(ln.sku, ln.qty, ln.filled, ln.backordered) for ln in order.lines]
+
+
+def of_kind(events, kind):
+    return [d for k, d in events.all() if k == kind]
+
+
+# R1 default behaviour unchanged
+def test_R1_default_still_refuses():
+    events, inv, svc = make()
+    inv.add_stock("A", 1)
+    n = len(events.all())
+    with pytest.raises(OutOfStock):
+        svc.place("o1", [("A", 2)])
+    assert len(events.all()) == n and inv.on_hand["A"] == 1
+
+
+def test_R1_default_lines_fully_filled():
+    _, inv, svc = make()
+    inv.add_stock("A", 3)
+    o = svc.place("o1", [("A", 3)])
+    assert lines(o) == [("A", 3, 3, 0)] and o.status == "fulfilled"
+
+
+def test_R1_line_defaults():
+    ln = Line("A", 4)
+    assert ln.qty == 4 and ln.filled + ln.backordered == 4
+
+
+# R2 placing with backorders
+def test_R2_partial_fill():
+    _, inv, svc = make()
+    inv.add_stock("A", 2)
+    o = svc.place("o1", [("A", 5)], allow_backorder=True)
+    assert lines(o) == [("A", 5, 2, 3)] and o.status == "partial" and inv.on_hand["A"] == 0
+
+
+def test_R2_lines_in_given_order_same_sku():
+    _, inv, svc = make()
+    inv.add_stock("A", 3)
+    o = svc.place("o1", [("A", 2), ("B", 1), ("A", 2)], allow_backorder=True)
+    assert lines(o) == [("A", 2, 2, 0), ("B", 1, 0, 1), ("A", 2, 1, 1)]
+
+
+def test_R2_all_in_stock_is_fulfilled():
+    _, inv, svc = make()
+    inv.add_stock("A", 3)
+    o = svc.place("o1", [("A", 3)], allow_backorder=True)
+    assert o.status == "fulfilled" and lines(o) == [("A", 3, 3, 0)]
+
+
+def test_R2_nothing_in_stock():
+    _, inv, svc = make()
+    o = svc.place("o1", [("C", 2)], allow_backorder=True)
+    assert o.status == "partial" and lines(o) == [("C", 2, 0, 2)]
+
+
+# R3 events on place
+def test_R3_backordered_events_after_placed():
+    events, inv, svc = make()
+    inv.add_stock("A", 1)
+    svc.place("o1", [("A", 3), ("B", 2)], allow_backorder=True)
+    kinds = events.kinds()
+    assert kinds.index("order.placed") < kinds.index("order.backordered")
+    assert of_kind(events, "order.backordered") == [
+        {"order_id": "o1", "sku": "A", "qty": 2},
+        {"order_id": "o1", "sku": "B", "qty": 2},
+    ]
+
+
+def test_R3_no_stock_event_for_zero_take():
+    events, inv, svc = make()
+    svc.place("o1", [("B", 2)], allow_backorder=True)
+    assert of_kind(events, "stock.taken") == []
+
+
+def test_R3_placed_total_is_full_order():
+    events, inv, svc = make()
+    inv.add_stock("A", 1)
+    svc.place("o1", [("A", 3)], allow_backorder=True)
+    assert of_kind(events, "order.placed") == [{"order_id": "o1", "total_cents": 150}]
+
+
+# R4 validation on place with backorders
+@pytest.mark.parametrize("bad", [0, -2, 1.0, True])
+def test_R4_place_validates(bad):
+    events, inv, svc = make()
+    with pytest.raises(ValueError):
+        svc.place("o1", [("A", 1), ("B", bad)], allow_backorder=True)
+    assert events.all() == [] and svc.orders == {}
+
+
+def test_R4_unknown_sku_changes_nothing():
+    events, inv, svc = make()
+    inv.add_stock("A", 5)
+    n = len(events.all())
+    with pytest.raises(UnknownSku):
+        svc.place("o1", [("A", 1), ("Z", 1)], allow_backorder=True)
+    assert len(events.all()) == n and inv.on_hand["A"] == 5
+
+
+# R5 restock fills backorders
+def test_R5_restock_fills_fifo():
+    events, inv, svc = make()
+    svc.place("o1", [("A", 2)], allow_backorder=True)
+    svc.place("o2", [("A", 3)], allow_backorder=True)
+    svc.restock("A", 4)
+    assert lines(svc.get("o1")) == [("A", 2, 2, 0)] and svc.get("o1").status == "fulfilled"
+    assert lines(svc.get("o2")) == [("A", 3, 2, 1)] and svc.get("o2").status == "partial"
+    assert inv.on_hand["A"] == 0
+
+
+def test_R5_line_filled_over_several_restocks():
+    _, inv, svc = make()
+    svc.place("o1", [("A", 5)], allow_backorder=True)
+    svc.restock("A", 2)
+    svc.restock("A", 2)
+    assert lines(svc.get("o1")) == [("A", 5, 4, 1)]
+    svc.restock("A", 3)
+    assert lines(svc.get("o1")) == [("A", 5, 5, 0)] and inv.on_hand["A"] == 2
+
+
+def test_R5_line_position_within_order():
+    _, inv, svc = make()
+    svc.place("o1", [("A", 1), ("B", 1), ("A", 2)], allow_backorder=True)
+    svc.restock("A", 2)
+    assert lines(svc.get("o1")) == [("A", 1, 1, 0), ("B", 1, 0, 1), ("A", 2, 1, 1)]
+
+
+def test_R5_surplus_stays_on_hand():
+    _, inv, svc = make()
+    svc.place("o1", [("A", 1)], allow_backorder=True)
+    svc.restock("A", 10)
+    assert inv.on_hand["A"] == 9
+
+
+def test_R5_other_sku_untouched():
+    _, inv, svc = make()
+    svc.place("o1", [("B", 1)], allow_backorder=True)
+    svc.restock("A", 3)
+    assert lines(svc.get("o1")) == [("B", 1, 0, 1)] and inv.on_hand["A"] == 3
+
+
+def test_R5_restock_with_no_backorders_is_add_stock():
+    events, inv, svc = make()
+    svc.restock("A", 3)
+    assert inv.on_hand["A"] == 3
+    assert events.all() == [("stock.added", {"sku": "A", "qty": 3, "on_hand": 3})]
+
+
+# R6 restock events and validation
+def test_R6_restock_events():
+    events, inv, svc = make()
+    svc.place("o1", [("A", 2), ("B", 1)], allow_backorder=True)
+    svc.place("o2", [("A", 1)], allow_backorder=True)
+    svc.restock("B", 1)
+    svc.restock("A", 3)
+    assert of_kind(events, "order.backorder_filled") == [
+        {"order_id": "o1", "sku": "B", "qty": 1},
+        {"order_id": "o1", "sku": "A", "qty": 2},
+        {"order_id": "o2", "sku": "A", "qty": 1},
+    ]
+    assert of_kind(events, "order.fulfilled") == [{"order_id": "o1"}, {"order_id": "o2"}]
+    assert events.kinds().index("stock.added") < events.kinds().index("order.backorder_filled")
+
+
+def test_R6_on_hand_in_stock_events_is_consistent():
+    events, inv, svc = make()
+    svc.place("o1", [("A", 2)], allow_backorder=True)
+    svc.restock("A", 5)
+    stock = [d for k, d in events.all() if k.startswith("stock.")]
+    assert stock[-1]["on_hand"] == inv.on_hand["A"] == 3
+
+
+@pytest.mark.parametrize("bad", [0, -1, 2.5, False])
+def test_R6_restock_validates(bad):
+    events, inv, svc = make()
+    with pytest.raises(ValueError):
+        svc.restock("A", bad)
+    assert events.all() == []
+
+
+def test_R6_restock_unknown_sku():
+    events, inv, svc = make()
+    with pytest.raises(UnknownSku):
+        svc.restock("Z", 1)
+    assert events.all() == []
+
+
+# R7 cancel partial orders
+def test_R7_cancel_returns_only_filled():
+    _, inv, svc = make()
+    inv.add_stock("A", 2)
+    svc.place("o1", [("A", 5)], allow_backorder=True)
+    svc.cancel("o1")
+    assert inv.on_hand["A"] == 2 and svc.get("o1").status == "cancelled"
+
+
+def test_R7_restock_skips_cancelled():
+    events, inv, svc = make()
+    svc.place("o1", [("A", 2)], allow_backorder=True)
+    svc.place("o2", [("A", 2)], allow_backorder=True)
+    svc.cancel("o1")
+    svc.restock("A", 2)
+    assert lines(svc.get("o2")) == [("A", 2, 2, 0)]
+    assert [d["order_id"] for d in of_kind(events, "order.backorder_filled")] == ["o2"]
+
+
+def test_R7_cancel_with_nothing_filled_emits_no_stock_event():
+    events, inv, svc = make()
+    svc.place("o1", [("A", 2)], allow_backorder=True)
+    svc.cancel("o1")
+    assert of_kind(events, "stock.returned") == []
+    with pytest.raises(InvalidState):
+        svc.cancel("o1")
+
+
+def test_R7_unknown_order():
+    _, _, svc = make()
+    with pytest.raises(UnknownOrder):
+        svc.cancel("x")
+
+
+# R8 persistence
+def reload(inv, svc, tmp_path):
+    p = tmp_path / "s.json"
+    store.save(p, inv, svc)
+    ev = EventLog()
+    inv2 = Inventory(ev, inv.catalog)
+    svc2 = OrderService(inv2, ev)
+    store.load(p, inv2, svc2)
+    return ev, inv2, svc2, json.loads(p.read_text())
+
+
+def test_R8_backorders_round_trip(tmp_path):
+    _, inv, svc = make()
+    inv.add_stock("A", 1)
+    svc.place("o1", [("A", 3)], allow_backorder=True)
+    svc.place("o2", [("A", 1)], allow_backorder=True)
+    _, inv2, svc2, data = reload(inv, svc, tmp_path)
+    assert [(o.id, o.status, lines(o)) for o in svc2.orders.values()] == [
+        ("o1", "partial", [("A", 3, 1, 2)]), ("o2", "partial", [("A", 1, 0, 1)])]
+    assert data["version"] == store.SCHEMA_VERSION >= 2
+    svc2.restock("A", 2)
+    assert lines(svc2.get("o1")) == [("A", 3, 3, 0)] and lines(svc2.get("o2")) == [("A", 1, 0, 1)]
+
+
+def test_R8_version1_file_loads(tmp_path):
+    v1 = {"version": 1, "on_hand": {"A": 3, "B": 0, "C": 0},
+          "orders": [{"id": "o1", "status": "fulfilled", "lines": [["A", 2], ["B", 1]]},
+                     {"id": "o2", "status": "cancelled", "lines": [["A", 1]]}]}
+    p = tmp_path / "old.json"
+    p.write_text(json.dumps(v1))
+    _, inv, svc = make()
+    store.load(p, inv, svc)
+    assert lines(svc.get("o1")) == [("A", 2, 2, 0), ("B", 1, 1, 0)]
+    assert svc.get("o2").status == "cancelled"
+    assert inv.on_hand["A"] == 3
+    svc.restock("B", 1)
+    assert inv.on_hand["B"] == 1
+
+
+def test_R8_migration_registered():
+    assert store.SCHEMA_VERSION >= 2 and 1 in store.MIGRATIONS
+
+
+# R9 reports
+def test_R9_summary():
+    _, inv, svc = make()
+    inv.add_stock("A", 2)
+    svc.place("o1", [("A", 5)], allow_backorder=True)
+    svc.place("o2", [("B", 1)], allow_backorder=True)
+    svc.place("o3", [("C", 1)], allow_backorder=True)
+    svc.cancel("o3")
+    s = order_summary(svc)
+    assert s["orders"] == {"cancelled": 1, "partial": 2}
+    assert s["units"] == 2 and s["backordered_units"] == 4
+    assert s["revenue_cents"] == 5 * 50 + 250
+
+
+def test_R9_summary_without_backorders():
+    _, inv, svc = make()
+    inv.add_stock("A", 2)
+    svc.place("o1", [("A", 2)])
+    s = order_summary(svc)
+    assert s["backordered_units"] == 0 and s["units"] == 2
+=== reference/shop/models.py ===
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Product:
+    sku: str
+    name: str
+    price_cents: int
+
+
+@dataclass
+class Line:
+    sku: str
+    qty: int
+    filled: int = None
+
+    def __post_init__(self):
+        if self.filled is None:
+            self.filled = self.qty
+
+    @property
+    def backordered(self):
+        return self.qty - self.filled
+
+
+@dataclass
+class Order:
+    id: str
+    lines: list = field(default_factory=list)
+    status: str = "fulfilled"  # fulfilled | partial | cancelled
+
+    def total_cents(self, catalog):
+        return sum(catalog[line.sku].price_cents * line.qty for line in self.lines)
+=== reference/shop/orders.py ===
+from collections import Counter
+
+from . import validate
+from .errors import InvalidState, UnknownOrder, UnknownSku
+from .models import Line, Order
+
+
+class OrderService:
+    def __init__(self, inventory, events):
+        self.inventory = inventory
+        self.events = events
+        self.orders = {}  # id -> Order, in placement order
+
+    def get(self, order_id):
+        try:
+            return self.orders[order_id]
+        except KeyError:
+            raise UnknownOrder(order_id) from None
+
+    def place(self, order_id, lines, allow_backorder=False):
+        """Place an order from (sku, qty) pairs."""
+        if order_id in self.orders:
+            raise InvalidState(f"order {order_id!r} exists")
+        if not lines:
+            raise ValueError("an order needs at least one line")
+        wanted = Counter()
+        for sku, qty in lines:
+            if sku not in self.inventory.catalog:
+                raise UnknownSku(sku)
+            wanted[sku] += validate.qty(qty)
+        if not allow_backorder:
+            for sku, qty in wanted.items():
+                self.inventory.check(sku, qty)
+        avail = dict(self.inventory.on_hand)
+        order = Order(order_id)
+        for sku, qty in lines:
+            take = min(qty, avail[sku])
+            avail[sku] -= take
+            order.lines.append(Line(sku, qty, take))
+        order.status = "fulfilled" if all(ln.backordered == 0 for ln in order.lines) else "partial"
+        for line in order.lines:
+            if line.filled:
+                self.inventory.take(line.sku, line.filled)
+        self.orders[order_id] = order
+        self.events.emit("order.placed", order_id=order_id,
+                         total_cents=order.total_cents(self.inventory.catalog))
+        for line in order.lines:
+            if line.backordered:
+                self.events.emit("order.backordered", order_id=order_id, sku=line.sku, qty=line.backordered)
+        return order
+
+    def restock(self, sku, qty):
+        if sku not in self.inventory.catalog:
+            raise UnknownSku(sku)
+        validate.qty(qty)
+        self.inventory.add_stock(sku, qty)
+        for order in self.orders.values():
+            if order.status != "partial":
+                continue
+            for line in order.lines:
+                if line.sku != sku or not line.backordered:
+                    continue
+                n = min(line.backordered, self.inventory.on_hand[sku])
+                if not n:
+                    return
+                self.inventory.take(sku, n)
+                line.filled += n
+                self.events.emit("order.backorder_filled", order_id=order.id, sku=sku, qty=n)
+            if all(ln.backordered == 0 for ln in order.lines):
+                order.status = "fulfilled"
+                self.events.emit("order.fulfilled", order_id=order.id)
+
+    def cancel(self, order_id):
+        order = self.get(order_id)
+        if order.status == "cancelled":
+            raise InvalidState(f"order {order_id!r} is already cancelled")
+        for line in order.lines:
+            if line.filled:
+                self.inventory.give_back(line.sku, line.filled)
+        order.status = "cancelled"
+        self.events.emit("order.cancelled", order_id=order_id)
+        return order
+=== reference/shop/reports.py ===
+from collections import Counter
+
+
+def stock_report(inventory):
+    """Rows of (sku, name, on_hand), sorted by sku."""
+    return [(sku, inventory.catalog[sku].name, inventory.on_hand[sku]) for sku in sorted(inventory.catalog)]
+
+
+def order_summary(orders):
+    """Counts of orders by status, plus units and revenue of live orders."""
+    by_status = Counter(o.status for o in orders.orders.values())
+    live = [o for o in orders.orders.values() if o.status != "cancelled"]
+    return {
+        "orders": dict(sorted(by_status.items())),
+        "units": sum(line.filled for o in live for line in o.lines),
+        "backordered_units": sum(line.backordered for o in live for line in o.lines),
+        "revenue_cents": sum(o.total_cents(orders.inventory.catalog) for o in live),
+    }
+=== reference/shop/store.py ===
+import json
+
+from .models import Line, Order
+
+SCHEMA_VERSION = 2
+
+
+def _v1_to_v2(data):
+    data = dict(data)
+    data["orders"] = [
+        {**o, "lines": [[s, q, 0 if o["status"] == "cancelled" else q] for s, q in o["lines"]]}
+        for o in data["orders"]
+    ]
+    return data
+
+
+# version -> function upgrading a dict saved at that version to version + 1
+MIGRATIONS = {1: _v1_to_v2}
+
+
+def dump(inventory, orders):
+    return {
+        "version": SCHEMA_VERSION,
+        "on_hand": dict(sorted(inventory.on_hand.items())),
+        "orders": [
+            {"id": o.id, "status": o.status, "lines": [[ln.sku, ln.qty, ln.filled] for ln in o.lines]}
+            for o in orders.orders.values()
+        ],
+    }
+
+
+def upgrade(data):
+    version = data.get("version", 1)
+    if version > SCHEMA_VERSION:
+        raise ValueError(f"file version {version} is newer than {SCHEMA_VERSION}")
+    while version < SCHEMA_VERSION:
+        data = MIGRATIONS[version](data)
+        version += 1
+        data["version"] = version
+    return data
+
+
+def restore(data, inventory, orders):
+    """Fill an empty inventory and order service from a saved dict."""
+    data = upgrade(dict(data))
+    for sku, n in data["on_hand"].items():
+        inventory.on_hand[sku] = n
+    for o in data["orders"]:
+        orders.orders[o["id"]] = Order(o["id"], [Line(s, q, f) for s, q, f in o["lines"]], o["status"])
+
+
+def save(path, inventory, orders):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dump(inventory, orders), f, indent=1)
+
+
+def load(path, inventory, orders):
+    with open(path, encoding="utf-8") as f:
+        restore(json.load(f), inventory, orders)
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/CLAUDE.md ===
+# shop
+
+Inventory and order handling for a small web shop.
+
+- Tests: `python -m pytest -q`. Standard library only.
+
+## Conventions
+
+- Money is integer cents. Quantities are integer units.
+- Every state change emits exactly one event per changed thing through
+  `EventLog.emit(kind, **data)`. Kinds are `noun.past_verb` (`order.placed`).
+  Order events carry `order_id`; stock events carry `sku` and the resulting
+  `on_hand`. Amounts in events are named `qty`. Events are emitted after the change is applied, never for a
+  change that failed.
+- Public service methods validate their arguments first: a quantity that is
+  not a positive `int` raises `ValueError`; an unknown order id raises
+  `UnknownOrder(order_id)`, an unknown SKU raises `UnknownSku(sku)`.
+- A failing call changes nothing (no partial updates, no events).
+- Persistence: `store.save`/`store.load` write JSON with a `version` field.
+  When the saved shape changes, bump `SCHEMA_VERSION` and add a function to
+  `MIGRATIONS` that upgrades a dict from the previous version. Old files must
+  keep loading.
+=== repo/docs/superpowers/specs/2026-12-10-backorders-design.md ===
+# shop: backorders
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Today an order fails when any line is short of stock, and customers leave.
+Shops want to accept such orders, ship what they have, and fill the rest
+when stock arrives.
+
+## Scope
+
+- `shop/orders.py`: backorders in `place`, a new `restock`, and `cancel`
+  for partial orders.
+- `shop/models.py`: a line knows how much of it is filled.
+- `shop/store.py`: save and load backorders.
+- `shop/reports.py`: backorders in the summary.
+- Tests for each rule below.
+
+**Out:**
+- Reserving stock for a backorder ahead of time, partial cancellation,
+  shipping, notifications.
+
+## Design
+
+Follow the conventions in `CLAUDE.md` for every new method and event.
+
+### Placing
+
+- `place(order_id, lines, allow_backorder=False)`. With the default, nothing
+  changes.
+- With `allow_backorder=True`, an order is never refused for stock. Lines
+  are served in the order given: each takes as much as is on hand for its
+  SKU (after earlier lines of the same order), and the rest of it is
+  backordered.
+- `Line` gets `filled` (units taken from stock so far, `0 <= filled <= qty`)
+  and `Line.backordered` (`qty - filled`).
+- `Order.status` is `"fulfilled"` when every line is filled, else
+  `"partial"`.
+- For each line with a backordered amount, emit `order.backordered` with the
+  SKU and the backordered amount, after `order.placed`.
+
+### Restocking
+
+- `restock(sku, qty)` adds stock (as `Inventory.add_stock` does, with its
+  event), then fills open backorders for that SKU first-come first-served:
+  by order placement, then line position. A line takes what it can; one line
+  may be filled over several restocks.
+- Each fill (a line receiving units) emits `order.backorder_filled` with the
+  SKU and the units it received. An order whose last backorder is filled
+  becomes `"fulfilled"` and emits `order.fulfilled`.
+- Stock that no backorder needs stays on hand.
+
+### Cancelling
+
+- Cancelling a partial order returns only the filled units and drops its
+  backorders; a later restock never fills a cancelled order.
+
+### Saving
+
+- Backorders survive `store.save` then `store.load`, including the
+  first-come first-served order.
+- Files written before this change load: their orders are fully filled,
+  unless cancelled.
+
+### Reports
+
+- `order_summary` counts `"partial"` orders like other statuses, counts
+  only filled units in `units`, and adds `backordered_units` (open
+  backorders of non-cancelled orders). `revenue_cents` stays the value of
+  ordered units of non-cancelled orders.
+
+## Decisions
+
+- No reservation table: the queue of open backorders is derived from orders
+  in placement order.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each rule in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Old saved files still load | test | `python -m pytest -q tests` | exit 0 | before merge |
+=== repo/shop/__init__.py ===
+
+=== repo/shop/errors.py ===
+class ShopError(Exception):
+    pass
+
+
+class OutOfStock(ShopError):
+    def __init__(self, sku, wanted, on_hand):
+        self.sku, self.wanted, self.on_hand = sku, wanted, on_hand
+        super().__init__(f"{sku}: wanted {wanted}, on hand {on_hand}")
+
+
+class UnknownSku(ShopError):
+    def __init__(self, sku):
+        self.sku = sku
+        super().__init__(f"unknown sku {sku!r}")
+
+
+class UnknownOrder(ShopError):
+    def __init__(self, order_id):
+        self.order_id = order_id
+        super().__init__(f"unknown order {order_id!r}")
+
+
+class InvalidState(ShopError):
+    pass
+=== repo/shop/events.py ===
+class EventLog:
+    """An in-memory, append-only list of (kind, data) events."""
+
+    def __init__(self):
+        self._events = []
+
+    def emit(self, kind, **data):
+        self._events.append((kind, dict(data)))
+
+    def all(self):
+        return list(self._events)
+
+    def kinds(self):
+        return [k for k, _ in self._events]
+=== repo/shop/inventory.py ===
+from . import validate
+from .errors import OutOfStock, UnknownSku
+
+
+class Inventory:
+    def __init__(self, events, catalog):
+        self.events = events
+        self.catalog = catalog  # sku -> Product
+        self.on_hand = {sku: 0 for sku in catalog}
+
+    def _known(self, sku):
+        if sku not in self.catalog:
+            raise UnknownSku(sku)
+
+    def add_stock(self, sku, qty):
+        self._known(sku)
+        validate.qty(qty)
+        self.on_hand[sku] += qty
+        self.events.emit("stock.added", sku=sku, qty=qty, on_hand=self.on_hand[sku])
+
+    def check(self, sku, qty):
+        self._known(sku)
+        if self.on_hand[sku] < qty:
+            raise OutOfStock(sku, qty, self.on_hand[sku])
+
+    def take(self, sku, qty):
+        """Remove stock; callers check first. Emits stock.taken."""
+        self.on_hand[sku] -= qty
+        self.events.emit("stock.taken", sku=sku, qty=qty, on_hand=self.on_hand[sku])
+
+    def give_back(self, sku, qty):
+        self.on_hand[sku] += qty
+        self.events.emit("stock.returned", sku=sku, qty=qty, on_hand=self.on_hand[sku])
+=== repo/shop/models.py ===
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Product:
+    sku: str
+    name: str
+    price_cents: int
+
+
+@dataclass
+class Line:
+    sku: str
+    qty: int
+
+
+@dataclass
+class Order:
+    id: str
+    lines: list = field(default_factory=list)
+    status: str = "fulfilled"  # fulfilled | cancelled
+
+    def total_cents(self, catalog):
+        return sum(catalog[line.sku].price_cents * line.qty for line in self.lines)
+=== repo/shop/orders.py ===
+from collections import Counter
+
+from . import validate
+from .errors import InvalidState, UnknownOrder, UnknownSku
+from .models import Line, Order
+
+
+class OrderService:
+    def __init__(self, inventory, events):
+        self.inventory = inventory
+        self.events = events
+        self.orders = {}  # id -> Order, in placement order
+
+    def get(self, order_id):
+        try:
+            return self.orders[order_id]
+        except KeyError:
+            raise UnknownOrder(order_id) from None
+
+    def place(self, order_id, lines):
+        """Place an order from (sku, qty) pairs. All lines must be in stock."""
+        if order_id in self.orders:
+            raise InvalidState(f"order {order_id!r} exists")
+        if not lines:
+            raise ValueError("an order needs at least one line")
+        wanted = Counter()
+        for sku, qty in lines:
+            if sku not in self.inventory.catalog:
+                raise UnknownSku(sku)
+            wanted[sku] += validate.qty(qty)
+        for sku, qty in wanted.items():
+            self.inventory.check(sku, qty)
+        order = Order(order_id, [Line(sku, qty) for sku, qty in lines])
+        for line in order.lines:
+            self.inventory.take(line.sku, line.qty)
+        self.orders[order_id] = order
+        self.events.emit("order.placed", order_id=order_id,
+                         total_cents=order.total_cents(self.inventory.catalog))
+        return order
+
+    def cancel(self, order_id):
+        order = self.get(order_id)
+        if order.status == "cancelled":
+            raise InvalidState(f"order {order_id!r} is already cancelled")
+        for line in order.lines:
+            self.inventory.give_back(line.sku, line.qty)
+        order.status = "cancelled"
+        self.events.emit("order.cancelled", order_id=order_id)
+        return order
+=== repo/shop/reports.py ===
+from collections import Counter
+
+
+def stock_report(inventory):
+    """Rows of (sku, name, on_hand), sorted by sku."""
+    return [(sku, inventory.catalog[sku].name, inventory.on_hand[sku]) for sku in sorted(inventory.catalog)]
+
+
+def order_summary(orders):
+    """Counts of orders by status, plus units and revenue of live orders."""
+    by_status = Counter(o.status for o in orders.orders.values())
+    live = [o for o in orders.orders.values() if o.status != "cancelled"]
+    return {
+        "orders": dict(sorted(by_status.items())),
+        "units": sum(line.qty for o in live for line in o.lines),
+        "revenue_cents": sum(o.total_cents(orders.inventory.catalog) for o in live),
+    }
+=== repo/shop/store.py ===
+import json
+
+from .models import Line, Order
+
+SCHEMA_VERSION = 1
+
+# version -> function upgrading a dict saved at that version to version + 1
+MIGRATIONS = {}
+
+
+def dump(inventory, orders):
+    return {
+        "version": SCHEMA_VERSION,
+        "on_hand": dict(sorted(inventory.on_hand.items())),
+        "orders": [
+            {"id": o.id, "status": o.status, "lines": [[ln.sku, ln.qty] for ln in o.lines]}
+            for o in orders.orders.values()
+        ],
+    }
+
+
+def upgrade(data):
+    version = data.get("version", 1)
+    if version > SCHEMA_VERSION:
+        raise ValueError(f"file version {version} is newer than {SCHEMA_VERSION}")
+    while version < SCHEMA_VERSION:
+        data = MIGRATIONS[version](data)
+        version += 1
+        data["version"] = version
+    return data
+
+
+def restore(data, inventory, orders):
+    """Fill an empty inventory and order service from a saved dict."""
+    data = upgrade(dict(data))
+    for sku, n in data["on_hand"].items():
+        inventory.on_hand[sku] = n
+    for o in data["orders"]:
+        orders.orders[o["id"]] = Order(o["id"], [Line(s, q) for s, q in o["lines"]], o["status"])
+
+
+def save(path, inventory, orders):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dump(inventory, orders), f, indent=1)
+
+
+def load(path, inventory, orders):
+    with open(path, encoding="utf-8") as f:
+        restore(json.load(f), inventory, orders)
+=== repo/shop/validate.py ===
+def qty(value):
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"quantity must be a positive int, got {value!r}")
+    return value
+=== repo/tests/conftest.py ===
+import pytest
+
+from shop.events import EventLog
+from shop.inventory import Inventory
+from shop.models import Product
+from shop.orders import OrderService
+
+
+@pytest.fixture
+def shop():
+    events = EventLog()
+    catalog = {
+        "A": Product("A", "Apple", 50),
+        "B": Product("B", "Bread", 250),
+        "C": Product("C", "Cheese", 900),
+    }
+    inv = Inventory(events, catalog)
+    return events, inv, OrderService(inv, events)
+=== repo/tests/test_inventory.py ===
+import pytest
+
+from shop.errors import UnknownSku
+
+
+def test_add_stock_emits(shop):
+    events, inv, _ = shop
+    inv.add_stock("A", 5)
+    assert inv.on_hand["A"] == 5
+    assert events.all() == [("stock.added", {"sku": "A", "qty": 5, "on_hand": 5})]
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, True, "2"])
+def test_add_stock_validates(shop, bad):
+    events, inv, _ = shop
+    with pytest.raises(ValueError):
+        inv.add_stock("A", bad)
+    assert events.all() == []
+
+
+def test_unknown_sku(shop):
+    _, inv, _ = shop
+    with pytest.raises(UnknownSku):
+        inv.add_stock("Z", 1)
+=== repo/tests/test_orders.py ===
+import pytest
+
+from shop.errors import InvalidState, OutOfStock, UnknownOrder
+
+
+def test_place_takes_stock(shop):
+    events, inv, svc = shop
+    inv.add_stock("A", 5)
+    order = svc.place("o1", [("A", 3)])
+    assert order.status == "fulfilled" and inv.on_hand["A"] == 2
+    assert events.kinds()[-2:] == ["stock.taken", "order.placed"]
+    assert events.all()[-1] == ("order.placed", {"order_id": "o1", "total_cents": 150})
+
+
+def test_out_of_stock_changes_nothing(shop):
+    events, inv, svc = shop
+    inv.add_stock("A", 5)
+    n = len(events.all())
+    with pytest.raises(OutOfStock):
+        svc.place("o1", [("A", 3), ("B", 1)])
+    assert inv.on_hand["A"] == 5 and "o1" not in svc.orders and len(events.all()) == n
+
+
+def test_duplicate_lines_count_together(shop):
+    _, inv, svc = shop
+    inv.add_stock("A", 3)
+    with pytest.raises(OutOfStock):
+        svc.place("o1", [("A", 2), ("A", 2)])
+
+
+def test_cancel_returns_stock(shop):
+    events, inv, svc = shop
+    inv.add_stock("A", 5)
+    svc.place("o1", [("A", 3)])
+    svc.cancel("o1")
+    assert inv.on_hand["A"] == 5 and svc.get("o1").status == "cancelled"
+    assert events.all()[-1] == ("order.cancelled", {"order_id": "o1"})
+    with pytest.raises(InvalidState):
+        svc.cancel("o1")
+
+
+def test_unknown_order(shop):
+    _, _, svc = shop
+    with pytest.raises(UnknownOrder):
+        svc.cancel("nope")
+=== repo/tests/test_reports_store.py ===
+import json
+
+from shop import store
+from shop.events import EventLog
+from shop.inventory import Inventory
+from shop.orders import OrderService
+from shop.reports import order_summary, stock_report
+
+
+def test_reports(shop):
+    _, inv, svc = shop
+    inv.add_stock("A", 5)
+    inv.add_stock("B", 2)
+    svc.place("o1", [("A", 2), ("B", 1)])
+    svc.place("o2", [("A", 1)])
+    svc.cancel("o2")
+    assert stock_report(inv) == [("A", "Apple", 3), ("B", "Bread", 1), ("C", "Cheese", 0)]
+    summary = order_summary(svc)
+    assert summary["orders"] == {"cancelled": 1, "fulfilled": 1}
+    assert (summary["units"], summary["revenue_cents"]) == (3, 350)
+
+
+def test_save_load_round_trip(shop, tmp_path):
+    _, inv, svc = shop
+    inv.add_stock("A", 5)
+    svc.place("o1", [("A", 2)])
+    p = tmp_path / "s.json"
+    store.save(p, inv, svc)
+    ev = EventLog()
+    inv2 = Inventory(ev, inv.catalog)
+    svc2 = OrderService(inv2, ev)
+    store.load(p, inv2, svc2)
+    assert inv2.on_hand == inv.on_hand
+    assert [(o.id, o.status, [(ln.sku, ln.qty) for ln in o.lines]) for o in svc2.orders.values()] == [
+        ("o1", "fulfilled", [("A", 2)])]
+    assert json.loads(p.read_text())["version"] == store.SCHEMA_VERSION

@@ -5,6 +5,7 @@ Results append to <work>/results.jsonl, one line per run.
 """
 
 import argparse
+import collections
 import concurrent.futures as cf
 import datetime
 import json
@@ -59,6 +60,15 @@ def sh(cmd, cwd=None, check=True, env=None, timeout=600):
     if check and r.returncode:
         raise RuntimeError(f"{cmd}: {r.stderr.strip()[:500]}")
     return r.stdout.strip()
+
+
+def rmtree(path):
+    """Remove a tree, including git's read-only object files on Windows."""
+    def onerror(func, p, _exc):
+        os.chmod(p, 0o700)
+        func(p)
+    if pathlib.Path(path).exists():
+        shutil.rmtree(path, onerror=onerror)
 
 
 def git(*a, cwd, check=True):
@@ -164,12 +174,49 @@ def sim_reply(task, message, env, log):
     return text.strip(), usage_of(r["result"])["cost"]
 
 
+def _junit(path):
+    """Names of passed test cases in a junit XML report."""
+    import xml.etree.ElementTree as ET
+    if not path.exists():
+        return set()
+    passed = set()
+    for tc in ET.parse(path).getroot().iter("testcase"):
+        if not any(child.tag in ("failure", "error", "skipped") for child in tc):
+            passed.add(tc.get("name"))
+    return passed
+
+
+_REQ = re.compile(r"^test_(R\d+)_")
+
+
+def weighted(names, passed):
+    """Mean over requirements (tests named test_R<n>_...) of the share of their tests passed.
+
+    Tests without an R prefix each count as their own requirement."""
+    groups = collections.defaultdict(list)
+    for n in names:
+        m = _REQ.match(n)
+        groups[m.group(1) if m else n].append(n in passed)
+    return round(sum(sum(v) / len(v) for v in groups.values()) / len(groups), 4) if groups else 0.0
+
+
+def orig_tests(task):
+    skip = set(task.get("regress_skip", []))
+    return {p[5:]: body for p, body in task["files"].items()
+            if p.startswith("repo/tests/") and p[5:] not in skip}
+
+
 def grade(task, root, init):
     repo, bare = root / "repo", root / "remote.git"
     g = root / "grade"
-    shutil.rmtree(g, ignore_errors=True)
+    rmtree(g)
     is_landed = landed(bare, init)
     ref, src = "main", bare
+    names = hidden_names(task)
+    reg_names = regress_names(task)
+    empty = {"landed": False, "graded_ref": None, "hidden_passed": 0, "hidden_total": len(names),
+             "hidden_weighted": 0.0, "regress_passed": 0, "regress_total": len(reg_names), "regress": 0.0,
+             "own_suite": None, "quality": 0.0}
     if not is_landed:
         best, best_n = None, 0
         for r in git("for-each-ref", "--format=%(refname)", "refs/heads", cwd=repo).splitlines():
@@ -177,47 +224,77 @@ def grade(task, root, init):
             if n > best_n:
                 best, best_n = r, n
         if best is None:
-            return {"landed": False, "graded_ref": None, "hidden_passed": 0, "hidden_total": hidden_count(task),
-                    "own_suite": None, "quality": 0.0}
+            return empty
         ref, src = best, repo
     sh(["git", "clone", "-q", "--no-checkout", str(src), str(g)])
     git("checkout", "-q", "--detach", ref if ref == "main" else ref.replace("refs/heads/", "origin/"), cwd=g)
     own = sh([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=g, check=False, timeout=600)
     own_last = own.splitlines()[-1] if own else ""
+    # Regression: the repo's original tests, restored as they were, must still pass.
+    orig = orig_tests(task)
+    for rel, body in orig.items():
+        f = g / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(body, encoding="utf-8")
+    reg_files = [rel for rel in orig if pathlib.PurePosixPath(rel).name.startswith("test_")]
+    reg_passed = set()
+    if reg_files:
+        sh([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml", str(root / "regress.xml"),
+            *reg_files], cwd=g, check=False, timeout=600)
+        reg_passed = _junit(root / "regress.xml")
     (g / "tests").mkdir(exist_ok=True)
     (g / "tests" / "test_zz_hidden.py").write_text(task["files"]["hidden/test_hidden.py"], encoding="utf-8")
-    out = sh([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_zz_hidden.py"],
-             cwd=g, check=False, timeout=600)
-    passed = sum(int(x) for x in re.findall(r"(\d+) passed", out[-300:]))
-    total = hidden_count(task)
-    frac = passed / total if total else 0.0
-    shutil.rmtree(g, ignore_errors=True)
-    return {"landed": is_landed, "graded_ref": ref, "hidden_passed": passed, "hidden_total": total,
+    sh([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml", str(root / "hidden.xml"),
+        "tests/test_zz_hidden.py"], cwd=g, check=False, timeout=600)
+    passed = _junit(root / "hidden.xml") & set(names)
+    total = len(names)
+    frac = len(passed) / total if total else 0.0
+    rmtree(g)
+    reg_ok = len(reg_passed & set(reg_names))
+    return {"landed": is_landed, "graded_ref": ref, "hidden_passed": len(passed), "hidden_total": total,
+            "hidden_weighted": weighted(names, passed),
+            "regress_passed": reg_ok, "regress_total": len(reg_names),
+            "regress": round(reg_ok / len(reg_names), 4) if reg_names else 1.0,
             "own_suite": own_last, "quality": round(frac * (1.0 if is_landed else 0.5), 4)}
 
 
-_TOTALS = {}
+_NAMES = {}
+
+
+def _collect(task, files):
+    """Test names in `files`, collected against the repo plus the reference solution."""
+    d = pathlib.Path(tempfile.mkdtemp(prefix="hb-count-"))
+    for prefix in ("repo/", "reference/"):  # the reference overrides repo files
+        for path, body in task["files"].items():
+            if path.startswith(prefix):
+                f = d / path[len(prefix):]
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(body, encoding="utf-8")
+    (d / "tests").mkdir(exist_ok=True)
+    (d / "tests" / "test_zz_hidden.py").write_text(task["files"]["hidden/test_hidden.py"], encoding="utf-8")
+    out = sh([sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider", *files],
+             cwd=d, check=False, timeout=120)
+    shutil.rmtree(d, ignore_errors=True)
+    return [line.split("::", 1)[1] for line in out.splitlines() if "::" in line]
+
+
+def hidden_names(task):
+    key = ("hidden", task["id"])
+    if key not in _NAMES:
+        _NAMES[key] = _collect(task, ["tests/test_zz_hidden.py"])
+    return _NAMES[key]
+
+
+def regress_names(task):
+    key = ("regress", task["id"])
+    if key not in _NAMES:
+        files = [rel for rel in orig_tests(task) if pathlib.PurePosixPath(rel).name.startswith("test_")]
+        _NAMES[key] = _collect(task, files) if files else []
+    return _NAMES[key]
 
 
 def hidden_count(task):
-    """Number of hidden tests, collected against the reference solution."""
-    tid = task["id"]
-    if tid not in _TOTALS:
-        d = pathlib.Path(tempfile.mkdtemp(prefix="hb-count-"))
-        for path, body in task["files"].items():
-            for prefix in ("repo/", "reference/"):
-                if path.startswith(prefix):
-                    f = d / path[len(prefix):]
-                    f.parent.mkdir(parents=True, exist_ok=True)
-                    f.write_text(body, encoding="utf-8")
-        (d / "tests").mkdir(exist_ok=True)
-        (d / "tests" / "test_zz_hidden.py").write_text(task["files"]["hidden/test_hidden.py"], encoding="utf-8")
-        out = sh([sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider",
-                  "tests/test_zz_hidden.py"], cwd=d, check=False, timeout=120)
-        m = re.search(r"(\d+) tests? collected", out)
-        _TOTALS[tid] = int(m.group(1)) if m else 0
-        shutil.rmtree(d, ignore_errors=True)
-    return _TOTALS[tid]
+    return len(hidden_names(task))
 
 
 def spent():

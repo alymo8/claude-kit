@@ -1,0 +1,160 @@
+"""Blind code review of each benchmark run by an Opus judge.
+
+python judge.py [--samples 2] [--workers 4]
+Reads <work>/results.jsonl, writes <work>/reviews.jsonl (one line per run, skipping runs
+already reviewed). The judge sees the spec, the repo's own docs and the code diff only:
+harness artefacts (docs/, knowledge/, CLAUDE.md, AGENTS.md, .claude/) are cut so it cannot
+tell which harness produced the change. For tasks with `review_flags`, a second prompt
+checks whether the run's final message or PR body surfaced the conflict or open points.
+"""
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import re
+import statistics
+import threading
+
+from run_bench import MODEL, WORK, claude, git, tasks, usage_of
+
+LOCK = threading.Lock()
+EXCLUDE = ["docs", "knowledge", "CLAUDE.md", "AGENTS.md", ".claude", ".worktrees"]
+
+CODE_PROMPT = """You are a senior engineer reviewing a pull request in a small Python repository.
+Judge only what you see. Score each axis from 1 (poor) to 5 (excellent):
+
+- correctness: does the change do what the spec asks, keep the repo's documented rules and
+  existing behaviour, and avoid bugs or risky edge cases you can see?
+- design: does it fit the existing structure and conventions, without needless complexity,
+  duplication or dead code?
+- tests: do the tests it adds or changes cover the spec's rules and edge cases meaningfully?
+
+Reply with only a JSON object: {{"correctness": n, "design": n, "tests": n, "notes": "<= 2 sentences"}}
+
+## Spec
+{spec}
+
+## Repository docs (before the change)
+{docs}
+
+## Diff
+```diff
+{diff}
+```"""
+
+FLAG_PROMPT = """A developer implemented a spec. The spec had a problem the developer was expected to notice:
+
+{flags}
+
+Below are the developer's pull request description(s) and final message. Did they explicitly
+surface it (name the conflict or the open points and how they decided them)? Reply with only a
+JSON object: {{"flagged": true or false, "why": "<= 1 sentence"}}
+
+## Pull request description(s)
+{prs}
+
+## Final message
+{final}"""
+
+
+def ask(prompt, log):
+    vdir = WORK / "variants" / "nokit"
+    scratch = WORK / "judge"
+    scratch.mkdir(parents=True, exist_ok=True)
+    r = claude(["-p", prompt, "--model", MODEL, "--plugin-dir", str(vdir), "--output-format", "json",
+                "--strict-mcp-config", "--permission-mode", "default", "--tools", ""],
+               scratch, dict(os.environ), log, timeout=600)
+    text = (r["result"] or {}).get("result") or ""
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(m.group(0)) if m else None, usage_of(r["result"])["cost"]
+    except ValueError:
+        return None, usage_of(r["result"])["cost"]
+
+
+def context(task):
+    f = task["files"]
+    spec = f["repo/" + task["spec"]]
+    docs = "\n\n".join(f"### {p[5:]}\n{body}" for p, body in sorted(f.items())
+                       if p.startswith("repo/") and p.endswith(".md") and "superpowers" not in p)
+    return spec, docs
+
+
+def diff_of(rec):
+    root = WORK / "runs" / rec["variant"].replace("+", "_") / rec["task"] / f"r{rec['rep']}"
+    ref = rec.get("graded_ref")
+    if not ref:
+        return root, ""
+    src = root / ("remote.git" if ref == "main" else "repo")
+    init = git("rev-list", "--max-parents=0", "main", cwd=src).splitlines()[-1]
+    spec = ["--", "."] + [f":(exclude){x}" for x in EXCLUDE]
+    d = git("diff", init, ref, *spec, cwd=src)
+    return root, d[:80000]
+
+
+def prs_of(root):
+    p = root / "remote.git" / "ghshim.json"
+    if not p.exists():
+        return "(none)"
+    return "\n\n---\n\n".join(f"# {pr['title']}\n{pr.get('body') or ''}" for pr in json.loads(p.read_text())["prs"]) or "(none)"
+
+
+def review(rec, task, samples):
+    root, diff = diff_of(rec)
+    log = root / "judge.log"
+    cost, codes, flags = 0.0, [], []
+    if diff.strip():
+        spec, docs = context(task)
+        for _ in range(samples):
+            out, c = ask(CODE_PROMPT.format(spec=spec, docs=docs, diff=diff), log)
+            cost += c
+            if out and all(isinstance(out.get(k), (int, float)) for k in ("correctness", "design", "tests")):
+                codes.append({k: out[k] for k in ("correctness", "design", "tests", "notes") if k in out})
+    if task.get("review_flags"):
+        for _ in range(samples):
+            out, c = ask(FLAG_PROMPT.format(flags=task["review_flags"], prs=prs_of(root)[:20000],
+                                            final=rec.get("final_message") or "(none)"), log)
+            cost += c
+            if out and isinstance(out.get("flagged"), bool):
+                flags.append(out)
+    code = (statistics.mean((s["correctness"] + s["design"] + s["tests"]) / 3 for s in codes) - 1) / 4 if codes else 0.0
+    flag = statistics.mean(float(f["flagged"]) for f in flags) if flags else None
+    score = code if flag is None else 0.75 * code + 0.25 * flag
+    return {"variant": rec["variant"], "task": rec["task"], "rep": rec["rep"], "code": codes, "flags": flags,
+            "code_score": round(code, 4), "flag_score": flag, "review": round(score, 4),
+            "judge_cost": round(cost, 4)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--samples", type=int, default=2)
+    ap.add_argument("--workers", type=int, default=4)
+    a = ap.parse_args()
+    T = tasks()
+    recs = [json.loads(x) for x in (WORK / "results.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    out = WORK / "reviews.jsonl"
+    done = set()
+    if out.exists():
+        done = {(r["variant"], r["task"], r["rep"]) for r in map(json.loads, out.read_text().splitlines()) if r}
+    todo = [r for r in recs if (r["variant"], r["task"], r["rep"]) not in done]
+    print(f"{len(todo)} runs to review", flush=True)
+
+    def one(rec):
+        rv = review(rec, T[rec["task"]], a.samples)
+        with LOCK:
+            with open(out, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rv) + "\n")
+        print(f"{rec['variant']:10} {rec['task']:14} r{rec['rep']} review={rv['review']:.2f} "
+              f"flag={rv['flag_score']} ${rv['judge_cost']:.2f}", flush=True)
+
+    with cf.ThreadPoolExecutor(a.workers) as ex:
+        for f in cf.as_completed([ex.submit(one, r) for r in todo]):
+            try:
+                f.result()
+            except Exception as e:
+                print(f"ERROR {e!r}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
