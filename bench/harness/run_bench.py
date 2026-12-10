@@ -1,7 +1,9 @@
 """Run harness variants on the benchmark tasks and grade each run with hidden tests.
 
 python run_bench.py run --variants base,lean --tasks all --reps 1 [--rep-start 1] [--workers 3] [--cap 400]
-Results append to <work>/results.jsonl, one line per run.
+    [--suite swe] [--skip-done]
+Results append to <work>/results.jsonl, one line per run. `--suite swe` runs the SWE-bench
+instances in swe/instances.txt (see swe.py) instead of the synthetic tasks.
 """
 
 import argparse
@@ -305,6 +307,7 @@ def spent():
 
 
 STOP = threading.Event()
+SUITE = {"name": "synthetic"}
 
 
 def _limited(a):
@@ -319,14 +322,23 @@ def run_one(variant, task, rep, cap):
     vdir = WORK / "variants" / dirname(variant)
     _, venv, prompt_tpl = VARIANTS[variant]
     root = WORK / "runs" / dirname(variant) / task["id"] / f"r{rep}"
-    repo, bare, init = setup_sandbox(task, root)
+    swe = SUITE["name"] == "swe"
+    if swe:
+        import swe as swe_suite
+    repo, bare, init = (swe_suite.setup_sandbox if swe else setup_sandbox)(task, root)
     log = root / "claude.log"
     env = dict(os.environ)
     env["PATH"] = str(SHIM) + os.pathsep + env["PATH"]
     env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
     env.update(venv)
+    note = SANDBOX_NOTE
+    if swe:
+        extra = swe_suite.env(task)
+        env["PATH"] = extra.pop("PATH_PREPEND") + os.pathsep + env["PATH"]
+        env.update(extra)
+        note += " " + task["note"]
     base = ["--plugin-dir", str(vdir), "--model", MODEL, "--permission-mode", "auto", "--permission-prompts", "none",
-            "--output-format", "json", "--append-system-prompt", SANDBOX_NOTE]
+            "--output-format", "json", "--append-system-prompt", note]
     attempts, replies, sim_cost = [], [], 0.0
     t0 = time.time()
     a = claude(["-p", prompt_tpl.format(spec=task["spec"]), *base], repo, env, log)
@@ -342,7 +354,7 @@ def run_one(variant, task, rep, cap):
         attempts.append(a)
     wall = round(time.time() - t0, 1)
     usages = [usage_of(x["result"]) for x in attempts]
-    g = grade(task, root, init)
+    g = (swe_suite.grade if swe else grade)(task, root, init)
     rec = {
         "variant": variant, "task": task["id"], "size": task["size"], "rep": rep,
         "wall_s": wall, "attempts": len(attempts), "replies": len(replies),
@@ -383,17 +395,35 @@ def main():
     r.add_argument("--workers", type=int, default=3)
     r.add_argument("--cap", type=float, default=400)
     r.add_argument("--seed", type=int, default=7)
+    r.add_argument("--suite", choices=["synthetic", "swe"], default="synthetic")
+    r.add_argument("--skip-done", action="store_true", help="skip runs already in results.jsonl")
     a = ap.parse_args()
-    T = tasks()
+    SUITE["name"] = a.suite
+    if a.suite == "swe":
+        import swe as swe_suite
+        T = swe_suite.tasks()
+    else:
+        T = tasks()
     names = a.variants.split(",")
     tids = list(T) if a.tasks == "all" else a.tasks.split(",")
     for n in names + ["nokit"]:
         build(WORK / "variants", n)
     jobs = [(v, T[t], rep) for rep in range(a.rep_start, a.rep_start + a.reps) for v in names for t in tids]
+    if a.skip_done and (WORK / "results.jsonl").exists():
+        done = {(r["variant"], r["task"], r["rep"]) for r in map(json.loads, (WORK / "results.jsonl").read_text(
+            encoding="utf-8").splitlines()) if r}
+        jobs = [j for j in jobs if (j[0], j[1]["id"], j[2]) not in done]
     random.Random(a.seed).shuffle(jobs)
+    one = run_one
+    if a.suite == "swe":
+        # Task by task, so only a few multi-GB task images are on disk at once.
+        order = {t: i for i, t in enumerate(tids)}
+        jobs.sort(key=lambda j: order[j[1]["id"]])
+        life = swe_suite.Lifecycle(jobs)
+        one = life.wrap(run_one)
     print(f"{len(jobs)} runs, {a.workers} workers, cap ${a.cap}, spent so far ${spent():.2f}", flush=True)
     with cf.ThreadPoolExecutor(a.workers) as ex:
-        futs = {ex.submit(run_one, v, t, rep, a.cap): (v, t["id"], rep) for v, t, rep in jobs}
+        futs = {ex.submit(one, v, t, rep, a.cap): (v, t["id"], rep) for v, t, rep in jobs}
         for f in cf.as_completed(futs):
             try:
                 f.result()
