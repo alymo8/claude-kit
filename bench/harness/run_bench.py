@@ -1,7 +1,6 @@
 """Run harness variants on the benchmark tasks and grade each run with hidden tests.
 
 python run_bench.py run --variants base,lean --tasks all --reps 1 [--rep-start 1] [--workers 3] [--cap 400]
-python run_bench.py regrade
 Results append to <work>/results.jsonl, one line per run.
 """
 
@@ -307,12 +306,8 @@ def main():
     r.add_argument("--workers", type=int, default=3)
     r.add_argument("--cap", type=float, default=400)
     r.add_argument("--seed", type=int, default=7)
-    sp.add_parser("regrade")
     a = ap.parse_args()
     T = tasks()
-    if a.cmd == "regrade":
-        print("not implemented")
-        return
     names = a.variants.split(",")
     tids = list(T) if a.tasks == "all" else a.tasks.split(",")
     for n in names + ["nokit"]:
