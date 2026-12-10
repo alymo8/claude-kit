@@ -118,7 +118,20 @@ def main():
               f"{statistics.median(r['cost_total'] for r in rs):.2f} | {statistics.median(r['wall_s'] for r in rs) / 60:.1f} | "
               f"{statistics.mean(r['tokens_total'] for r in rs) / 1e6:.2f} | {statistics.mean(r['replies'] for r in rs):.1f} |")
     tasks = sorted({r["task"] for r in rows})
-    print("\nQuality by task (mean hidden-test share, halved when not landed):\n")
+    if any("hidden_weighted" in r for r in rows):
+        print("\nQuality parts (means): requirement-weighted hidden tests, original tests kept, blind review, "
+              "conflict or open points flagged (tasks with flags):\n")
+        print("| Variant | Hidden (weighted) | Original tests | Review | Flagged | Unreviewed |")
+        print("|---|---|---|---|---|---|")
+        for v in order:
+            rs = [r for r in by_v[v] if "hidden_weighted" in r]
+            rv = [r["review"] for r in rs if r.get("review") is not None]
+            fl = [r["flag"] for r in rs if r.get("flag") is not None]
+            print(f"| {v} | {statistics.mean(r['hidden_weighted'] for r in rs):.3f} | "
+                  f"{statistics.mean(r['regress'] for r in rs):.3f} | "
+                  f"{statistics.mean(rv) if rv else float('nan'):.3f} | "
+                  f"{statistics.mean(fl) if fl else float('nan'):.2f} | {len(rs) - len(rv)} |")
+    print("\nQuality by task (mean; for the hard tasks the quality formula above, halved when not landed):\n")
     print("| Variant | " + " | ".join(tasks) + " |")
     print("|---|" + "---|" * len(tasks))
     for v in order:
