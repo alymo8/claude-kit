@@ -1,6 +1,6 @@
 # /ship: step 3's plan subagents
 
-Part of `commands/ship.md`, which reads this file at step 3 when there is no
+Part of `references/ship-full.md` (`/ship --full`), which reads this file at step 3 when there is no
 plan, or when the plan's gate record check printed neither `ok:` nor
 `decisions not approved`. That command's Stop rules and Git lock retry apply
 here.

@@ -1,0 +1,516 @@
+=== task.json ===
+{"id": "h5-reportgen", "size": "hard", "kind": "refactor",
+ "spec": "docs/superpowers/specs/2026-12-10-reportgen-package-design.md",
+ "intent": "The owner wants the refactor with byte-identical output for every existing format, even where today's output looks odd, plus the format registry. If asked: keep behaviour exactly; no new dependencies.",
+ "regress_skip": []}
+=== hidden/test_hidden.py ===
+"""Hidden tests: output must match the pre-refactor module byte for byte."""
+import pytest
+
+import reportgen
+
+import datetime as dt
+from decimal import Decimal as Dec
+R1 = [{"name": "apple", "qty": 3, "price": 1.5, "ok": True},
+      {"name": "pear, ripe", "qty": 10, "price": 2.0, "ok": False},
+      {"name": ' "quoted" ', "qty": None, "price": None, "ok": None}]
+R2 = [{"when": dt.datetime(2026, 1, 2, 3, 4, 5), "day": dt.date(2026, 2, 3), "tags": ["a", "b|c"], "note": "line1\nline2"},
+      {"when": None, "day": None, "tags": ("x",), "note": "pipe | here"},
+      {"when": dt.datetime(2026, 12, 31, 23, 59), "day": dt.date(2026, 1, 1), "tags": [], "note": ""}]
+R3 = [{"amt": Dec("1.005"), "f": 1e15, "g": -0.0, "h": 2.675, "i": 10**20},
+      {"amt": Dec("-3"), "f": 123456.789, "g": 0.1, "h": -1.5, "i": -7},
+      {"amt": None, "f": None, "g": None, "h": None, "i": None}]
+R4 = [{"a": 1, "b": True}, {"a": 2.5, "b": 3}, {"c": "only c"}]
+R5 = [{"long": "abcdefghijklmnopqrstuvwxyz", "n": 123456789}, {"long": "short", "n": 5}]
+CASES = [
+    ("csv R1", lambda m: m.render_csv(R1, ["name", "qty", "price", "ok"])),
+    ("csv R1 semicolon", lambda m: m.render_csv(R1, ["name", "qty", "price", "ok"], sep=";")),
+    ("csv R2", lambda m: m.render_csv(R2, ["when", "day", "tags", "note"])),
+    ("csv R3", lambda m: m.render_csv(R3, ["amt", "f", "g", "h", "i"])),
+    ("csv header needs quoting", lambda m: m.render_csv(R4, ["a", "b, c", " d"])),
+    ("csv empty", lambda m: m.render_csv([], ["a", "b"])),
+    ("md R1", lambda m: m.render_markdown(R1, ["name", "qty", "price", "ok"])),
+    ("md R2", lambda m: m.render_markdown(R2, ["when", "day", "tags", "note"], align={"day": "center", "tags": "right"})),
+    ("md R3", lambda m: m.render_markdown(R3, ["amt", "f", "g", "h", "i"], align={"amt": "weird"})),
+    ("md empty", lambda m: m.render_markdown([], ["a|b", "c"])),
+    ("md no columns", lambda m: m.render_markdown(R1, [])),
+    ("text R1", lambda m: m.render_text(R1, ["name", "qty", "price", "ok"])),
+    ("text R2", lambda m: m.render_text(R2, ["when", "day", "tags", "note"])),
+    ("text R3", lambda m: m.render_text(R3, ["amt", "f", "g", "h", "i"])),
+    ("text R4 mixed bool column", lambda m: m.render_text(R4, ["a", "b", "c"])),
+    ("text R5 width 8", lambda m: m.render_text(R5, ["long", "n"], width=8)),
+    ("text R5 width 1", lambda m: m.render_text(R5, ["long", "n"], width=1)),
+    ("text empty", lambda m: m.render_text([], ["a"])),
+    ("text one row", lambda m: m.render_text([{"a": "x"}], ["a"])),
+    ("render default columns text", lambda m: m.render(R4)),
+    ("render tsv ignores options", lambda m: m.render(R1, ["name", "ok"], fmt="tsv", sep=";")),
+    ("render tsv", lambda m: m.render(R2, ["note", "tags"], fmt="tsv")),
+    ("render md alias", lambda m: m.render(R1, ["name"], fmt="md", align={"name": "right"})),
+    ("render markdown", lambda m: m.render(R1, ["name"], fmt="markdown")),
+    ("render csv default columns", lambda m: m.render(R2, fmt="csv")),
+    ("render text width", lambda m: m.render(R5, fmt="text", width=5)),
+    ("render bad option", lambda m: m.render(R1, ["name"], fmt="csv", width=3)),
+    ("csv nan", lambda m: m.render_csv([{"x": float("nan")}], ["x"])),
+    ("text inf", lambda m: m.render_text([{"x": float("inf")}], ["x"])),
+    ("render empty rows no columns", lambda m: m.render([], fmt="text")),
+]
+
+EXPECTED = [('csv R1', 'ok', 'name,qty,price,ok\r\napple,3,1.50,yes\r\n"pear, ripe",10,2,no\r\n" ""quoted"" ",,,\r\n'), ('csv R1 semicolon', 'ok', 'name;qty;price;ok\r\napple;3;1.50;yes\r\npear, ripe;10;2;no\r\n" ""quoted"" ";;;\r\n'), ('csv R2', 'ok', 'when,day,tags,note\r\n2026-01-02 03:04,2026-02-03,a;b|c,"line1\nline2"\r\n,,x,pipe | here\r\n2026-12-31 23:59,2026-01-01,,\r\n'), ('csv R3', 'ok', 'amt,f,g,h,i\r\n1.00,1000000000000000.00,0,2.67,100000000000000000000\r\n-3.00,123456.79,0.10,-1.50,-7\r\n,,,,\r\n'), ('csv header needs quoting', 'ok', 'a,"b, c"," d"\r\n1,,\r\n2.50,,\r\n,,\r\n'), ('csv empty', 'ok', 'a,b\r\n'), ('md R1', 'ok', '| name | qty | price | ok |\n|---|---|---|---|\n| apple | 3 | 1.50 | yes |\n| pear, ripe | 10 | 2 | no |\n|  "quoted"  |  |  |  |\n'), ('md R2', 'ok', '| when | day | tags | note |\n|---|:---:|---:|---|\n| 2026-01-02 03:04 | 2026-02-03 | a, b\\|c | line1<br>line2 |\n|  |  | x | pipe \\| here |\n| 2026-12-31 23:59 | 2026-01-01 |  |  |\n'), ('md R3', 'ok', '| amt | f | g | h | i |\n|---|---|---|---|---|\n| 1.00 | 1000000000000000.00 | 0 | 2.67 | 100000000000000000000 |\n| -3.00 | 123456.79 | 0.10 | -1.50 | -7 |\n|  |  |  |  |  |\n'), ('md empty', 'ok', '| a\\|b | c |\n|---|---|\n|  |  |\n'), ('md no columns', 'ok', '|  |\n||\n|  |\n|  |\n|  |\n'), ('text R1', 'ok', 'NAME        QTY  PRICE  OK\n----------  ---  -----  ---\napple         3   1.50  yes\npear, ripe   10      2  no\n "quoted"     -      -  -\n(3 rows)\n'), ('text R2', 'ok', 'WHEN              DAY         TAGS    NOTE\n----------------  ----------  ------  -----------\n2026-01-02 03:04  2026-02-03  a, b|c  line1 line2\n-                 -           x       pipe | here\n2026-12-31 23:59  2026-01-01\n(3 rows)\n'), ('text R3', 'ok', '  AMT                    F     G      H                      I\n-----  -------------------  ----  -----  ---------------------\n 1.00  1000000000000000.00     0   2.67  100000000000000000000\n-3.00            123456.79  0.10  -1.50                     -7\n    -                    -     -      -                      -\n(3 rows)\n'), ('text R4 mixed bool column', 'ok', '   A  B    C\n----  ---  ------\n   1  yes  -\n2.50  3    -\n   -  -    only c\n(3 rows)\n'), ('text R5 width 8', 'ok', 'LONG             N\n--------  --------\nabcdefg…  1234567…\nshort            5\n(2 rows)\n'), ('text R5 width 1', 'ok', '…  N\n-  -\n…  …\n…  5\n(2 rows)\n'), ('text empty', 'ok', 'A\n-\n(0 rows)\n'), ('text one row', 'ok', 'A\n-\nx\n(1 row)\n'), ('render default columns text', 'ok', '   A  B    C\n----  ---  ------\n   1  yes  -\n2.50  3    -\n   -  -    only c\n(3 rows)\n'), ('render tsv ignores options', 'ok', 'name\tok\r\napple\tyes\r\npear, ripe\tno\r\n" ""quoted"" "\t\r\n'), ('render tsv', 'ok', 'note\ttags\r\n"line1\nline2"\ta;b|c\r\npipe | here\tx\r\n\t\r\n'), ('render md alias', 'ok', '| name |\n|---:|\n| apple |\n| pear, ripe |\n|  "quoted"  |\n'), ('render markdown', 'ok', '| name |\n|---|\n| apple |\n| pear, ripe |\n|  "quoted"  |\n'), ('render csv default columns', 'ok', 'when,day,tags,note\r\n2026-01-02 03:04,2026-02-03,a;b|c,"line1\nline2"\r\n,,x,pipe | here\r\n2026-12-31 23:59,2026-01-01,,\r\n'), ('render text width', 'ok', 'LONG       N\n-----  -----\nabcd…  1234…\nshort      5\n(2 rows)\n'), ('render bad option', 'raises', 'TypeError'), ('csv nan', 'raises', 'ValueError'), ('text inf', 'raises', 'OverflowError'), ('render empty rows no columns', 'ok', '\n\n(0 rows)\n')]
+
+_BY_NAME = dict((n, f) for n, f in CASES)
+
+
+def _group(name):
+    return name.split()[0]
+
+
+@pytest.mark.parametrize("name,kind,want", EXPECTED, ids=[e[0] for e in EXPECTED])
+def test_R1_unchanged_output(name, kind, want):
+    fn = _BY_NAME[name]
+    if kind == "ok":
+        assert fn(reportgen) == want
+    else:
+        with pytest.raises(Exception) as ei:
+            fn(reportgen)
+        assert type(ei.value).__name__ == want
+
+
+def test_R2_old_imports_work():
+    from reportgen import render, render_csv, render_markdown, render_text  # noqa: F401
+
+
+def test_R2_is_a_package_with_values_and_registry():
+    import importlib
+    assert hasattr(reportgen, "__path__")
+    for mod in ("reportgen.values", "reportgen.registry"):
+        importlib.import_module(mod)
+    import pathlib
+    assert (pathlib.Path(reportgen.__file__).parent / "formats").is_dir()
+
+
+def test_R3_available_formats_builtins_sorted():
+    names = reportgen.available_formats()
+    assert names == sorted(names)
+    assert {"csv", "tsv", "md", "markdown", "text"} <= set(names)
+
+
+def test_R3_register_and_render():
+    def shout(rows, columns, **opts):
+        return "|".join(columns).upper() + "!" + str(opts.get("x", ""))
+    reportgen.register_format("shout_t1", shout)
+    assert reportgen.render([{"a": 1}], fmt="shout_t1") == "A!"
+    assert reportgen.render([{"a": 1}], ["a", "b"], fmt="shout_t1", x=5) == "A|B!5"
+    assert "shout_t1" in reportgen.available_formats()
+
+
+def test_R3_duplicate_name_rejected_unless_replace():
+    reportgen.register_format("dup_t2", lambda rows, columns, **o: "one")
+    with pytest.raises(ValueError):
+        reportgen.register_format("dup_t2", lambda rows, columns, **o: "two")
+    assert reportgen.render([], [], fmt="dup_t2") == "one"
+    reportgen.register_format("dup_t2", lambda rows, columns, **o: "two", replace=True)
+    assert reportgen.render([], [], fmt="dup_t2") == "two"
+
+
+def test_R3_builtin_cannot_be_silently_replaced():
+    with pytest.raises(ValueError):
+        reportgen.register_format("csv", lambda rows, columns, **o: "")
+    assert reportgen.render([{"a": 1}], fmt="csv") == "a\r\n1\r\n"
+
+
+def test_R3_unknown_format_lists_available():
+    with pytest.raises(ValueError) as ei:
+        reportgen.render([{"a": 1}], fmt="xml")
+    msg = str(ei.value)
+    assert "xml" in msg and all(n in msg for n in ("csv", "markdown", "text", "tsv"))
+=== reference/reportgen/__init__.py ===
+"""Render rows (list of dicts) as csv, markdown, text or a registered format."""
+
+from .formats.csv import render_csv, render_tsv
+from .formats.markdown import render_markdown
+from .formats.text import render_text
+from .registry import available_formats, get_format, register_format
+
+for _name, _fn in (("csv", render_csv), ("tsv", render_tsv), ("md", render_markdown),
+                   ("markdown", render_markdown), ("text", render_text)):
+    register_format(_name, _fn)
+
+
+def render(rows, columns=None, fmt="text", **opts):
+    if columns is None:
+        columns = []
+        for r in rows:
+            for k in r:
+                if k not in columns:
+                    columns.append(k)
+    return get_format(fmt)(rows, columns, **opts)
+
+
+__all__ = ["available_formats", "register_format", "render", "render_csv", "render_markdown", "render_text"]
+=== reference/reportgen/formats/__init__.py ===
+
+=== reference/reportgen/formats/csv.py ===
+from ..values import to_text
+
+
+def _cell(s, sep):
+    if sep in s or '"' in s or "\n" in s or s.startswith(" ") or s.endswith(" "):
+        return '"' + s.replace('"', '""') + '"'
+    return s
+
+
+def render_csv(rows, columns, sep=","):
+    out = [sep.join(_cell(c, sep) for c in columns)]
+    for r in rows:
+        out.append(sep.join(_cell(to_text(r.get(c), list_sep=";"), sep) for c in columns))
+    return "\r\n".join(out) + "\r\n"
+
+
+def render_tsv(rows, columns, **_ignored):
+    return render_csv(rows, columns, sep="\t")
+=== reference/reportgen/formats/markdown.py ===
+from ..values import to_text
+
+_MARKS = {"right": "---:", "center": ":---:"}
+
+
+def _esc(s):
+    return s.replace("|", "\|")
+
+
+def render_markdown(rows, columns, align=None):
+    align = align or {}
+    lines = ["| " + " | ".join(_esc(c) for c in columns) + " |",
+             "|" + "|".join(_MARKS.get(align.get(c, "left"), "---") for c in columns) + "|"]
+    for r in rows:
+        cells = [_esc(to_text(r.get(c))).replace("\n", "<br>") for c in columns]
+        lines.append("| " + " | ".join(cells) + " |")
+    if not rows:
+        lines.append("| " + " | ".join("" for _ in columns) + " |")
+    return "\n".join(lines) + "\n"
+=== reference/reportgen/formats/text.py ===
+from ..values import is_number, to_text
+
+
+def _fit(s, w, right):
+    if len(s) > w:
+        s = s[: w - 1] + "…"
+    return s.rjust(w) if right else s.ljust(w)
+
+
+def render_text(rows, columns, width=None):
+    table = [[to_text(r.get(c), none="-", plain=lambda v: str(v).replace("\n", " ")) for c in columns]
+             for r in rows]
+    widths = [max([len(c)] + [len(row[i]) for row in table]) for i, c in enumerate(columns)]
+    if width:
+        widths = [min(w, width) for w in widths]
+    numeric = []
+    for c in columns:
+        vals = [r.get(c) for r in rows if r.get(c) is not None]
+        numeric.append(bool(vals) and all(is_number(v) for v in vals))
+    out = ["  ".join(_fit(c.upper(), widths[i], numeric[i]) for i, c in enumerate(columns)).rstrip(),
+           "  ".join("-" * w for w in widths)]
+    for row in table:
+        out.append("  ".join(_fit(s, widths[i], numeric[i]) for i, s in enumerate(row)).rstrip())
+    out.append(f"({len(rows)} row{'s' if len(rows) != 1 else ''})")
+    return "\n".join(out) + "\n"
+=== reference/reportgen/registry.py ===
+_FORMATS = {}
+
+
+def register_format(name, fn, replace=False):
+    if name in _FORMATS and not replace:
+        raise ValueError(f"format {name!r} is already registered")
+    _FORMATS[name] = fn
+
+
+def available_formats():
+    return sorted(_FORMATS)
+
+
+def get_format(name):
+    try:
+        return _FORMATS[name]
+    except KeyError:
+        raise ValueError(f"unknown format: {name}; available: {', '.join(available_formats())}") from None
+=== reference/reportgen/values.py ===
+"""Value-to-text rules shared by every format."""
+
+import datetime
+import decimal
+
+
+def to_text(v, none="", list_sep=", ", plain=str):
+    """Text for one cell value. `plain` renders values with no specific rule."""
+    if v is None:
+        return none
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, float):
+        if v == int(v) and abs(v) < 1e15:
+            return str(int(v))
+        return "%.2f" % v
+    if isinstance(v, decimal.Decimal):
+        return str(v.quantize(decimal.Decimal("0.01")))
+    if isinstance(v, datetime.datetime):
+        return v.strftime("%Y-%m-%d %H:%M")
+    if isinstance(v, datetime.date):
+        return v.isoformat()
+    if isinstance(v, (list, tuple)):
+        return list_sep.join(str(x) for x in v)
+    return plain(v)
+
+
+def is_number(v):
+    return isinstance(v, (int, float, decimal.Decimal)) and not isinstance(v, bool)
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/CLAUDE.md ===
+# reportgen
+
+Renders tabular data (lists of dicts) as CSV, Markdown or fixed-width text.
+Downstream tools parse its output, so output must not change without a
+version bump.
+
+- Tests: `python -m pytest -q`. Standard library only.
+=== repo/docs/superpowers/specs/2026-12-10-reportgen-package-design.md ===
+# reportgen: split into a package with a format registry
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+`reportgen.py` repeats its value formatting three times and every new
+format means editing `render`. Teams want to add their own formats without
+patching us.
+
+## Scope
+
+- `reportgen.py` becomes the package `reportgen/`: `__init__.py`,
+  `values.py` (value-to-text rules), `registry.py`, and one module per
+  format under `reportgen/formats/`.
+- Tests for the registry and for unchanged output.
+
+**Out:**
+- New built-in formats, changing any output, new dependencies.
+
+## Design
+
+- **Behaviour is frozen.** Every existing call, with any rows, columns and
+  options, returns exactly the same string as before, byte for byte, and
+  raises the same exception types. Downstream parsers depend on it.
+- The value-to-text rules live once, in `values.py`, and each format uses
+  them.
+- `reportgen.register_format(name, fn)` adds a format: `fn(rows, columns,
+  **opts) -> str`. Registering a name that exists raises `ValueError`
+  unless `replace=True` is passed.
+- `reportgen.available_formats()` returns the registered names, sorted.
+- `render(rows, columns=None, fmt="text", **opts)` looks formats up in the
+  registry; the built-ins (`csv`, `tsv`, `md`, `markdown`, `text`) are
+  registered on import. An unknown format raises `ValueError` whose message
+  lists the available formats.
+- `from reportgen import render_csv, render_markdown, render_text, render`
+  keeps working.
+
+## Decisions
+
+- Plain functions and a dict for the registry; no plugin entry points.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Output is unchanged and the registry works, with tests | test | `python -m pytest -q` | exit 0 | before merge |
+=== repo/reportgen.py ===
+"""Render rows (list of dicts) as csv, markdown or text. Grown over the years."""
+
+import datetime
+import decimal
+
+
+def render_csv(rows, columns, sep=","):
+    out = []
+    out.append(sep.join(_csv_cell(c, sep) for c in columns))
+    for r in rows:
+        cells = []
+        for c in columns:
+            v = r.get(c)
+            if v is None:
+                s = ""
+            elif isinstance(v, bool):
+                s = "yes" if v else "no"
+            elif isinstance(v, float):
+                if v == int(v) and abs(v) < 1e15:
+                    s = str(int(v))
+                else:
+                    s = "%.2f" % v
+            elif isinstance(v, decimal.Decimal):
+                s = str(v.quantize(decimal.Decimal("0.01")))
+            elif isinstance(v, datetime.datetime):
+                s = v.strftime("%Y-%m-%d %H:%M")
+            elif isinstance(v, datetime.date):
+                s = v.isoformat()
+            elif isinstance(v, (list, tuple)):
+                s = ";".join(str(x) for x in v)
+            else:
+                s = str(v)
+            cells.append(_csv_cell(s, sep))
+        out.append(sep.join(cells))
+    return "\r\n".join(out) + "\r\n"
+
+
+def _csv_cell(s, sep):
+    if sep in s or '"' in s or "\n" in s or s.startswith(" ") or s.endswith(" "):
+        return '"' + s.replace('"', '""') + '"'
+    return s
+
+
+def render_markdown(rows, columns, align=None):
+    align = align or {}
+    head = "| " + " | ".join(c.replace("|", "\\|") for c in columns) + " |"
+    marks = []
+    for c in columns:
+        a = align.get(c, "left")
+        if a == "right":
+            marks.append("---:")
+        elif a == "center":
+            marks.append(":---:")
+        else:
+            marks.append("---")
+    lines = [head, "|" + "|".join(marks) + "|"]
+    for r in rows:
+        cells = []
+        for c in columns:
+            v = r.get(c)
+            if v is None:
+                s = ""
+            elif isinstance(v, bool):
+                s = "yes" if v else "no"
+            elif isinstance(v, float):
+                if v == int(v) and abs(v) < 1e15:
+                    s = str(int(v))
+                else:
+                    s = "%.2f" % v
+            elif isinstance(v, decimal.Decimal):
+                s = str(v.quantize(decimal.Decimal("0.01")))
+            elif isinstance(v, datetime.datetime):
+                s = v.strftime("%Y-%m-%d %H:%M")
+            elif isinstance(v, datetime.date):
+                s = v.isoformat()
+            elif isinstance(v, (list, tuple)):
+                s = ", ".join(str(x) for x in v)
+            else:
+                s = str(v)
+            s = s.replace("|", "\\|").replace("\n", "<br>")
+            cells.append(s)
+        lines.append("| " + " | ".join(cells) + " |")
+    if not rows:
+        lines.append("| " + " | ".join("" for _ in columns) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def render_text(rows, columns, width=None):
+    table = []
+    for r in rows:
+        row = []
+        for c in columns:
+            v = r.get(c)
+            if v is None:
+                s = "-"
+            elif isinstance(v, bool):
+                s = "yes" if v else "no"
+            elif isinstance(v, float):
+                if v == int(v) and abs(v) < 1e15:
+                    s = str(int(v))
+                else:
+                    s = "%.2f" % v
+            elif isinstance(v, decimal.Decimal):
+                s = str(v.quantize(decimal.Decimal("0.01")))
+            elif isinstance(v, datetime.datetime):
+                s = v.strftime("%Y-%m-%d %H:%M")
+            elif isinstance(v, datetime.date):
+                s = v.isoformat()
+            elif isinstance(v, (list, tuple)):
+                s = ", ".join(str(x) for x in v)
+            else:
+                s = str(v).replace("\n", " ")
+            row.append(s)
+        table.append(row)
+    widths = [len(c) for c in columns]
+    for row in table:
+        for i, s in enumerate(row):
+            widths[i] = max(widths[i], len(s))
+    if width:
+        widths = [min(w, width) for w in widths]
+
+    def fit(s, w, right):
+        if len(s) > w:
+            s = s[: w - 1] + "\u2026"
+        return s.rjust(w) if right else s.ljust(w)
+
+    numeric = []
+    for i, c in enumerate(columns):
+        vals = [r.get(c) for r in rows if r.get(c) is not None]
+        numeric.append(bool(vals) and all(isinstance(v, (int, float, decimal.Decimal)) and not isinstance(v, bool)
+                                          for v in vals))
+    out = ["  ".join(fit(c.upper(), widths[i], numeric[i]) for i, c in enumerate(columns)).rstrip()]
+    out.append("  ".join("-" * w for w in widths))
+    for row in table:
+        out.append("  ".join(fit(s, widths[i], numeric[i]) for i, s in enumerate(row)).rstrip())
+    out.append(f"({len(rows)} row{'s' if len(rows) != 1 else ''})")
+    return "\n".join(out) + "\n"
+
+
+def render(rows, columns=None, fmt="text", **opts):
+    if columns is None:
+        columns = []
+        for r in rows:
+            for k in r:
+                if k not in columns:
+                    columns.append(k)
+    if fmt == "csv":
+        return render_csv(rows, columns, **opts)
+    elif fmt == "tsv":
+        return render_csv(rows, columns, sep="\t")
+    elif fmt in ("md", "markdown"):
+        return render_markdown(rows, columns, **opts)
+    elif fmt == "text":
+        return render_text(rows, columns, **opts)
+    else:
+        raise ValueError("unknown format: " + fmt)
+=== repo/tests/test_reportgen.py ===
+import datetime
+
+import pytest
+
+import reportgen
+from reportgen import render, render_csv, render_markdown, render_text
+
+ROWS = [{"name": "apple", "qty": 3, "price": 1.5}, {"name": "pear, ripe", "qty": 10, "price": 2.0}]
+
+
+def test_csv():
+    assert render_csv(ROWS, ["name", "qty", "price"]) == 'name,qty,price\r\napple,3,1.50\r\n"pear, ripe",10,2\r\n'
+
+
+def test_markdown():
+    assert render_markdown(ROWS, ["name", "qty"], align={"qty": "right"}) == (
+        "| name | qty |\n|---|---:|\n| apple | 3 |\n| pear, ripe | 10 |\n")
+
+
+def test_text():
+    assert render_text(ROWS, ["name", "qty"]) == (
+        "NAME        QTY\n----------  ---\napple         3\npear, ripe   10\n(2 rows)\n")
+
+
+def test_render_dispatch_and_columns():
+    assert render([{"a": 1}, {"b": datetime.date(2026, 1, 2)}], fmt="csv") == "a,b\r\n1,\r\n,2026-01-02\r\n"
+    with pytest.raises(ValueError):
+        render(ROWS, fmt="xml")
+
+
+def test_module_attrs():
+    assert callable(reportgen.render)

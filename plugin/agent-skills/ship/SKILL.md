@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Use after a spec is approved to land it on main without further check-ins — plan, implement, CI, review, PR, green CI, squash-merge, verify main, clean up"
+description: "\"Use after a spec is approved to land it on main without further check-ins: build test-first, one review, PR, green CI, squash-merge, verify, clean up\""
 disable-model-invocation: true
 ---
 

@@ -14,8 +14,9 @@ Things that cost time in past runs and are not obvious from the code.
   its work uncommitted: give implementers `-n auto` or targeted tests, and
   let the main session run the full suite after each task commit.
 - The root `.gitignore` ignores every top-level path (`/*`) and lists the
-  kept ones (`!/CLAUDE.md`, ...). A new top-level file such as
-  `.gitattributes` stays untracked until you add a `!/<file>` line.
+  kept ones (`!/CLAUDE.md`, ...). A new top-level file or folder (such as
+  `.gitattributes` or `bench/`) stays untracked, and `git add` refuses it,
+  until you add a `!/<file>` or `!/<folder>/` line.
 - Git Bash's `sed -i` rewrites a CRLF working-copy file with LF endings.
   Patch CRLF files with the Edit tool or a Python script that reads and
   writes bytes. To restore CRLF after committing, delete the file and run
@@ -38,15 +39,16 @@ Things that cost time in past runs and are not obvious from the code.
   still fails it: put it in backticks or describe the shape.
 - In `tests/test_ship_command.py`, `_step(n)` collapses whitespace but
   `_stops()` returns the raw section, so a phrase that wraps across lines
-  in `ship.md` fails an `in _stops()` assertion. Normalise first:
+  in `references/ship-full.md` fails an `in _stops()` assertion. Normalise first:
   `" ".join(_stops().split())`.
-- `_step(n)` in `tests/test_ship_command.py` splits `ship.md` on every
+- `_step(n)` in `tests/test_ship_command.py` splits `references/ship-full.md` (the `/ship --full` pipeline) on every
   line that starts at column 0 with `<digits>. `. Prose added inside a step
   (sub-items included) stays indented 3 spaces (4 for steps 10–12), or
-  every later step's tests break. Plans that edit `ship.md` should say so.
+  every later step's tests break. Plans that edit `ship-full.md` should say so.
   Steps 8–12 live in `plugin/references/ship-finish.md`; the tests read
-  `helpers.command_text("ship")`, which inlines each reference file after
-  the paragraph that points to it.
+  `helpers.command_text("ship-full", "references")`, which inlines each
+  reference file after the paragraph that points to it. The lean
+  `commands/ship.md` has its own `test_lean_ship_*` tests.
 - A skill or command at 20,000 bytes or more fails `tests/test_skill_size.py`
   (Claude Code cuts it there after a compaction). Move late sections to
   `plugin/references/`, never into `commands/` (every `.md` there becomes a
@@ -85,7 +87,7 @@ Things that cost time in past runs and are not obvious from the code.
 - Measure a tracked file's size with `git show HEAD:<path> | wc -c`, not
   `wc -c <path>`: the working copy is checked out with CRLF and reads a
   few hundred bytes larger than the stored LF file.
-- `tests/test_ship_command.py` holds `plugin/commands/ship.md` below
+- `tests/test_ship_command.py` holds `plugin/references/ship-full.md` below
   19,798 bytes counted as a CRLF checkout (LF bytes plus one per line) on
   every platform; since v2.3.0 it is about 18,400. Text that would push it
   over moves to `plugin/references/ship-plan.md`, `ship-finish.md` or
@@ -390,3 +392,30 @@ The commands keep the rules and leave out the reasons; the reasons are here.
   flag), and the server rewrites `meta.json` with every turn while
   preserving unknown-or-known fields. The one way for a command to find
   its own session is the token round trip in `/archive-session` (ADR 0056).
+
+## Harness bench (`bench/harness/`)
+
+How to run it and what it measured: [`bench/harness/RESULTS.md`](../bench/harness/RESULTS.md).
+
+- A resumed headless session (`claude -p --resume <id>`) reports its
+  cumulative `total_cost_usd`, not the attempt's own: a run's cost is its
+  last attempt's cost, never the sum.
+- A subscription usage limit does not fail a headless run: the result is
+  `subtype: success` with a message like "You've hit your 5-hour limit".
+  `run_bench.py` treats that message as an infrastructure failure, writes
+  the run to `invalid-usage-limit.jsonl` and stops the batch. Move that
+  run's sandbox aside before rerunning it (`setup_sandbox` refuses an
+  existing one).
+- Agent Teams did not start a team in `claude -p`, even with
+  `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`; the teams variant fell back to
+  background subagents.
+- `--plugin-dir <dir>` holding a plugin named `agent-kit` overrides the
+  installed one for that run: its `rules.md` and kit map are the ones
+  injected.
+- Variants build from the plugin at commit `d96f0c8`
+  (`HARNESS_BENCH_PLUGIN_REF`), so `base` stays the pre-thinning harness;
+  the `shipped` variant builds from `HARNESS_BENCH_SHIPPED_REF` (default
+  `HEAD`).
+- In Git Bash, `ps` does not list Windows-native `python` processes, so a
+  `ps | grep` wait loop ends at once. Wait on bench processes from
+  PowerShell: `Get-CimInstance Win32_Process` filtered on `CommandLine`.
