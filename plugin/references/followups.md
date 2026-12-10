@@ -1,6 +1,6 @@
 # Follow-up ledger entries
 
-Read from `references/pr-body.md` (**After-merge checks**) at `/ship` step 7; ADR 0064.
+Read from `references/pr-body.md` (**After-merge checks**) at `/ship --full` step 7; ADR 0064.
 
 ## Writing entries
 

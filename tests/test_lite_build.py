@@ -424,4 +424,6 @@ def test_build_excludes_the_parallel_command():
 def test_lite_ships_the_ship_plan_reference():
     assert (LITE / "references" / "ship-plan.md").is_file()
     ship = (LITE / "commands" / "ship.md").read_text(encoding="utf-8")
-    assert "references/ship-plan.md" in ship
+    assert "references/ship-full.md" in ship
+    full = (LITE / "references" / "ship-full.md").read_text(encoding="utf-8")
+    assert "references/ship-plan.md" in full

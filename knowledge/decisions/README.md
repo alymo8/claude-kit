@@ -23,7 +23,7 @@ the next number; superseded ones are never deleted.
 | [0015](0015-spec-gate-replaces-full-read.md) | A spec gate replaces the user's full read of a spec | accepted | 2026-09-30 |
 | [0016](0016-plan-gate-signs-off-on-new-decisions-only.md) | A plan gate, with sign-off only on decisions the plan adds | accepted; amended by 0036 | 2026-09-30 |
 | [0017](0017-parallel-plan-tasks.md) | Independent plan tasks run as concurrent subagents | accepted; amended by 0037 | 2026-10-01 |
-| [0018](0018-ship-many-headless-children.md) | `/ship-many` runs independent specs as headless `/ship` children | accepted | 2026-10-01 |
+| [0018](0018-ship-many-headless-children.md) | `/ship-many` runs independent specs as headless `/ship` children | accepted; amended by 0071 | 2026-10-01 |
 | [0019](0019-spec-grill-opt-in.md) | An opt-in grill runs between the design and the spec | superseded by 0063 | 2026-10-01 |
 | [0020](0020-gates-end-with-verification.md) | Gates end with a verification round; blocking is a fixed set of classes | accepted | 2026-10-02 |
 | [0021](0021-ship-fast-skips-gates.md) | `/ship-fast` takes a POC spec to a PR with no gates | accepted; amended by 0022 | 2026-10-06 |
@@ -41,7 +41,7 @@ the next number; superseded ones are never deleted.
 | [0033](0033-cross-platform-installer.md) | Cross-platform Python installer | accepted; amended by 0052 | 2026-10-13 |
 | [0034](0034-workspace-rules-inject.md) | Workspace rules injected outside the kit folder | accepted; amended by 0050, 0052 | 2026-10-13 |
 | [0035](0035-process-rules-in-claude-md.md) | Process rules move from personal memory into `CLAUDE.md` | accepted; amended by 0050 | 2026-10-13 |
-| [0036](0036-ship-auto-approves-plan-decisions.md) | `/ship` approves the plan gate's decisions itself | accepted | 2026-10-16 |
+| [0036](0036-ship-auto-approves-plan-decisions.md) | `/ship` approves the plan gate's decisions itself | accepted; amended by 0071 | 2026-10-16 |
 | [0037](0037-lean-ship-orchestrator.md) | `/ship`'s main session coordinates; subagents write the plan and the code | accepted | 2026-10-20 |
 | [0038](0038-docker-disk-upkeep-outside-cleanup.md) | Docker disk upkeep runs outside the per-feature clean-up | accepted | 2026-10-21 |
 | [0039](0039-handoff-ages-by-written.md) | A handoff ages by its Written date, not by the session-end refresh | accepted | 2026-10-30 |
@@ -72,7 +72,8 @@ the next number; superseded ones are never deleted.
 | [0064](0064-follow-up-ledger.md) | after merge checks get a committed follow-up ledger and one keep, fix forward or simplify decision | accepted | 2026-12-04 |
 | [0065](0065-parallel-mode.md) | `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes | accepted; amended by 0068, 0070 | 2026-12-04 |
 | [0066](0066-coordinating-sessions.md) | In a batch of sessions, the session that started the others coordinates them and alone talks to the user | accepted; amended by 0069 | 2026-12-04 |
-| [0067](0067-lean-ship-per-plan-task.md) | Lean /ship measured per plan task, with split plan gating and a coordinating main session | accepted | 2026-12-05 |
+| [0067](0067-lean-ship-per-plan-task.md) | Lean /ship measured per plan task, with split plan gating and a coordinating main session | accepted; amended by 0071 | 2026-12-05 |
 | [0068](0068-parallel-many-goals.md) | `/parallel` runs several goals per repository | accepted | 2026-12-06 |
 | [0069](0069-coordinator-playbook.md) | Coordinators brief on time, archive done children and integrate them into one branch | accepted | 2026-12-06 |
 | [0070](0070-parallel-run-measures.md) | Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine | accepted | 2026-12-09 |
+| [0071](0071-lean-ship-default.md) | `/ship` defaults to a lean flow (`--full` keeps the gated pipeline) and the workspace rules are cut to their essentials | accepted | 2026-12-10 |

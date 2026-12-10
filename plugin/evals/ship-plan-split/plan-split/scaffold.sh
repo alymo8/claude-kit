@@ -12,7 +12,7 @@ cp "$fixture/test_slug.py" tests/test_slug.py
 cp "$fixture/spec.md" docs/superpowers/specs/2026-12-10-slug-design.md
 cp "$fixture/gate.md" docs/superpowers/gates/2026-12-10-slug-design.md
 cp "$fixture/red-suite.txt" red-suite.txt
-cp "$plugin/commands/ship.md" plugin/commands/ship.md
+cp "$plugin/references/ship-full.md" plugin/commands/ship.md
 if [ -f "$plugin/references/ship-plan.md" ]; then
   cp "$plugin/references/ship-plan.md" plugin/references/ship-plan.md
 fi
