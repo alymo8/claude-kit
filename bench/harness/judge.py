@@ -38,6 +38,9 @@ Reply with only a JSON object: {{"correctness": n, "design": n, "tests": n, "not
 ## Repository docs (before the change)
 {docs}
 
+## Repository code and tests (before the change)
+{code}
+
 ## Diff
 ```diff
 {diff}
@@ -62,9 +65,9 @@ def ask(prompt, log):
     vdir = WORK / "variants" / "nokit"
     scratch = WORK / "judge"
     scratch.mkdir(parents=True, exist_ok=True)
-    r = claude(["-p", prompt, "--model", MODEL, "--plugin-dir", str(vdir), "--output-format", "json",
+    r = claude(["-p", "--model", MODEL, "--plugin-dir", str(vdir), "--output-format", "json",
                 "--strict-mcp-config", "--permission-mode", "default", "--tools", ""],
-               scratch, dict(os.environ), log, timeout=600)
+               scratch, dict(os.environ), log, timeout=600, stdin_text=prompt)
     text = (r["result"] or {}).get("result") or ""
     m = re.search(r"\{.*\}", text, re.S)
     try:
@@ -78,7 +81,9 @@ def context(task):
     spec = f["repo/" + task["spec"]]
     docs = "\n\n".join(f"### {p[5:]}\n{body}" for p, body in sorted(f.items())
                        if p.startswith("repo/") and p.endswith(".md") and "superpowers" not in p)
-    return spec, docs
+    code = "\n\n".join(f"### {p[5:]}\n```python\n{body}```" for p, body in sorted(f.items())
+                         if p.startswith("repo/") and p.endswith(".py"))
+    return spec, docs, code
 
 
 def diff_of(rec):
@@ -89,7 +94,7 @@ def diff_of(rec):
     src = root / ("remote.git" if ref == "main" else "repo")
     init = git("rev-list", "--max-parents=0", "main", cwd=src).splitlines()[-1]
     spec = ["--", "."] + [f":(exclude){x}" for x in EXCLUDE]
-    d = git("diff", init, ref, *spec, cwd=src)
+    d = git("diff", "--ignore-space-at-eol", init, ref, *spec, cwd=src)
     return root, d[:80000]
 
 
@@ -105,9 +110,9 @@ def review(rec, task, samples):
     log = root / "judge.log"
     cost, codes, flags = 0.0, [], []
     if diff.strip():
-        spec, docs = context(task)
+        spec, docs, code = context(task)
         for _ in range(samples):
-            out, c = ask(CODE_PROMPT.format(spec=spec, docs=docs, diff=diff), log)
+            out, c = ask(CODE_PROMPT.format(spec=spec, docs=docs, code=code, diff=diff), log)
             cost += c
             if out and all(isinstance(out.get(k), (int, float)) for k in ("correctness", "design", "tests")):
                 codes.append({k: out[k] for k in ("correctness", "design", "tests", "notes") if k in out})

@@ -111,15 +111,15 @@ def kill_tree(pid):
     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
 
 
-def claude(args, cwd, env, log, timeout=ATTEMPT_TIMEOUT):
+def claude(args, cwd, env, log, timeout=ATTEMPT_TIMEOUT, stdin_text=None):
     start = time.time()
     with open(log, "a", encoding="utf-8") as lf:
         lf.write(f"\n=== {datetime.datetime.now().isoformat()} {args[:3]}\n")
         p = subprocess.Popen(["claude", *args], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=lf,
-                             stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                             stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
                              creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         try:
-            out, _ = p.communicate(timeout=timeout)
+            out, _ = p.communicate(input=stdin_text, timeout=timeout)
             timed_out = False
         except subprocess.TimeoutExpired:
             kill_tree(p.pid)
