@@ -1,7 +1,7 @@
 ---
 title: Review standards
 status: stable
-last_updated: 2026-12-06
+last_updated: 2026-12-10
 sources: []
 ---
 
@@ -59,8 +59,8 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
   reads every step"), that component's own instructions must ask it to do
   the check; otherwise the backstop does not exist.
 - A rule that must hold before every push (or every run of any step that
-  recurs across `/ship`) goes in the section each such step already pulls
-  in (`ship.md`'s Frozen check, which `ship-finish.md` applies), not in one
+  recurs across `/ship --full`) goes in the section each such step already pulls
+  in (`ship-full.md`'s Frozen check, which `ship-finish.md` applies), not in one
   step's text; check the pushes in `ship-finish.md` too.
 - A fix loop that commits and then pushes reruns the pre-push checks (the
   frozen check) after its own commit.
