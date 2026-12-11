@@ -10,18 +10,21 @@ FAIL_TO_PASS is the hidden-test share, PASS_TO_PASS the regression share.
 
 python swe.py check [ids...]      # gold patch scores 1.0, the base commit ~0 on FAIL_TO_PASS
 python swe.py pull|rmi [ids...]   # fetch or remove the task images
+python swe.py quarantine          # move runs hit by an API outage out of results.jsonl
 
 Needs `pip install swebench` (for the dataset and log parsers) and Docker.
 """
 
 import collections
 import json
+import locale
 import pathlib
 import shutil
 import subprocess
 import sys
 import tarfile
 import threading
+import time
 import uuid
 
 from run_bench import WORK, git, rmtree
@@ -85,10 +88,16 @@ def have_image(image):
     return docker("image", "inspect", image, check=False).returncode == 0
 
 
-def pull(task):
+def pull(task, tries=4):
     with _PULL:
-        if not have_image(task["image"]):
-            docker("pull", "-q", task["image"], timeout=3600)
+        for n in range(tries):
+            if have_image(task["image"]):
+                return
+            if docker("pull", "-q", task["image"], check=False, timeout=3600).returncode == 0:
+                return
+            if n < tries - 1:
+                time.sleep(120)
+        raise RuntimeError(f"docker pull failed {tries} times: {task['image']}")
 
 
 def rmi(task):
@@ -183,7 +192,8 @@ def run_eval(task, patch, log):
             out = r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
         except subprocess.TimeoutExpired:
             out = "TIMEOUT\n"
-        log.write_text(out, encoding="utf-8")
+        # swebench reads the log with the default encoding (cp1252 on Windows unless PYTHONUTF8=1).
+        log.write_text(out, encoding=locale.getpreferredencoding(False), errors="replace")
     finally:
         docker("rm", "-f", name, check=False)
     sm, found = get_logs_eval(ts, str(log))
@@ -193,6 +203,12 @@ def run_eval(task, patch, log):
     res["f2p_passed"] = len(rep["FAIL_TO_PASS"]["success"])
     res["p2p_passed"] = len(rep["PASS_TO_PASS"]["success"])
     return res
+
+
+def tests(task, key):
+    """FAIL_TO_PASS or PASS_TO_PASS of the instance: a JSON string in some dataset rows, a list in others."""
+    v = task["instance"][key]
+    return json.loads(v) if isinstance(v, str) else v
 
 
 def grade(task, root, init):
@@ -207,12 +223,14 @@ def grade(task, root, init):
             if n > best_n:
                 best, best_n = r, n
         ref, src = best, repo
-    res = {"f2p_total": len(task["instance"]["FAIL_TO_PASS"]), "f2p_passed": 0, "p2p_passed": 0, "applied": False}
+    res = {"f2p_total": len(tests(task, "FAIL_TO_PASS")), "f2p_passed": 0, "p2p_passed": 0, "applied": False}
     patch = patch_of(src, init, ref) if ref else b""
     if patch.strip():
         res = run_eval(task, patch, root / "eval.log")
+    if is_landed:  # the bare remote holds everything the judge needs; a real repo's checkout is large
+        rmtree(repo)
     f2p = res["f2p_passed"] / res["f2p_total"] if res.get("f2p_total") else 0.0
-    p2p_total = res.get("p2p_total") or len(json.loads(task["instance"]["PASS_TO_PASS"]))
+    p2p_total = res.get("p2p_total") or len(tests(task, "PASS_TO_PASS"))
     p2p = res["p2p_passed"] / p2p_total if p2p_total else (1.0 if res["applied"] else 0.0)
     return {"landed": is_landed, "graded_ref": ref, "patch_applied": res["applied"],
             "hidden_passed": res["f2p_passed"], "hidden_total": res.get("f2p_total"),
@@ -249,7 +267,8 @@ class Lifecycle:
 
     AHEAD = 3
 
-    def __init__(self, jobs):
+    def __init__(self, jobs, stop):
+        self.stop = stop
         self.left = collections.Counter(t["id"] for _, t, _ in jobs)
         self.order = list(dict.fromkeys(t["id"] for _, t, _ in jobs))
         self.tasks = {t["id"]: t for _, t, _ in jobs}
@@ -261,6 +280,10 @@ class Lifecycle:
 
     def _prefetch(self):
         for n, i in enumerate(self.order):
+            if self.stop.is_set():  # the batch is stopping: release the waiting jobs without pulling
+                self.ok[i] = False
+                self.ready[i].set()
+                continue
             with self.cv:
                 self.cv.wait_for(lambda n=n: sum(j not in self.done for j in self.order[:n]) < self.AHEAD)
             warned = False
@@ -275,8 +298,9 @@ class Lifecycle:
                 print(f"RESUMED pulls: {shutil.disk_usage(WORK).free // 2**30} GB free", flush=True)
             try:
                 self.ok[i] = prepare(self.tasks[i])
-            except Exception as e:  # keep the batch going
-                print(f"prepare {i} failed: {e!r}", flush=True)
+            except Exception as e:  # likely the network: stop like a usage limit, rerun later
+                print(f"prepare {i} failed: {e!r}; stopping", flush=True)
+                self.stop.set()
                 self.ok[i] = False
             self.ready[i].set()
 
@@ -296,6 +320,32 @@ class Lifecycle:
         return one
 
 
+def quarantine():
+    """Move runs that hit an API outage (no session, $0, or an API/connection error) to
+    invalid-outage.jsonl and set their sandboxes aside, so they are rerun instead of scoring 0."""
+    from run_bench import _OUTAGE
+    path = WORK / "results.jsonl"
+    keep, bad = [], []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        hit = (r.get("cost_total", 0) == 0 or None in r.get("subtypes", [None])
+               or any(s in (r.get("final_message") or "") for s in _OUTAGE))
+        (bad if hit else keep).append(line)
+    for line in bad:
+        r = json.loads(line)
+        root = WORK / "runs" / r["variant"].replace("+", "_") / r["task"] / f"r{r['rep']}"
+        if root.exists():
+            root.rename(root.with_name(f"{root.name}-outage-{uuid.uuid4().hex[:6]}"))
+        print("quarantined", r["variant"], r["task"], r["rep"], flush=True)
+    if bad:
+        with open(WORK / "invalid-outage.jsonl", "a", encoding="utf-8") as f:
+            f.write("\n".join(bad) + "\n")
+        path.write_text("".join(x + "\n" for x in keep), encoding="utf-8")
+    print(f"{len(bad)} quarantined, {len(keep)} kept", flush=True)
+
+
 def check(task_ids):
     T = tasks()
     out = WORK / "checks"
@@ -313,6 +363,8 @@ if __name__ == "__main__":
     cmd, rest = sys.argv[1], sys.argv[2:] or ids()
     if cmd == "check":
         check(rest)
+    elif cmd == "quarantine":
+        quarantine()
     elif cmd in ("pull", "rmi"):
         T = tasks()
         for i in rest:

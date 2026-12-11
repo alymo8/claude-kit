@@ -315,6 +315,19 @@ def _limited(a):
     return "hit your" in msg and "limit" in msg
 
 
+_OUTAGE = ("API Error", "Connection error", "ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "fetch failed",
+           "Request timed out", "Unable to connect")
+
+
+def _outage(a):
+    """An attempt that failed for want of the API (network down), not because of the agent."""
+    res = a["result"]
+    if res is None:
+        return not a["timed_out"]
+    msg = res.get("result") or ""
+    return not res.get("session_id") or (bool(res.get("is_error")) and any(s in msg for s in _OUTAGE))
+
+
 def run_one(variant, task, rep, cap):
     with LOCK:
         if STOP.is_set() or spent() >= cap:
@@ -343,7 +356,7 @@ def run_one(variant, task, rep, cap):
     t0 = time.time()
     a = claude(["-p", prompt_tpl.format(spec=task["spec"]), *base], repo, env, log)
     attempts.append(a)
-    while not _limited(a) and not a["timed_out"] and not landed(bare, init) and len(replies) < MAX_REPLIES and a["result"]:
+    while not _limited(a) and not _outage(a) and not a["timed_out"] and not landed(bare, init) and len(replies) < MAX_REPLIES and a["result"]:
         sid = a["result"].get("session_id")
         if not sid:
             break
@@ -374,6 +387,10 @@ def run_one(variant, task, rep, cap):
         STOP.set()
         out = "invalid-usage-limit.jsonl"
         print(f"usage limit hit on {variant} {task['id']} r{rep}: stopping", flush=True)
+    elif any(_outage(x) for x in attempts):
+        STOP.set()
+        out = "invalid-outage.jsonl"
+        print(f"API outage on {variant} {task['id']} r{rep}: stopping", flush=True)
     rec["tokens_total"] = sum(u["input"] + u["output"] + u["cache_write"] + u["cache_read"] for u in usages)
     with LOCK:
         with open(WORK / out, "a", encoding="utf-8") as f:
@@ -419,7 +436,7 @@ def main():
         # Task by task, so only a few multi-GB task images are on disk at once.
         order = {t: i for i, t in enumerate(tids)}
         jobs.sort(key=lambda j: order[j[1]["id"]])
-        life = swe_suite.Lifecycle(jobs)
+        life = swe_suite.Lifecycle(jobs, STOP)
         one = life.wrap(run_one)
     print(f"{len(jobs)} runs, {a.workers} workers, cap ${a.cap}, spent so far ${spent():.2f}", flush=True)
     with cf.ThreadPoolExecutor(a.workers) as ex:
