@@ -70,11 +70,12 @@ the next number; superseded ones are never deleted.
 | [0062](0062-executable-criteria-and-behaviour-evals.md) | Success criteria are a table of executable checks, written first, with behaviour evals for prompt changes | accepted | 2026-12-03 |
 | [0063](0063-grill-and-teach-from-mattpocock-skills.md) | Grilling and teaching come from mattpocock/skills, not the kit | accepted | 2026-12-04 |
 | [0064](0064-follow-up-ledger.md) | after merge checks get a committed follow-up ledger and one keep, fix forward or simplify decision | accepted | 2026-12-04 |
-| [0065](0065-parallel-mode.md) | `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes | accepted; amended by 0068, 0070 | 2026-12-04 |
+| [0065](0065-parallel-mode.md) | `/parallel` runs one goal as a coordinator plus 2-3 Agent Teams lanes | superseded by 0073 | 2026-12-04 |
 | [0066](0066-coordinating-sessions.md) | In a batch of sessions, the session that started the others coordinates them and alone talks to the user | accepted; amended by 0069 | 2026-12-04 |
 | [0067](0067-lean-ship-per-plan-task.md) | Lean /ship measured per plan task, with split plan gating and a coordinating main session | accepted; amended by 0071 | 2026-12-05 |
-| [0068](0068-parallel-many-goals.md) | `/parallel` runs several goals per repository | accepted | 2026-12-06 |
-| [0069](0069-coordinator-playbook.md) | Coordinators brief on time, archive done children and integrate them into one branch | accepted | 2026-12-06 |
-| [0070](0070-parallel-run-measures.md) | Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine | accepted | 2026-12-09 |
+| [0068](0068-parallel-many-goals.md) | `/parallel` runs several goals per repository | superseded by 0073 | 2026-12-06 |
+| [0069](0069-coordinator-playbook.md) | Coordinators brief on time, archive done children and integrate them into one branch | accepted; amended by 0073 | 2026-12-06 |
+| [0070](0070-parallel-run-measures.md) | Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine | accepted; amended by 0073 | 2026-12-09 |
 | [0071](0071-lean-ship-default.md) | `/ship` defaults to a lean flow (`--full` keeps the gated pipeline) and the workspace rules are cut to their essentials | accepted | 2026-12-10 |
 | [0072](0072-bench-check-levels.md) | A two-level harness check, quick and full, run by hand | accepted | 2026-12-13 |
+| [0073](0073-parallel-on-lean-ship.md) | `/parallel` coordinates child `/ship` sessions that each merge their own spec; Agent Teams lanes retired | accepted | 2026-12-13 |

@@ -39,7 +39,7 @@ def test_commands_exist_with_frontmatter():
         "adopt-conventions": "scripts/scaffold.py",
         "handoff": "scripts/handoff.py",
         "ship": None,
-        "ship-many": "scripts/parallel-plan.py",
+        "ship-many": "scripts/ship-child.py",
         "ship-fast": "scripts/scaffold.py",
         "spec-html": "scripts/open-spec.py",
         "docker-compact": "scripts/docker-disk.py",
@@ -188,10 +188,10 @@ def test_description_mentions_pr_review_respond():
     assert "pr-review-respond" in data["description"]
 
 
-def test_version_is_3_0_0():
+def test_version_is_3_1_0():
     plugin_json = PLUGIN / ".claude-plugin" / "plugin.json"
     data = json.loads(plugin_json.read_text(encoding="utf-8"))
-    assert data["version"] == "3.0.0"
+    assert data["version"] == "3.1.0"
 
 
 def test_description_names_graphify_setup():
@@ -290,31 +290,18 @@ def test_parallel_command_is_user_only_and_names_its_parts():
     assert "description:" in front
     assert "disable-model-invocation: true" in front
     hint = next(x for x in front.splitlines() if x.startswith("argument-hint:"))
-    assert "continue" in hint and "checks:" in hint
+    assert "--headless" in hint and "--max N" in hint and "--dry-run" in hint
     flat = " ".join(text.split())
     for part in (
-        "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS",
-        "CLAUDE_CODE_ENABLE_TODO_TOOLS",
-        ".worktrees/goal",
-        "origin/main",
-        "agent-kit:spec-gate",
-        "agent-kit:plan-gate",
-        "${CLAUDE_PLUGIN_ROOT}/references/parallel-questions.md",
-        "${CLAUDE_PLUGIN_ROOT}/templates/coordination/",
-        "${CLAUDE_PLUGIN_ROOT}/templates/agents/lane-worker.md",
-        ".claude/agents/lane-worker.md",
-        ".git/info/exclude",
-        "teammate_name",
-        "merge --no-ff",
-        "merges.txt",
-        "--first-parent --merges",
-        "token-report.py",
-        "--parallel",
-        "Waiting on you",
-        "/parallel continue",
-        "Coordinating sessions",
-        "steps 5 to 11",
+        "parallel-plan.py specs",
+        "start_session",
         "/agent-kit:ship",
-        "docs/coordination/archive/",
+        "ship-child.py",
+        "${CLAUDE_PLUGIN_ROOT}/references/coordinating.md",
+        "superpowers:brainstorming",
+        "**Depends on:**",
+        "already merged",
+        ".claude/ship-stop/<slug>.md",
+        "origin/main",
     ):
         assert part in flat, part

@@ -1,7 +1,7 @@
 ---
 title: Review standards
 status: stable
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 sources: []
 ---
 
@@ -9,6 +9,10 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
 
 ## Rules
 
+- A rerun or resume check keyed on a branch name must also match the work
+  (the PR title, the spec), since slugs repeat across specs; and a
+  precondition for fresh work (a green baseline) must say whether it holds
+  on a resumed branch.
 - When code picks "the last mentioned" item, check the dedupe keeps last
   positions: `dict.fromkeys(names)` keeps first ones, so reversing it
   tries items in first-mention order. Ask for a test that names A, B, A.
@@ -67,7 +71,7 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
 - Wording trimmed to fit a size budget must stay true and keep its
   consequence clause (what happens after the last retry, who uses a path).
 - A script or hook that prints repository text (titles, criteria) or
-  event input (a teammate name) calls
+  event input (a file path) calls
   `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` first, as
   `hooks/run.py` does, and the same on `sys.stderr` when it prints there:
   on Windows a piped cp1252 stream otherwise raises on `≥` or `→` and,

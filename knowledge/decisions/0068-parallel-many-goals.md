@@ -1,6 +1,6 @@
 # ADR 0068: `/parallel` runs several goals per repository
 
-- **Status:** accepted
+- **Status:** superseded by [ADR 0073](0073-parallel-on-lean-ship.md)
 - **Date:** 2026-12-06
 
 ## Context

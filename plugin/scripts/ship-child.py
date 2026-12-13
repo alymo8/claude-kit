@@ -7,22 +7,27 @@ Usage::
         --name <log-name> [--timeout 7200] [--resume-wait 60]
         [--claude claude] [--gh gh] [--git git]
 
+``--git`` is accepted for older callers and not used.
+
 1. Keep-awake for the runner's lifetime: ``SetThreadExecutionState`` on
    Windows, ``caffeinate -w`` on macOS, ``systemd-inhibit`` around
    ``tail --pid`` elsewhere when found (both end with the runner);
    when none applies, carry on and record ``"keep_awake": false``.
 2. Attempt: ``claude -p "/agent-kit:ship <rel>" --permission-mode auto
-   --permission-prompts none --output-format json`` with
+   --permission-prompts none --output-format json --append-system-prompt
+   <limit>`` (the limit text tells the child when it is killed) with
    ``CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0``, in its own process group,
    stdout to ``<log>/<name>.json`` and stderr to ``<log>/<name>.err``. After
    ``--timeout`` seconds the whole process tree is killed, as it is when the
    runner itself is interrupted (Ctrl+C, SIGTERM, SIGHUP). A child that
    cannot start counts as exit 127.
-3. Decide once on a resume from the merged-PR state (``gh``), a stop-rule
-   handoff in the child's ``feat/<slug>`` worktree, and whether that worktree
-   existed before the run.
+3. Decide once on a resume, in order: ``merged`` (a PR from ``feat/<slug>``
+   merged after the attempt started, by ``gh``), ``stop rule`` (lean
+   ``/ship`` wrote ``<main>/.claude/ship-stop/<slug>.md`` during the
+   attempt), ``timed out``, ``gh failed``, else ``resumed``.
 4. Resume: wait ``--resume-wait`` seconds, then run one more attempt in the
-   chosen directory (logs ``<name>.resume.json`` and ``<name>.resume.err``).
+   main checkout; lean ``/ship`` continues its existing ``feat/<slug>``
+   worktree (logs ``<name>.resume.json`` and ``<name>.resume.err``).
 5. Status: write ``<log>/<name>.status.json``. Each attempt keeps its cost
    and a ``result`` taken from the child's JSON (end reason, turns, duration,
    session ID and per-model token usage; empty when there is no result).
@@ -46,8 +51,6 @@ from pathlib import Path
 
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
-SNAPSHOT_BY = "session-end snapshot"
-WRITTEN_RE = re.compile(r"^- \*\*Written:\*\* .* by (.+?)\s*$", re.M)
 
 
 def branch_slug(spec: str) -> str:
@@ -61,33 +64,24 @@ def branch_slug(spec: str) -> str:
     return stem
 
 
-def worktree_on(porcelain: str, branch: str) -> Path | None:
-    """Return the first worktree in ``git worktree list --porcelain`` on branch."""
-    want = f"branch refs/heads/{branch}"
-    for block in re.split(r"\n\s*\n", porcelain.replace("\r", "")):
-        path = None
-        on_branch = False
-        for line in block.splitlines():
-            if line.startswith("worktree "):
-                path = line[len("worktree ") :]
-            elif line.strip() == want:
-                on_branch = True
-        if path is not None and on_branch:
-            return Path(path)
-    return None
-
-
-def stop_rule_handoff(worktree: Path, slug: str) -> bool:
-    """True when the worktree holds a handoff not written by the snapshot hook."""
-    path = worktree / ".claude" / "handoffs" / f"feat_{slug}.md"
+def stop_marker(main: Path, slug: str, since: float) -> bool:
+    """True when lean /ship wrote its stop marker at or after ``since``."""
+    path = main / ".claude" / "ship-stop" / f"{slug}.md"
     try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, ValueError):
+        return path.stat().st_mtime >= since - 1
+    except OSError:
         return False
-    for match in WRITTEN_RE.finditer(text):
-        if match.group(1).replace("\r", "").strip() != SNAPSHOT_BY:
-            return True
-    return False
+
+
+def limit_prompt(timeout: float) -> str:
+    """The system-prompt text that tells a child its time limit."""
+    minutes = max(1, round(timeout / 60))
+    return (
+        "Coordinator: headless runner. "
+        f"This /ship run is killed after {minutes} minutes. If you cannot merge "
+        "by then, stop as /ship's stop rules say, so its stop marker in "
+        ".claude/ship-stop/ records where you are and the next run continues."
+    )
 
 
 def read_cost(path: Path) -> float | None:
@@ -288,12 +282,14 @@ def run_attempt(
     cmd = [claude, "-p", f"/agent-kit:ship {rel}"]
     cmd += ["--permission-mode", "auto", "--permission-prompts", "none"]
     cmd += ["--output-format", "json"]
+    cmd += ["--append-system-prompt", limit_prompt(timeout)]
     env = {**os.environ, "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}
     if sys.platform == "win32":
         group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
     else:
         group = {"start_new_session": True}
     start = _now()
+    start_ts = time.time()
     timed_out = False
     with out.open("wb") as fout, err.open("wb") as ferr:
         try:
@@ -330,13 +326,17 @@ def run_attempt(
         "cost": read_cost(out),
         "result": read_result(out),
         "_start": start,
+        "_start_ts": start_ts,
     }
 
 
 def merged_since(gh: str, main: Path, branch: str, since: datetime) -> bool | None:
-    """True if a PR from branch merged after since; None when gh fails."""
+    """True if a PR from branch merged after since; None when gh fails.
+
+    A PR's ``mergedAt`` is compared, else its ``createdAt`` (a PR opened by an
+    earlier run and merged by this attempt counts)."""
     cmd = [gh, "pr", "list", "--head", branch, "--state", "merged"]
-    cmd += ["--json", "number,createdAt"]
+    cmd += ["--json", "number,createdAt,mergedAt"]
     try:
         res = subprocess.run(
             cmd,
@@ -357,7 +357,7 @@ def merged_since(gh: str, main: Path, branch: str, since: datetime) -> bool | No
     if not isinstance(prs, list) or not all(isinstance(p, dict) for p in prs):
         return None
     for pr in prs:
-        created = pr.get("createdAt")
+        created = pr.get("mergedAt") or pr.get("createdAt")
         if not isinstance(created, str):
             continue
         try:
@@ -371,51 +371,19 @@ def merged_since(gh: str, main: Path, branch: str, since: datetime) -> bool | No
     return False
 
 
-def _worktrees(git: str, main: Path) -> str | None:
-    """``git worktree list --porcelain`` output; None when git fails."""
-    try:
-        res = subprocess.run(
-            [git, "-C", str(main), "worktree", "list", "--porcelain"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-        )
-    except OSError:
-        return None
-    if res.returncode != 0:
-        return None
-    return res.stdout or ""
-
-
 def decide_resume(
-    first: dict,
-    merged: bool | None,
-    before: str | None,
-    now: str | None,
-    args,
-    slug: str,
+    first: dict, merged: bool | None, args, slug: str
 ) -> tuple[str, Path | None]:
     """Return (resume reason, directory to resume in or None)."""
-    branch = f"feat/{slug}"
+    if merged:
+        return "merged", None
+    if stop_marker(args.main, slug, first["_start_ts"]):
+        return "stop rule", None
     if first["timed_out"]:
         return "timed out", None
     if merged is None:
         return "gh failed", None
-    if merged:
-        return "merged", None
-    if before is None or now is None:
-        return "no worktree", None
-    if worktree_on(before, branch) is not None:
-        return "no worktree", None
-    worktree = worktree_on(now, branch)
-    if worktree is not None:
-        if stop_rule_handoff(worktree, slug):
-            return "stop rule", None
-        return "resumed", worktree
-    if (args.main / args.spec).is_file():
-        return "resumed", args.main
-    return "no worktree", None
+    return "resumed", args.main
 
 
 def _parse(argv: list[str] | None) -> argparse.Namespace:
@@ -444,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return 0 if exc.code == 0 else 2
     exes = {}
-    for key in ("claude", "gh", "git"):
+    for key in ("claude", "gh"):
         name = getattr(args, key)
         found = shutil.which(name)
         if found is None:
@@ -463,7 +431,6 @@ def main(argv: list[str] | None = None) -> int:
             previous[sig] = signal.signal(sig, _exit_on_signal)
     awake = keep_awake(sys.platform)
     try:
-        before = _worktrees(exes["git"], args.main)
         first = run_attempt(
             exes["claude"],
             args.spec,
@@ -473,13 +440,8 @@ def main(argv: list[str] | None = None) -> int:
             args.timeout,
         )
         attempts = [first]
-        merged = None
-        if not first["timed_out"]:
-            merged = merged_since(
-                exes["gh"], args.main, f"feat/{slug}", first["_start"]
-            )
-        now = _worktrees(exes["git"], args.main)
-        resume, where = decide_resume(first, merged, before, now, args, slug)
+        merged = merged_since(exes["gh"], args.main, f"feat/{slug}", first["_start"])
+        resume, where = decide_resume(first, merged, args, slug)
         if where is not None:
             time.sleep(args.resume_wait)
             attempts.append(
@@ -494,6 +456,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         for a in attempts:
             a.pop("_start", None)
+            a.pop("_start_ts", None)
         costs = [a["cost"] for a in attempts if a["cost"] is not None]
         last = attempts[-1]
         status = {

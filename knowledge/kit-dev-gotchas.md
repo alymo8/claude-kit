@@ -219,11 +219,13 @@ The commands keep the rules and leave out the reasons; the reasons are here.
 - **Background Bash timeout is not enforced:** a `run_in_background`
   command ignores its timeout (one child ran about 7 hours), so the 2-hour
   limit lives in `ship-child.py`, which kills the whole process tree.
-- **Why a resume skips a child that wrote a handoff:** `/ship` writes a
-  `Written ... by /handoff` line only when a stop rule fires, which needs
-  the user; the SessionEnd snapshot also writes the file but marks its
-  lines `by session-end snapshot`, so only the `Written` line's author,
-  not the file's existence or time, tells a stop rule apart.
+- **Why a resume skips a child that wrote a stop marker:** lean `/ship`
+  writes `.claude/ship-stop/<slug>.md` in the main checkout only when a
+  stop rule fires; `ship-child.py` counts it only when modified after the
+  attempt started, so a marker left by an earlier run does not block.
+- **Why the runner compares `mergedAt`:** on a rerun the PR was opened by
+  an earlier attempt, so `createdAt` predates this attempt even when this
+  attempt merged it.
 - **Before resuming a child with `claude -p --resume <session_id>`:** the
   resumed run's `total_cost_usd` and `modelUsage` already include the
   earlier runs' spend (Claude Code 2.1.277+), so `ship-child.py`'s sum of
@@ -412,6 +414,12 @@ How to run it and what it measured: [`bench/harness/RESULTS.md`](../bench/harnes
 - `--plugin-dir <dir>` holding a plugin named `agent-kit` overrides the
   installed one for that run: its `rules.md` and kit map are the ones
   injected.
+- Pilot a branch's `/ship` or `/parallel --headless` without GitHub: a
+  local bare `origin`, `bench/harness/shim` first on `PATH`, and
+  `ship-child.py --claude <wrapper>` where `<wrapper>.cmd` runs
+  `claude --plugin-dir <worktree>/plugin %*`. `GHSHIM_REFUSE_MERGE=1`
+  makes `gh pr merge` refuse, to force a stop. In Git Bash put `/c/...`
+  paths on `PATH`: a `C:/...` entry splits at its colon.
 - Variants build from the plugin at commit `d96f0c8`
   (`HARNESS_BENCH_PLUGIN_REF`), so `base` stays the pre-thinning harness;
   the `shipped` variant builds from `HARNESS_BENCH_SHIPPED_REF` (default

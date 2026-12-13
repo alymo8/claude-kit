@@ -47,7 +47,9 @@ in progress, done (with PR or ADR).
   The harness bench (`bench/harness/RESULTS.md`, 2026-12-10) measured
   single-spec `/ship` only: Agent Teams never start in headless runs, so
   it says nothing about `/parallel`. Goal layer design is next (decided
-  2026-12-10)
+  2026-12-10). `/parallel` now runs child `/ship` sessions on lean
+  `/ship`, each merging its own spec, and splits goal text into specs with
+  one approval (v3.1.0, ADR 0073; Agent Teams lanes retired)
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Goals above specs (`docs/goals/<goal>.md`), a product-level check suite,
   an orchestrator that turns a goal into a graph of specs and ships them,
@@ -84,7 +86,10 @@ in progress, done (with PR or ADR).
 
 - **Status:** done (#93, ADR 0065, v2.2.0); coordinator rule ADR 0066;
   row 7 checked after the first `/parallel` run
-  ([follow-up](../superpowers/followups/2026-12-04-parallel-mode-7.md))
+  ([follow-up](../superpowers/followups/2026-12-04-parallel-mode-7.md)).
+  Reworked in v3.1.0 (ADR 0073): `/parallel` now runs child `/ship`
+  sessions on lean `/ship`, each to its own squash-merge on `main`, in
+  waves of file-disjoint specs; the lanes below are retired
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
   (entry 4) and a hand-run pilot on a private project repo (2026-12-03 to
   2026-12-04)
@@ -118,7 +123,8 @@ in progress, done (with PR or ADR).
 
 ## 11. Tell `/ship-many` children their time limit (harness audit F1)
 
-- **Status:** not started; design together with entry 12
+- **Status:** done (v3.1.0, ADR 0073): `ship-child.py` states the limit
+  with `--append-system-prompt`, and a timed-out attempt is not resumed
 - **From:** harness audit of 2026-12-04, F1
 - `ship-child.py` kills a child after 2 hours without telling it, so it
   never writes a handoff and a timed-out run is not resumed. State the
@@ -129,7 +135,9 @@ in progress, done (with PR or ADR).
 
 ## 12. Resume a child's own session (harness audit F4)
 
-- **Status:** not started; design together with entry 11
+- **Status:** not started. Since v3.1.0 the resume decision reads lean
+  `/ship`'s stop marker (`.claude/ship-stop/<slug>.md`) in place of the
+  handoff check, and the cold rerun continues the child's branch
 - **From:** harness audit of 2026-12-04, F4
 - The one resume starts a cold `/ship` run. Try `claude -p --resume
   <session_id>` (the ID is in the status file's `result` since #88), with

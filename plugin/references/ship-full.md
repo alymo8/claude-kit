@@ -1,6 +1,6 @@
 # /ship --full: the gated pipeline
 
-Read by `commands/ship.md` when its arguments start with `--full`<!-- full-only -->, and by `/parallel`'s release<!-- /full-only -->. Drop the `--full` token: `$ARGUMENTS` below means the
+Read by `commands/ship.md` when its arguments start with `--full`<!-- full-only -->, and by a `/parallel` child whose spec says `- **Ship:** full`<!-- /full-only -->. Drop the `--full` token: `$ARGUMENTS` below means the
 rest. Here "`/ship`" means this pipeline.
 
 Ship the approved spec named by the first token of `$ARGUMENTS` (if empty:

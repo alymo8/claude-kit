@@ -60,8 +60,8 @@ between design sections. Ask me only the decisions it needs.
   answer; it batches decisions into one message.
 - **Remote Control:** on for main and coordinator sessions; off right after
   starting each separate session, where the agent can (desktop app: set it
-  off for the new session's id; not teammates or headless runs).
-- **Playbook:** follow `../../references/coordinating.md`: a status table and
-  Needs-you briefs in each update; stay idle to hear children; without
-  asking, archive done ones, verify clean-up and merge them into one
-  integration branch; I merge its PR.
+  off for the new session's id; not headless runs).
+- **Playbook:** follow `../../references/coordinating.md`: each child runs `/ship`
+  on its own spec; a status table and Needs-you briefs in
+  each update; stay idle to hear children; without asking, archive merged
+  ones and verify their clean-up.

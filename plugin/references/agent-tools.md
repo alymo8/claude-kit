@@ -49,7 +49,7 @@ findings it reports.
 
 ## Not available in this agent
 
-- `/ship-many`
+- `/parallel` and `/ship-many`
 - the status line
 - `token-report.py`
 - `audit --user`

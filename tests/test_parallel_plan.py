@@ -254,3 +254,63 @@ def test_decisions_section_before_tasks_keeps_waves():
     )
     with_decisions = head + decisions + "\n### Task 1" + rest
     assert waves(with_decisions) == waves(base)
+
+
+def depends(names, *paths):
+    """A spec with a ``Depends on`` header line naming ``names``."""
+    return spec(*paths).replace(
+        "- **Status:** draft\n", f"- **Status:** draft\n- **Depends on:** {names}\n"
+    )
+
+
+def test_depends_on_header_forces_a_later_wave():
+    named = [
+        ("docs/s/2026-01-01-base-design.md", spec("x/a.py")),
+        ("docs/s/2026-01-01-top-design.md", depends("`2026-01-01-base-design.md`")),
+        ("docs/s/2026-01-01-free-design.md", spec("x/c.py")),
+    ]
+    waves, found = pp.plan_specs(named, 3)
+    assert waves == [
+        ["docs/s/2026-01-01-base-design.md", "docs/s/2026-01-01-free-design.md"],
+        ["docs/s/2026-01-01-top-design.md"],
+    ]
+    assert found == []
+
+
+def test_depends_on_matches_without_md_and_ignores_unknown_and_none():
+    named = [
+        ("a/base.md", spec("x/a.py")),
+        ("a/top.md", depends("base, gone-design.md")),
+        ("a/other.md", depends("none")),
+    ]
+    assert pp.plan_specs(named, 3)[0] == [["a/base.md", "a/other.md"], ["a/top.md"]]
+    assert pp.spec_depends(named)[1] == []
+
+
+def test_depends_on_a_later_spec_is_a_problem():
+    named = [("a/top.md", depends("`base.md`")), ("a/base.md", spec("x/a.py"))]
+    problems = pp.spec_depends(named)[1]
+    assert problems == ["a/top.md depends on a/base.md, which is listed after it"]
+
+
+def test_depends_on_in_a_fence_is_ignored():
+    text = spec("x/b.py") + "\n```\n- **Depends on:** `base.md`\n```\n"
+    named = [("a/base.md", spec("x/a.py")), ("a/top.md", text)]
+    assert pp.plan_specs(named, 3)[0] == [["a/base.md", "a/top.md"]]
+
+
+def test_cli_depends_on_a_later_spec_exits_one(tmp_path):
+    top, base = tmp_path / "top.md", tmp_path / "base.md"
+    top.write_text(depends("`base.md`"), encoding="utf-8")
+    base.write_text(spec("x/a.py"), encoding="utf-8")
+    result = run_script(SCRIPT, "specs", str(top), str(base))
+    assert result.returncode == 1
+    assert "listed after it" in result.stderr
+
+
+def test_cli_warns_on_a_depends_name_outside_the_batch(tmp_path):
+    top = tmp_path / "top.md"
+    top.write_text(depends("`foo`"), encoding="utf-8")
+    result = run_script(SCRIPT, "specs", str(top))
+    assert result.returncode == 0
+    assert "depends on foo, which is not in this batch" in result.stderr

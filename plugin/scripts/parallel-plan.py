@@ -15,7 +15,10 @@ than ``--max`` (default 3) tasks.
 ``specs`` groups specs by the paths in their Scope section before
 the Out label (``docs/superpowers/README.md`` excluded; ADR files with the same
 number overlap) and prints ``{"waves": [...], "overlaps": [[earlier, later,
-[paths]], ...]}``.
+[paths]], ...]}``. A spec's header line ``- **Depends on:** <names>`` (backticked
+or comma-separated spec file names, ``.md`` optional, ``none`` for none) puts it
+in a later wave than each named spec listed before it; names not in the batch
+are ignored, and naming a spec listed after it exits 1.
 
 A path is a backticked span that, without a ``:LINE`` or ``:LINE-LINE``
 suffix, has no whitespace, none of ``< > * $ { ://``, does not start with
@@ -23,8 +26,9 @@ suffix, has no whitespace, none of ``< > * $ { ://``, does not start with
 ``.`` then a letter) or ends with ``/``. Two paths overlap when equal or when
 one ends with ``/`` and the other starts with it.
 
-Exits 0 on success, 1 on an invalid ``**Depends on:**`` line (one stderr line
-per problem), 2 on bad usage or an unreadable file.
+Exits 0 on success, 1 on an invalid ``**Depends on:**`` line or a spec that
+depends on a later one (one stderr line per problem), 2 on bad usage or an
+unreadable file.
 """
 
 from __future__ import annotations
@@ -53,6 +57,8 @@ SUFFIX_RE = re.compile(r"\.[A-Za-z]")
 NOT_A_PATH = ("<", ">", "*", "$", "{", "://")
 SPEC_INDEX = "docs/superpowers/README.md"
 ADR_RE = re.compile(r"^knowledge/decisions/(\d{4})(?!\d)")
+SPEC_DEPENDS_RE = re.compile(r"^- \*\*Depends on:\*\*(.*)$")
+FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 
 def as_path(span: str) -> str | None:
@@ -163,16 +169,77 @@ def shared_paths(left: set[str], right: set[str]) -> list[str]:
     return sorted(found)
 
 
+def _stem(name: str) -> str:
+    stem = name.replace("\\", "/").rsplit("/", 1)[-1].strip().lower()
+    return stem[: -len(".md")] if stem.endswith(".md") else stem
+
+
+def depends_names(text: str) -> list[str]:
+    """Spec file stems on the header's ``Depends on`` line, outside fences."""
+    fenced = False
+    for line in text.splitlines():
+        if FENCE_RE.match(line):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if line.startswith("## "):
+            return []
+        match = SPEC_DEPENDS_RE.match(line.strip())
+        if match:
+            value = match.group(1).strip()
+            spans = sl.SPAN_RE.findall(value)
+            items = spans or [part for part in value.split(",")]
+            names = [_stem(item) for item in items if item.strip()]
+            return [n for n in names if n and n != "none"]
+    return []
+
+
+def unknown_depends(named: list[tuple[str, str]]) -> list[str]:
+    """Warnings for Depends on names that match no spec of the batch."""
+    stems = {_stem(name) for name, _ in named}
+    return [
+        f"{name} depends on {wanted}, which is not in this batch; ignored"
+        for name, text in named
+        for wanted in depends_names(text)
+        if wanted not in stems
+    ]
+
+
+def spec_depends(
+    named: list[tuple[str, str]],
+) -> tuple[list[set[int]], list[str]]:
+    """(earlier specs each spec depends on, problems) in argument order."""
+    stems = [_stem(name) for name, _ in named]
+    deps: list[set[int]] = []
+    problems: list[str] = []
+    for j, (name, text) in enumerate(named):
+        mine: set[int] = set()
+        for wanted in depends_names(text):
+            for i, stem in enumerate(stems):
+                if stem != wanted or i == j:
+                    continue
+                if i < j:
+                    mine.add(i)
+                else:
+                    problems.append(
+                        f"{name} depends on {named[i][0]}, which is listed after it"
+                    )
+        deps.append(mine)
+    return deps, problems
+
+
 def plan_specs(
     named: list[tuple[str, str]], max_size: int
 ) -> tuple[list[list[str]], list[list]]:
     """(waves, overlaps) for (name, text) pairs, in argument order."""
     paths = [spec_paths(text) for _, text in named]
+    declared = spec_depends(named)[0]
     wave_of: list[int] = []
     waves: list[list[str]] = []
     found: list[list] = []
     for j, (name, _) in enumerate(named):
-        deps = []
+        deps = sorted(declared[j])
         for i in range(j):
             shared = shared_paths(paths[i], paths[j])
             if shared:
@@ -218,6 +285,13 @@ def main(argv: list[str]) -> int:
             if not spec_paths(text):
                 message = "has no Scope paths, so it overlaps nothing"
                 print(f"parallel-plan: warning: {name} {message}", file=sys.stderr)
+        for warning in unknown_depends(named):
+            print(f"parallel-plan: warning: {warning}", file=sys.stderr)
+        problems = spec_depends(named)[1]
+        for problem in problems:
+            print(f"parallel-plan: {problem}", file=sys.stderr)
+        if problems:
+            return 1
         waves, found = plan_specs(named, args.max)
         print(json.dumps({"waves": waves, "overlaps": found}))
         return 0
