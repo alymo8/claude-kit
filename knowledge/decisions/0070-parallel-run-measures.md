@@ -1,6 +1,6 @@
 # ADR 0070: Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0073](0073-parallel-on-lean-ship.md) (done-gate and lane parts)
 - **Date:** 2026-12-09
 
 ## Context

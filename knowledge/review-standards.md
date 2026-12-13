@@ -67,7 +67,7 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
 - Wording trimmed to fit a size budget must stay true and keep its
   consequence clause (what happens after the last retry, who uses a path).
 - A script or hook that prints repository text (titles, criteria) or
-  event input (a teammate name) calls
+  event input (a file path) calls
   `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` first, as
   `hooks/run.py` does, and the same on `sys.stderr` when it prints there:
   on Windows a piped cp1252 stream otherwise raises on `≥` or `→` and,

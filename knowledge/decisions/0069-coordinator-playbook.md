@@ -1,6 +1,6 @@
 # ADR 0069: Coordinators brief on time, archive done children and integrate them into one branch
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0073](0073-parallel-on-lean-ship.md) (integration-branch part)
 - **Date:** 2026-12-06
 
 ## Context

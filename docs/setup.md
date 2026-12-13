@@ -230,27 +230,14 @@ it to `vibe`, `codex` or `cursor` for the hooks it runs.
 
 ### Parallel mode
 
-`/parallel` (experimental, Claude Code only) needs two environment variables
-set to `1` in the session that runs it: `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`
-(Agent Teams) and `CLAUDE_CODE_ENABLE_TODO_TOOLS` (the task tools; without
-them teammates never mark tasks complete and the done gate never runs). Set
-them in the shell that launches Claude Code, as the line `/parallel` prints
-does:
+`/parallel` (Claude Code only) needs no switch. Each spec ships through its
+own child `/ship`: a desktop-app session by default, or a headless
+`claude -p` runner (`scripts/ship-child.py`) with `--headless`, which
+`/ship-many` always uses. Children inherit the coordinator's permission
+mode, so start it in the mode you want them to run in.
 
-```
-PowerShell:  $env:CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS='1'; $env:CLAUDE_CODE_ENABLE_TODO_TOOLS='1'; claude "/parallel <spec or goal>"
-POSIX shell: CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude "/parallel <spec or goal>"
-```
-
-or under `env` in a repo's `.claude/settings.local.json`. Do not set them in
-the user-level `~/.claude/settings.json`: there the Agent Teams switch turns
-named subagents into teammates in every session and repo, which would change
-`/ship`, `parallel-tasks` and the gates.
-
-Teammates run in-process by default, so leave `teammateMode` unset on
-Windows (its documented values are `auto`, `tmux` and `iterm2`).
-
-Deny pushes to `main` in the repo's `.claude/settings.local.json`
+Children merge through `gh pr merge`, never `git push` to `main`, so you can
+deny pushes to `main` in the repo's `.claude/settings.local.json`
 (`permissions.deny`): `Bash(git push origin main*)`, `Bash(git push -f*)`
 and `Bash(git push --force*)`.
 

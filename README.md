@@ -187,13 +187,17 @@ is in [`plugin/`](plugin/).
   ([ADR 0071](knowledge/decisions/0071-lean-ship-default.md)). A spec or plan can freeze
   its acceptance tests with a `- **Frozen:**` bullet; `frozen-check.py`
   checks them before every push and a changed frozen file stops the run.
-  `/ship-many <spec.md> ...`
-  ships several approved specs at once: it gates each, groups the ones whose
-  Scope In lists share no file, and runs each group as concurrent headless
-  `/ship` runs (at most 3 by default); `--dry-run` shows the waves first.
-  Each child gets 2 hours per attempt and one automatic resume when it ends
-  without a merged PR or a stop rule, and the run keeps the machine awake (a
-  closed laptop lid still sleeps it).
+  `/parallel <goal | spec.md ...>` ships several specs at once: this
+  session coordinates, and each spec runs as its own child `/ship` to its
+  own squash-merge on `main`, in waves of specs whose Scope In lists share
+  no file (at most 3 at once by default; `--dry-run` shows the waves
+  first). Goal text is first split into specs, with one approval of the
+  split. Children are desktop-app sessions, or headless runs with
+  `--headless`; `/ship-many <spec.md> ...` is `/parallel --headless`. A
+  headless child gets 2 hours per attempt and one automatic resume when it
+  ends without a merge, a stop or a timeout, and the run keeps the machine
+  awake (a closed laptop lid still sleeps it). Rerunning the same
+  `/parallel` continues a batch.
   `/ship-fast [spec.md | idea]` is the light
   path for an hour-sized POC: given an idea it first interviews you for the
   spec (at most 7 questions) and opens it for you to approve, then runs
@@ -223,7 +227,8 @@ is in [`plugin/`](plugin/).
   `--agent cursor` links its skills, a wrapper skill per command and a
   bundled superpowers copy into `~/.agents/skills/` and adds its
   session-start hooks to the agent.
-  `/ship-many`, the status line and a few hooks stay Claude-only.
+  `/parallel`, `/ship-many`, the status line and a few hooks stay
+  Claude-only.
 - **[`knowledge/decisions/`](knowledge/decisions/)** — this repo's own ADRs.
 - **[`docs/superpowers/`](docs/superpowers/)** — specs and plans for changes to
   the kit itself.

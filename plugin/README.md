@@ -33,9 +33,7 @@ then removes its own `agent-kit` link, so only one copy of the kit loads.
 
 Every hook is a Python script in this plugin, listed in `hooks/hooks.json`.
 Each one exits 0 even when it fails (errors go to stderr), so a hook never
-blocks your work, except `task_gate.py`, which exits 2 during a live
-`/parallel` run to keep a teammate's task open (ADR 0065). The
-`CLAUDE_KIT_*` switches named below turn a hook off or on.
+blocks your work. The `CLAUDE_KIT_*` switches named below turn a hook off or on.
 
 | Event | Script | Reads | Writes | Prints |
 |---|---|---|---|---|
@@ -49,7 +47,6 @@ blocks your work, except `task_gate.py`, which exits 2 during a live
 | PreCompact | `hooks/precompact_keep.py` | `CLAUDE_KIT_PRECOMPACT` | nothing | one instruction for the compaction summary (off with `CLAUDE_KIT_PRECOMPACT=0`) |
 | SessionEnd | `hooks/handoff_snapshot.py` | the tail of the session transcript (your last few prompts), `git` status, log and upstream, and the open PR's URL through `gh pr view` | creates `.claude/handoffs/<branch>.md` (with your last few prompts), or replaces only its State section; writes a `.gitignore` of `*` in `.claude/handoffs/` so handoffs stay out of git | nothing, except errors |
 | Stop | `scripts/spec-index.py` | the specs and plans under `$CLAUDE_PROJECT_DIR/docs/superpowers/` (else the current folder's) | `docs/superpowers/README.md`, only when its content changed and it carries the generated marker | nothing, except errors |
-| TaskCompleted | `hooks/task_gate.py` | the event's `teammate_name` and, only during a live `/parallel` run, the `## Checks` block of the `LANES.md` of the goal that teammate belongs to (teammate `<name>-<lane>`: `.worktrees/goal-<name>/docs/coordination/LANES.md`, found through its `goal/<name>` branch; a legacy run's `.worktrees/goal/docs/coordination/LANES.md`) under the project | appends one line per call to that goal's `.claude/gate-log/task-completed-<name>.jsonl`, or `task-completed.jsonl` for a legacy run or a teammate no goal claims (live runs only) | when a check fails, the teammate's worktree is missing or no live goal claims the teammate, the reason and the tail of a failing check's output, and exits 2 so the task stays open; elsewhere nothing (exits 0) |
 | UserPromptSubmit | `hooks/context_nudge.py` | the tail of the session transcript (token usage of the last API call) and `CLAUDE_KIT_NUDGE_AT`, `CLAUDE_KIT_NUDGE_STEP` | a small marker file, `<scratchpad>/claude-kit/nudge-level` in the session's scratchpad folder (else a `claude-kit-nudge-<session>` file in the system temp folder), holding the last threshold crossed | a one-sentence nudge to run `/handoff` and `/clear` when the context passes 300k tokens, then every further 100k; Claude gets a separate note that you have been told and that it should finish the current step |
 
 `hooks/run.py` runs the same hooks for Mistral Vibe, Codex and Cursor, which
@@ -65,8 +62,10 @@ and the spec and plan gates run `git`, `gh`, `python` (the scripts in
 `scripts/`) and subagents. `/ship`, `/ship-many` and `/ship-fast` create
 branches and worktrees, commit, push branches to your `origin` remote and open
 pull requests; `/ship` and `/ship-many` also merge them (squash-merge on
-`main`). `/ship-many` starts one headless `claude -p` session per spec
-(`scripts/ship-child.py`). `/follow-ups` runs `scripts/followups.py` and
+`main`). `/parallel` and `/ship-many` start one child `/ship` per spec,
+which does the same for its spec: a desktop-app session, or a headless
+`claude -p` session (`scripts/ship-child.py`) with `--headless` and always
+for `/ship-many`. `/follow-ups` runs `scripts/followups.py` and
 each due ledger entry's Command in a temporary worktree of the default branch,
 and edits only the ledger files under `docs/superpowers/followups/`; it commits
 nothing unless you ask. `/new-project` and `/adopt-conventions` write files
@@ -76,21 +75,17 @@ marketplace) and edits your settings file for the status line; with
 `--agent vibe`, `codex` or `cursor` it also writes that agent's plugin folder,
 hooks file and `AGENTS.md` line.
 
-`/parallel` (experimental, Claude Code with Agent Teams only) runs one goal
-as a coordinator session plus 2 or 3 teammates: it creates a `goal/<name>`
-branch in `.worktrees/goal-<name>` and one `lane/<name>/<lane>` branch per
-lane in `.worktrees/<name>-<lane>`, copies the coordination templates (`templates/coordination/`)
-into `docs/coordination/` on the goal branch and the lane-worker role
-(`templates/agents/lane-worker.md`) to the repo's untracked
-`.claude/agents/`, merges each verified item into the goal branch, and
-releases it to `main` through `/ship`'s steps (push, pull request,
-squash-merge, clean-up). `scripts/token-report.py --parallel` reads your
-local Claude Code transcripts and prints one row per `/parallel` session:
-cost, teammate cost, your messages, your active minutes and the questions
-asked outside a "Waiting on you" block. Several goals can run at once in
-one repository, each from its own coordinator session;
-`/parallel continue [<name>]` resumes one, and a run started before
-version 2.4.0 keeps its `.worktrees/goal` layout until it is released.
+`/parallel` (Claude Code only) ships one goal or several specs at once: the
+session that runs it coordinates, and each spec ships through its own child
+`/ship` to its own squash-merge on `main`, in waves of specs that touch no
+common file (`scripts/parallel-plan.py specs`, which also honours a spec
+header line `- **Depends on:** <spec file>`). Goal text is first split into
+specs, with one approval of the split. Children are desktop-app sessions,
+or headless `ship-child.py` runners with `--headless`; `/ship-many` is
+`/parallel --headless`. Rerunning the same `/parallel` continues a batch:
+merged specs are skipped and each `/ship` resumes its branch.
+`scripts/token-report.py --parallel` still reads past Agent Teams
+`/parallel` runs from your local transcripts.
 
 ## Network
 
@@ -105,7 +100,7 @@ command or skill that calls it:
 - `handoff.py` (`/handoff` and the SessionEnd hook): `gh pr view`, as above.
 - `review-threads.py` (the `pr-review-respond` skill): one `gh api graphql`
   query that reads a pull request's review threads, reviews and comments.
-- `ship-child.py` (`/ship-many`): `gh pr list` to check whether a child's pull
+- `ship-child.py` (`/parallel --headless` and `/ship-many`): `gh pr list` to check whether a child's pull
   request merged, and `claude -p`, which talks to Claude like any session.
 
 Commands and skills that call `gh` or reach your git remote: `/ship`,

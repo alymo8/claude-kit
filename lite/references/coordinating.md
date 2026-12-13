@@ -2,93 +2,90 @@
 
 The session that starts other sessions with the desktop app's
 `start_session` is their **coordinator** (workspace rules, "Coordinating
-sessions"). This playbook is how it keeps the user informed, hears its
-children on time, cleans up after them and merges their work into one
-integration branch whose pull request the user merges. It covers separate
-app sessions only.
+sessions"). Each child ships one spec with `/ship`, to its own
+squash-merge on `main`. This playbook is how the coordinator briefs the
+children, hears them on time, keeps the user informed, and checks that
+each child cleaned up.
 
 ## How you hear from children
 
 - The app tells you about a child only when the child ends a turn and you
-  are idle; it then wakes you with a side-sessions event.
+  are idle; it then wakes you with a side-sessions event that quotes the
+  child's last message. A `/ship` child ends its turn only when it has
+  merged, stopped, or needs the user, so each wake is news.
 - Two cases go unheard: you are busy with your own long work (the note
   waits), or a child is stuck on a permission prompt, which never ends its
-  turn, so no note is sent (its `list_sessions` state is `needs_input`).
+  turn (its `list_sessions` state is `needs_input`).
 - The app forbids polling. Hearing on time is behaviour on both sides:
   children end their turn when they need you (Child brief footer), and you
   stay idle and check on every wake (Staying reachable).
 
 ## Child brief footer
 
-A child's prompt is a task, or a spec to implement, plus the footer below.
-Never start a child with `/ship` or `/ship-fast`: they run to
-their own pull request or merge on `main`, which the integration branch
-replaces. A batch whose parts should each ship to `main` on their own is not
-an integration batch.
-
-Before the first child, run `get_session {"session_id": "self"}` for your
-own `local_…` id and permission mode. Start each child with
-`start_session` and `permission_mode: "auto"` when your own mode is `auto`
-or `bypassPermissions` (a child may start only in your mode or a lower
-one); otherwise leave `permission_mode` out, so the child inherits your
-mode. Never raise a child's mode with `set_session_permission_mode`: that
-puts an approval card in front of the user. Append this footer to every
-child's prompt, with `<coordinator id>` replaced by your id:
+A child's prompt is `/ship <spec>` (the plugin's namespaced form, such as
+`/agent-kit-lite:ship <spec>`), a blank line, and the footer below with
+`<coordinator id>` replaced by your `local_…` id from `get_session` on
+yourself. Work without a spec gets one first: write a short spec with a
+`## Scope` list of the paths it touches. Start each child with
+`permission_mode: "auto"` when your own mode is `auto` or
+`bypassPermissions` (a child may start only in your mode or a lower one),
+else leave the mode out. Never raise a child's mode with
+`set_session_permission_mode`: that puts an approval card in front of the
+user.
 
 ```
-Coordinator: report to session <coordinator id>, never to the user.
-Send each report with SendMessage, `to` set to that id; if SendMessage is
-not available, use the app's send_message with session_id "parent".
-Every report starts with one line:
+Coordinator: <coordinator id>
+You are a child of that session; never ask the user. Ship the spec above
+with /ship to its squash-merge on main; /ship asks nothing and takes the
+simplest reversible answer to an open question, listing it in the PR body.
+
+Your last message in each turn is your report; the app delivers it to the
+coordinator. Start it with one line:
   Status: <state> - <one-line summary>
-where state is one of working, needs-user, blocked, done, followed by
-  Branch: <your branch>
+where state is one of done, stopped, needs-user, followed by
+  Branch: feat/<slug>
+  PR: <url or none>
 and, for needs-user only:
   Question: <the question>
   Options: A) <option> B) <option>
   Recommend: <letter>, because <reason>
   Blocked meanwhile: <what stops until it is answered>
+Send needs-user only when /ship's stop rules leave a decision that only
+the user can make (business, scope, irreversible) and no reversible answer
+lets work continue; then end the turn at once.
 
-Questions: carry on with the recommended reversible answer and report it
-in your next report. When the question is the user's to answer (business,
-scope, irreversible) and no reversible answer lets work continue, send a
-needs-user report and end the turn at once, so the app wakes the
-coordinator.
+Done means /ship's Report line: the PR merged, origin/main verified, the
+worktree removed, feat/<slug> deleted locally and on origin, scratch files
+and any Docker resources you started removed (Docker hygiene in
+engineering-practices.md). Leave local main as it is: the coordinator
+fast-forwards it once at the end. Stopped means /ship's Stopped line, with
+.claude/ship-stop/<slug>.md written.
 
-Done means: everything committed and pushed to your branch, the repo's
-tests pass, scratch files you made outside the repo deleted, any Docker
-resources you started removed (Docker hygiene in
-engineering-practices.md), and no PR opened: the coordinator's integration
-PR is the only PR. Then send a done report and end the turn.
-
-Grandchildren: if you start sessions, you are their coordinator. Apply the
-Child brief footer, Status table, Needs-you briefs, Staying reachable and
-Done, archive and verify sections of the coordinator playbook to them, and
-archive and verify each before you report done yourself. Merge their
-branches into your own branch (git merge --no-ff, then the repo's checks).
-You never create an integration/ branch and never run Release. Their
-Needs-you items go into your own needs-user report, your status table into
-your reports, and where Done, archive and verify says "integration branch"
-it means your own branch.
+If the coordinator sends you an answer or a fix, apply it and run /ship
+<spec> again: it continues your branch.
 ```
+
+Turn Remote Control off for each child right after starting it, where the
+agent can (`set_remote_control`).
 
 ## Status table
 
 Every message you write to the user while children exist starts with the
 Needs you block when any child waits (Needs-you briefs), then a table of
-your linked sessions, built from `list_sessions {"linked": true}` and the
-children's latest reports:
+your children, built from `list_sessions {"linked": true}` (app) or the
+runners' status files (headless) and the children's latest reports:
 
 ```
-| Session | Task | State | Branch | Next |
-|---|---|---|---|---|
+| Session | Spec | Wave | State | PR | Next |
+|---|---|---|---|---|---|
 ```
 
 - **Session** is a link `[title](#local_<id>)`; `local_<id>` is the
   session's `sessionId` as `list_sessions` gives it (it already starts with
-  `local_`).
-- **State** is the child's last reported state, overridden by the app's
-  `needs_input` (shown as "waiting: prompt in its window") or `failed`.
+  `local_`). A headless child shows its log file name instead.
+- **State** is the child's last reported state (`working` until its first
+  report), overridden by the app's `needs_input` (shown as "waiting: prompt
+  in its window") or `failed`.
 - After the table, one line per child whose state changed since your last
   message; no other narration.
 - An archived child drops out of the table after the message that reports
@@ -114,105 +111,54 @@ appear only as this block's heading.
   approve it in its window B) deny it there, your recommendation, and the
   line "Open its window to answer; I cannot approve prompts for you."
 - Never approve a prompt on the user's behalf.
-- When the user replies, forward the answer to the child, quoting the
-  user's words, and record it in the next table's Next column.
+- When the user replies, send the answer to the child (`SendMessage` with
+  `to` its `local_…` id), quoting the user's words, and record it in the
+  next table's Next column.
 
 ## Staying reachable
 
 - Keep yourself idle: your own work beyond a few tool calls goes to
   subagents or background commands, so a child's note wakes you promptly.
-- On every wake (a user message or a side-sessions event), first run
-  `list_sessions {"linked": true}` and brief any child newly in
-  `needs_input` or `failed`, even if no note came. This is how a child
-  stuck on a prompt is caught: at your next wake, not by polling.
+- On every wake (a user message, a side-sessions event or a finished
+  background runner), first run `list_sessions {"linked": true}` and brief
+  any child newly in `needs_input` or `failed`, even if no note came. This
+  is how a child stuck on a prompt is caught: at your next wake, not by
+  polling.
 - You never schedule wake-ups or loops to watch children.
 
 ## Done, archive and verify
 
 On a child's `done` report, in order:
 
-1. Check the child's worktree has no uncommitted changes
-   (`git -C <child worktree> status --porcelain` prints nothing) and its
-   branch is pushed (`git fetch origin <branch>` succeeds and
-   `git rev-list origin/<branch>..<branch>` prints nothing). If not, send
-   the child back to finish, and archive nothing.
-2. Merge the child's branch into the integration branch (Integration
-   branch). On a failing check or a conflict, archive nothing and send the
-   child the failure to fix. A conflict that is only mechanical (both sides
-   kept, no behaviour to choose) you resolve yourself:
-   in the integration worktree run
-   `git merge --no-ff -m "integrate: <branch>" <branch>`, fix the files,
-   `git add` them, `git commit --no-edit`, run the checks, and push only if
-   they pass (else `git reset --hard HEAD~1` and send the child the
-   failure); once pushed, go on to step 3.
-3. Archive the child with `archive_session`. If the app refuses (the
-   child is still working, pinned, holds unsaved changes or is open on
-   screen), stop here for that child: keep its row with the reason in
-   Next, and put it in the Needs you block when only the user can clear
-   the reason (for example, closing its window).
-4. Remove the child's worktree if the app kept it (the app's worktree
-   clean-up, else `git worktree remove <path>` when `git status` there is
-   clean). Confirm `git merge-base --is-ancestor <branch> integration/<batch>`
-   succeeds (that check is what makes `-D` safe: the branch is merged into
-   the integration branch, not into `main`), then delete the branch locally
-   (`git branch -D <branch>`) and on the remote
-   (`git push origin --delete <branch>`).
-5. Verify the clean-up.
-   All of these must hold: `git worktree list` does not show `<path>`, the
-   folder is gone from disk, `git branch --list <branch>` prints nothing and
-   `git ls-remote --heads origin <branch>` prints nothing.
-6. Report the child in the next table as "archived, clean", with the
-   verify result.
+1. Check its PR is merged:
+   `gh pr view <PR> --json state,mergeCommit,headRefOid` shows `MERGED`. If
+   not, send the child the finding and archive nothing.
+2. Check the clean-up: `git worktree list` does not show its worktree, the
+   folder is gone from disk, `git branch --list feat/<slug>` prints nothing
+   and `git ls-remote --heads origin feat/<slug>` prints nothing. Remove
+   what is left yourself only when `git status` there prints nothing and
+   the branch tip is the PR's `headRefOid` (nothing was committed after
+   the merge); else send the child back to finish.
+3. Archive the child with `archive_session`. If the app refuses (the child
+   is still working, pinned, holds unsaved changes or is open on screen),
+   keep its row with the reason in Next, and put it in the Needs you block
+   when only the user can clear the reason (for example, closing its
+   window).
+4. Report the child in the next table as "merged, archived, clean".
+
+On a `stopped` report, keep the child (do not archive it), read its stop
+marker, and either send it a fix it can apply (an engineering answer you
+can give, then it reruns `/ship`) or put the decision in the Needs you
+block. Never delete a stopped child's worktree or branch.
 
 Never archive, remove or delete anything with uncommitted changes or
-commits not in the integration branch; ask the user in the Needs you block
-instead. Archiving is reversible, and the workspace rule is the user's
-standing yes for it and for the merges into the integration branch,
-replacing a per-session ask.
+commits not on `origin/main`; ask the user in the Needs you block instead.
+Archiving is reversible, and the workspace rule is the user's standing yes
+for it.
 
-## Integration branch
+## Grandchildren
 
-- At the first child's `done` report, create the integration branch
-  `integration/<batch>` from `origin/main` in
-  `.worktrees/integration-<batch>` and push it with upstream (`<batch>` is
-  a short name for the batch: letters, digits, `.`, `_`, `-`).
-  In git: `git fetch origin`,
-  `git worktree add --no-track -b integration/<batch> .worktrees/integration-<batch> origin/main`,
-  then `git -C .worktrees/integration-<batch> push -u origin integration/<batch>`.
-- Merge each done child with `--no-ff`, run the repo's checks (its test and
-  lint lines from `CLAUDE.md` or `AGENTS.md`) in the integration worktree,
-  and push only after they pass; on a failure put the branch back as it
-  was.
-  In git, in the integration worktree:
-  `git merge --no-ff -m "integrate: <branch>" <branch>` (or
-  `origin/<branch>` when it is not local); on a conflict
-  `git merge --abort`; run each check, and on a failure
-  `git reset --hard HEAD~1`; else `git push`.
-- Children stay independent: they do not merge the integration branch into
-  theirs unless you send one back to fix a conflict.
-
-## Release
-
-When every child is merged, archived and verified:
-
-1. Bring the integration branch up to date: note its tip, then
-   `git fetch origin` then `git merge origin/main` in its worktree (never
-   rebase), run the checks,
-   push. A conflict that is only mechanical you resolve yourself: fix the
-   files, `git add` them, `git commit --no-edit` (keep git's default merge
-   message, never an `integrate:` one), run the checks, and push only if
-   they pass; any other conflict: `git merge --abort` and ask the user in a
-   Needs you item. A failing check: fix it on the integration
-   branch (a subagent's commit), rerun the checks, and push only when they
-   pass; if it cannot be fixed, `git reset --hard <noted tip>` and ask the
-   user in a Needs you item.
-2. Open one pull request from `integration/<batch>` to `main`, bind it to
-   the session and turn on Auto-fix (workspace rules).
-3. Review it: run `agent-kit-lite:review` once per spec the batch implemented,
-   or the `code-review` skill when it has none, and fix what it finds.
-4. Run `agent-kit-lite:capture-learnings` on the integration branch.
-5. **Stop** with one message: the pull request link, CI state, what is in
-   it (one line per child) and "ready for you to merge and deploy".
-
-After the user merges it, remove the integration worktree and delete the
-branch (`superpowers:finishing-a-development-branch`).
+A child whose spec turns out to need splitting starts its own children the
+same way and becomes their coordinator: it applies this playbook to them,
+reports `done` only after they have all merged and been verified, and puts
+their Needs-you items into its own `needs-user` report.
