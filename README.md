@@ -194,8 +194,9 @@ is in [`plugin/`](plugin/).
   first). Goal text is first split into specs, with one approval of the
   split. Children are desktop-app sessions, or headless runs with
   `--headless`; `/ship-many <spec.md> ...` is `/parallel --headless`. A
-  headless child gets 2 hours per attempt and one automatic resume when it
-  ends without a merge, a stop or a timeout, and the run keeps the machine
+  headless child gets 2 hours per attempt (`--minutes N`, or a repo's
+  `timeout_minutes` in `.claude/ship-child.json`) and one automatic resume
+  when it ends without a merge or a stop, and the run keeps the machine
   awake (a closed laptop lid still sleeps it). Rerunning the same
   `/parallel` continues a batch.
   `/ship-fast [spec.md | idea]` is the light

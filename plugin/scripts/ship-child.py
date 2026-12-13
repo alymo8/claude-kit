@@ -4,10 +4,12 @@
 Usage::
 
     python ship-child.py --spec <rel> --main <main checkout> --log <log dir>
-        --name <log-name> [--timeout 7200] [--resume-wait 60]
+        --name <log-name> [--timeout <seconds>] [--resume-wait 60]
         [--claude claude] [--gh gh] [--git git]
 
-``--git`` is accepted for older callers and not used.
+``--git`` is accepted for older callers and not used. Without ``--timeout``,
+the limit is ``timeout_minutes`` from ``<main>/.claude/ship-child.json``
+when that file sets a positive number, else 7200 seconds.
 
 1. Keep-awake for the runner's lifetime: ``SetThreadExecutionState`` on
    Windows, ``caffeinate -w`` on macOS, ``systemd-inhibit`` around
@@ -23,8 +25,10 @@ Usage::
    cannot start counts as exit 127.
 3. Decide once on a resume, in order: ``merged`` (a PR from ``feat/<slug>``
    merged after the attempt started, by ``gh``), ``stop rule`` (lean
-   ``/ship`` wrote ``<main>/.claude/ship-stop/<slug>.md`` during the
-   attempt), ``timed out``, ``gh failed``, else ``resumed``.
+   ``/ship`` wrote ``<main>/.claude/ship-stop/<slug>.md`` during an attempt
+   that ended on its own; a marker from a killed attempt is a progress note,
+   not a stop), ``gh failed``, ``timed out`` (resumed: the next run
+   continues the branch), else ``resumed``.
 4. Resume: wait ``--resume-wait`` seconds, then run one more attempt in the
    main checkout; lean ``/ship`` continues its existing ``feat/<slug>``
    worktree (logs ``<name>.resume.json`` and ``<name>.resume.err``).
@@ -78,10 +82,25 @@ def limit_prompt(timeout: float) -> str:
     minutes = max(1, round(timeout / 60))
     return (
         "Coordinator: headless runner. "
-        f"This /ship run is killed after {minutes} minutes. If you cannot merge "
-        "by then, stop as /ship's stop rules say, so its stop marker in "
-        ".claude/ship-stop/ records where you are and the next run continues."
+        f"This /ship run is killed after {minutes} minutes. If it is killed, "
+        "the runner starts /ship once more and it continues your branch, so "
+        "keep working: never write a stop marker in .claude/ship-stop/ to "
+        "record progress or the time limit, only when a /ship stop rule fires."
     )
+
+
+def repo_timeout(main: Path) -> float | None:
+    """Seconds from ``timeout_minutes`` in ``<main>/.claude/ship-child.json``."""
+    try:
+        data = json.loads(
+            (main / ".claude" / "ship-child.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    minutes = data.get("timeout_minutes") if isinstance(data, dict) else None
+    if isinstance(minutes, bool) or not isinstance(minutes, (int, float)):
+        return None
+    return minutes * 60 if minutes > 0 else None
 
 
 def read_cost(path: Path) -> float | None:
@@ -377,12 +396,12 @@ def decide_resume(
     """Return (resume reason, directory to resume in or None)."""
     if merged:
         return "merged", None
-    if stop_marker(args.main, slug, first["_start_ts"]):
+    if not first["timed_out"] and stop_marker(args.main, slug, first["_start_ts"]):
         return "stop rule", None
-    if first["timed_out"]:
-        return "timed out", None
     if merged is None:
         return "gh failed", None
+    if first["timed_out"]:
+        return "timed out", args.main
     return "resumed", args.main
 
 
@@ -392,7 +411,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--main", required=True, type=Path)
     p.add_argument("--log", required=True, type=Path)
     p.add_argument("--name", required=True)
-    p.add_argument("--timeout", type=float, default=7200)
+    p.add_argument("--timeout", type=float, default=None)
     p.add_argument("--resume-wait", type=float, default=60)
     p.add_argument("--claude", default="claude")
     p.add_argument("--gh", default="gh")
@@ -422,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:
     if not args.main.is_dir():
         print(f"ship-child.py: --main is not a directory: {args.main}", file=sys.stderr)
         return 2
+    if args.timeout is None:
+        args.timeout = repo_timeout(args.main) or 7200
     args.log.mkdir(parents=True, exist_ok=True)
     slug = branch_slug(args.spec)
     previous = {}
