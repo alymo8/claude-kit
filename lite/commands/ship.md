@@ -26,6 +26,7 @@ Then write `.claude/ship-stop/<slug>.md` in the main checkout (the reason,
 what you tried, the branch, the PR; add `.claude/ship-stop/` to
 `.git/info/exclude` if missing), reply `Stopped: <reason>` with what you
 tried, and end. A later `/ship` of the same spec continues from there.
+Write that marker only then, never to record progress or a time limit.
 
 When the prompt or system prompt has a `Coordinator:` line, a coordinator
 started this run: never ask the user (a question you would stop on goes to

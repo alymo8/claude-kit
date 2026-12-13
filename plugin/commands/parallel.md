@@ -1,6 +1,6 @@
 ---
 description: Use to ship one goal or several specs at once - this session coordinates, each spec runs as its own child /ship (an app session, or headless) to its own squash-merge on main, in waves of specs that share no files
-argument-hint: "<goal text | spec.md [spec.md ...]> [--headless] [--max N] [--dry-run]"
+argument-hint: "<goal text | spec.md [spec.md ...]> [--headless] [--max N] [--minutes N] [--dry-run]"
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,8 @@ Where `${CLAUDE_PLUGIN_ROOT}` is not expanded, use the plugin root stated in the
 Scripts run as `python "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
 
 Parse `$ARGUMENTS`: the flags `--headless`, `--max N` (default 3, at least
-1) and `--dry-run`; then, if every other token names an existing `*.md`
+1), `--minutes N` (a headless child's time limit per attempt) and
+`--dry-run`; then, if every other token names an existing `*.md`
 file, those are the specs; else the remaining text is the goal.
 
 The coordinator works in the **main checkout** (the first entry of
@@ -73,15 +74,22 @@ batch: only its dependents are skipped.
      `use_worktree: false` (`/ship` makes its own worktree), and
      `permission_mode: "auto"` when your mode is `auto` or
      `bypassPermissions`, else no mode. Then turn Remote Control off for
-     the child where the agent can (`set_remote_control`).
+     the child where the agent can (`set_remote_control`). If
+     `start_session` refuses (for example, the user is on Remote Control
+     and the repo is another folder), run this wave and the rest of the
+     batch headless and say why in one line.
    - **Headless.** Create `<tmp>/claude-parallel/<repo>-<YYYYMMDD-HHMMSS>/`
      (`<tmp>` the OS temp folder, `<repo>` the main checkout's folder name,
      the start time). Per spec, one background Bash command from the main
      checkout:
-     `python "${CLAUDE_PLUGIN_ROOT}/scripts/ship-child.py" --spec "<spec>" --main "<main checkout>" --log "<log dir>" --name "<spec file name without .md>"`.
-     The runner gives each attempt 2 hours, tells the child so, resumes
-     once unless the child merged, stopped or timed out, keeps the machine
-     awake, and writes `<name>.status.json`.
+     `python "${CLAUDE_PLUGIN_ROOT}/scripts/ship-child.py" --spec "<spec>" --main "<main checkout>" --log "<log dir>" --name "<spec file name without .md>"`,
+     plus `--timeout <N × 60>` with `--minutes N`. Each attempt gets that
+     limit, else the repo's `timeout_minutes` in `.claude/ship-child.json`,
+     else 2 hours; the child is told it. The runner resumes once unless the
+     child merged or stopped (a killed attempt resumes), keeps the machine
+     awake, and writes `<name>.status.json`. For a repo whose CI alone
+     takes most of an hour, suggest a `.claude/ship-child.json` in the
+     report.
 5. **Coordinate.** Follow `coordinating.md`: stay idle while children
    work, and on every wake list the linked sessions (app) or read the
    finished runners' status files (headless), then send the user the

@@ -152,3 +152,20 @@ def test_no_live_file_names_the_retired_lane_machinery():
             continue
         found += [(name, word) for word in GONE if word in text]
     assert found == []
+
+
+def test_ship_marker_is_only_for_a_real_stop():
+    assert "never to record progress or a time limit" in flat(SHIP)
+
+
+def test_parallel_falls_back_to_headless_when_a_child_cannot_start():
+    text = flat(PARALLEL)
+    assert "If `start_session` refuses" in text
+    assert "rest of the batch headless" in text
+
+
+def test_parallel_time_limit_per_run_and_per_repo():
+    text = flat(PARALLEL)
+    assert "`--minutes N`" in text
+    assert "`timeout_minutes` in `.claude/ship-child.json`" in text
+    assert "a killed attempt resumes" in text

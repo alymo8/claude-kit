@@ -37,7 +37,27 @@ def test_limit_prompt_names_minutes(mod):
     text = mod.limit_prompt(7200)
     assert "120 minutes" in text
     assert "Coordinator: headless runner" in text
-    assert "stop" in text and ".claude/ship-stop/" in text
+    assert "never write a stop marker" in text and ".claude/ship-stop/" in text
+    assert "continues your branch" in text
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ('{"timeout_minutes": 240}', 14400),
+        ('{"timeout_minutes": 0}', None),
+        ('{"timeout_minutes": true}', None),
+        ('{"timeout_minutes": "240"}', None),
+        ("[]", None),
+        ("not json", None),
+        (None, None),
+    ],
+)
+def test_repo_timeout(mod, tmp_path, body, expected):
+    if body is not None:
+        (tmp_path / ".claude").mkdir()
+        (tmp_path / ".claude" / "ship-child.json").write_text(body, encoding="utf-8")
+    assert mod.repo_timeout(tmp_path) == expected
 
 
 @pytest.mark.parametrize(
@@ -281,13 +301,15 @@ def test_decide_resume_order(mod, tmp_path):
     late = {"timed_out": True, "_start_ts": 0.0}
     assert mod.decide_resume(late, True, args, "s") == ("merged", None)
     assert mod.decide_resume(ok, None, args, "s") == ("gh failed", None)
-    assert mod.decide_resume(late, False, args, "s") == ("timed out", None)
+    assert mod.decide_resume(late, None, args, "s") == ("gh failed", None)
+    assert mod.decide_resume(late, False, args, "s") == ("timed out", tmp_path)
     assert mod.decide_resume(ok, False, args, "s") == ("resumed", tmp_path)
     marker = tmp_path / ".claude" / "ship-stop" / "s.md"
     marker.parent.mkdir(parents=True)
     marker.write_text("Stopped\n", encoding="utf-8")
     assert mod.decide_resume(ok, False, args, "s") == ("stop rule", None)
-    assert mod.decide_resume(late, False, args, "s") == ("stop rule", None)
+    # A killed attempt's marker is a progress note: resume anyway.
+    assert mod.decide_resume(late, False, args, "s") == ("timed out", tmp_path)
 
 
 # --- Task 2: the runner end to end, with fake claude and gh ---------------
@@ -548,27 +570,57 @@ def test_child_command_env_and_logs(rig, tmp_path):
 
 def test_timeout_kills_tree(rig):
     started = time.monotonic()
-    proc, status = rig.run([{"grandchild": True, "sleep": 60}], "--timeout", "2")
+    attempts = [{"grandchild": True, "sleep": 60}, {"exit": 0}]
+    proc, status = rig.run(attempts, "--timeout", "2")
     elapsed = time.monotonic() - started
     assert elapsed < 30
-    assert proc.returncode == 124, proc.stderr
     child = int((rig.fake / "child.pid").read_text(encoding="utf-8"))
     grandchild = int((rig.fake / "grandchild.pid").read_text(encoding="utf-8"))
     assert gone_within(child)
     assert gone_within(grandchild)
+    assert status["attempts"][0]["timed_out"] is True
+    assert status["resume"] == "timed out"
+    assert len(status["attempts"]) == 2
+    assert len(rig.calls) == 2
+    assert os.path.samefile(rig.calls[1]["cwd"], rig.main)
+    assert status["timed_out"] is False
+    assert status["exit"] == 0
+    assert proc.returncode == 0
+
+
+def test_second_timeout_not_resumed(rig):
+    attempts = [{"sleep": 60}, {"sleep": 60}, {"exit": 0}]
+    proc, status = rig.run(attempts, "--timeout", "2")
+    assert len(rig.calls) == 2
     assert status["timed_out"] is True
     assert status["exit"] == 124
-    assert status["resume"] == "timed out"
-    assert len(status["attempts"]) == 1
-    assert len(rig.calls) == 1
+    assert proc.returncode == 124
+
+
+def test_repo_time_limit_file_sets_the_limit(rig):
+    (rig.main / ".claude").mkdir(exist_ok=True)
+    (rig.main / ".claude" / "ship-child.json").write_text(
+        '{"timeout_minutes": 300}', encoding="utf-8"
+    )
+    rig.run([{"exit": 0}], gh=MERGED_LATER)
+    assert "300 minutes" in rig.calls[0]["argv"][-1]
+
+
+def test_flag_beats_repo_time_limit_file(rig):
+    (rig.main / ".claude").mkdir(exist_ok=True)
+    (rig.main / ".claude" / "ship-child.json").write_text(
+        '{"timeout_minutes": 300}', encoding="utf-8"
+    )
+    rig.run([{"exit": 0}], "--timeout", "600", gh=MERGED_LATER)
+    assert "10 minutes" in rig.calls[0]["argv"][-1]
 
 
 def test_timeout_kills_grandchild_ignoring_sigterm(rig):
-    proc, status = rig.run([{"stubborn": True, "sleep": 60}], "--timeout", "2")
-    assert proc.returncode == 124, proc.stderr
+    attempts = [{"stubborn": True, "sleep": 60}, {"exit": 0}]
+    proc, status = rig.run(attempts, "--timeout", "2")
     grandchild = int((rig.fake / "grandchild.pid").read_text(encoding="utf-8"))
     assert gone_within(grandchild)
-    assert status["timed_out"] is True
+    assert status["attempts"][0]["timed_out"] is True
 
 
 @pytest.mark.skipif(WIN, reason="POSIX signals")
@@ -651,6 +703,14 @@ def test_stop_marker_is_stop_rule(rig):
     proc, status = rig.run([attempt, {"exit": 0}])
     assert status["resume"] == "stop rule"
     assert len(status["attempts"]) == 1
+
+
+def test_marker_from_a_killed_attempt_still_resumes(rig):
+    attempt = {"stop_marker": "in progress\n", "sleep": 60}
+    proc, status = rig.run([attempt, {"exit": 0}], "--timeout", "2")
+    assert status["resume"] == "timed out"
+    assert len(status["attempts"]) == 2
+    assert proc.returncode == 0
 
 
 def test_old_stop_marker_does_not_block(rig):

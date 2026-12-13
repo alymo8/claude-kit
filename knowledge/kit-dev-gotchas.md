@@ -222,7 +222,9 @@ The commands keep the rules and leave out the reasons; the reasons are here.
 - **Why a resume skips a child that wrote a stop marker:** lean `/ship`
   writes `.claude/ship-stop/<slug>.md` in the main checkout only when a
   stop rule fires; `ship-child.py` counts it only when modified after the
-  attempt started, so a marker left by an earlier run does not block.
+  attempt started, so a marker left by an earlier run does not block, and
+  only when the attempt ended on its own: a live child once wrote the marker
+  as a progress note just before its time limit, which blocked the resume.
 - **Why the runner compares `mergedAt`:** on a rerun the PR was opened by
   an earlier attempt, so `createdAt` predates this attempt even when this
   attempt merged it.
