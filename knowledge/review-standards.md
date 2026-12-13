@@ -1,7 +1,7 @@
 ---
 title: Review standards
 status: stable
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 sources: []
 ---
 
@@ -9,6 +9,10 @@ Read by the standards reviewer of `claude-kit:review`, not by implementers.
 
 ## Rules
 
+- A rerun or resume check keyed on a branch name must also match the work
+  (the PR title, the spec), since slugs repeat across specs; and a
+  precondition for fresh work (a green baseline) must say whether it holds
+  on a resumed branch.
 - When code picks "the last mentioned" item, check the dedupe keeps last
   positions: `dict.fromkeys(names)` keeps first ones, so reversing it
   tries items in first-mention order. Ask for a test that names A, B, A.
