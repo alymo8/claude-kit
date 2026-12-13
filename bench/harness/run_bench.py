@@ -23,7 +23,7 @@ import threading
 import time
 
 from bundle import parse
-from variants import VARIANTS, build, dirname
+from variants import build, dirname, spec_of
 
 HERE = pathlib.Path(__file__).parent
 WORK = pathlib.Path(os.environ.get("HARNESS_BENCH_DIR", pathlib.Path.home() / "harness-bench"))
@@ -333,7 +333,7 @@ def run_one(variant, task, rep, cap):
         if STOP.is_set() or spent() >= cap:
             return None
     vdir = WORK / "variants" / dirname(variant)
-    _, venv, prompt_tpl = VARIANTS[variant]
+    _, venv, prompt_tpl = spec_of(variant)
     root = WORK / "runs" / dirname(variant) / task["id"] / f"r{rep}"
     swe = SUITE["name"] == "swe"
     if swe:

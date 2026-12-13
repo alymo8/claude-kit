@@ -110,19 +110,37 @@ VARIANTS = {
 }
 
 
+def spec_of(name):
+    """(edits, env, prompt) of a variant: a fixed name's entry, or for a ref variant
+    `<label>@<git-ref>` the plugin at that ref, unedited, run with /agent-kit:ship."""
+    if "@" in name:
+        return [], {}, SHIP_PROMPT
+    return VARIANTS[name]
+
+
 def dirname(name):
-    return name.replace("+", "_")
+    """A variant's folder name: every character outside [A-Za-z0-9._-] becomes `_`."""
+    return re.sub(r"[^A-Za-z0-9._-]", "_", name)
+
+
+def ref_of(name):
+    if "@" in name:
+        return name.split("@", 1)[1]
+    if name == "shipped":
+        return os.environ.get("HARNESS_BENCH_SHIPPED_REF", "HEAD")
+    return PLUGIN_REF
 
 
 def build(out, name):
-    fns, _, _ = VARIANTS[name]
+    fns, _, _ = spec_of(name)
     dest = out / dirname(name)
     if dest.exists():
         shutil.rmtree(dest)
-    tar = subprocess.run(["git", "-C", str(REPO), "archive", "--format=tar",
-                          os.environ.get("HARNESS_BENCH_SHIPPED_REF", "HEAD") if name == "shipped" else PLUGIN_REF,
-                          "plugin"],
-                         check=True, capture_output=True).stdout
+    r = subprocess.run(["git", "-C", str(REPO), "archive", "--format=tar", ref_of(name), "plugin"],
+                       capture_output=True)
+    if r.returncode:
+        raise SystemExit(r.stderr.decode(errors="replace").strip() or f"git archive {ref_of(name)} failed")
+    tar = r.stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as tf:
         for m in tf.getmembers():
             rel = pathlib.PurePosixPath(m.name).relative_to("plugin")
