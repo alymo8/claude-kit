@@ -1,6 +1,6 @@
 # A two-level harness check: quick and full, a branch against `main`, one verdict line
 
-- **Status:** draft
+- **Status:** approved
 - **Date:** 2026-12-13
 - **Frozen:** `tests/test_bench_check.py`
 
