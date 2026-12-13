@@ -283,3 +283,75 @@ def test_quick_end_to_end_with_stubbed_runs(tmp_path, monkeypatch, capsys):
     (report,) = tmp_path.glob("check-*/report.md")
     text = report.read_text(encoding="utf-8")
     assert CAND in text and BASE in text and last in text
+
+
+def test_no_rerun_hint_when_a_failed_rule_misses_widely():
+    rows = rows_for(SIX, cc=4.0, ct=740)
+    r = check.suite_result("synthetic", rows, C, B, SIX)
+    assert r["failed"] == ["cost", "time"]
+    assert check.hints([r]) == []
+
+
+def test_full_fail_names_incomplete_suite_and_only_held_rules():
+    bad = check.suite_result("synthetic", rows_for(SIX, cc=3.0), C, B, SIX)
+    empty = check.suite_result("swe", [], C, B, SIX)
+    line = check.verdict_line("full", [bad, empty], CAND, BASE, 12, 20.0)
+    assert line == (
+        "check full: FAIL  synthetic: cost ×1.50 > 1.20; "
+        "swe: 6 of 6 tasks without runs on both arms  "
+        "(synthetic: quality +0.000 time ×1.00; "
+        "candidate 1a2b3c4 vs baseline 5d6e7f8, 12 runs, $20.00)"
+    )
+
+
+def test_full_runs_synthetic_once_and_swe_at_reps(tmp_path, monkeypatch):
+    import json
+
+    def fake_git(*a, check=True):
+        if a[0] == "status":
+            return ""
+        return CAND if a[0] == "rev-parse" else ""
+
+    calls = []
+
+    def fake_stage(script, args, suite_dir):
+        calls.append((script, args, suite_dir.name))
+        if script == "run_bench.py":
+            names = args[args.index("--variants") + 1].split(",")
+            tids = args[args.index("--tasks") + 1].split(",")
+            with open(suite_dir / "results.jsonl", "w", encoding="utf-8") as f:
+                for v in names:
+                    for t in tids:
+                        f.write(json.dumps(row(v, t, cost=1.0)) + "\n")
+
+    monkeypatch.setenv("HARNESS_BENCH_DIR", str(tmp_path))
+    monkeypatch.setattr(check, "git", fake_git)
+    monkeypatch.setattr(check, "stage", fake_stage)
+    monkeypatch.setattr(check, "preflight_docker", lambda work: None)
+    assert check.main(["full", "--reps", "3"]) == 0
+    runs = [c for c in calls if c[0] == "run_bench.py"]
+    judges = [c for c in calls if c[0] == "judge.py"]
+    assert [c[2] for c in runs] == ["synthetic", "swe"]
+    syn, swe = (c[1] for c in runs)
+    assert syn[syn.index("--reps") + 1] == "1" and "--suite" not in syn
+    assert swe[swe.index("--reps") + 1] == "3" and swe[-2:] == ["--suite", "swe"]
+    assert swe[swe.index("--tasks") + 1].split(",") == check.SWE
+    assert "--suite" not in judges[0][1] and judges[1][1][-2:] == ["--suite", "swe"]
+
+
+def test_stop_skips_later_runs_but_still_judges(tmp_path, monkeypatch):
+    def fake_stage(script, args, suite_dir):
+        calls.append((script, suite_dir.name))
+        if script == "run_bench.py":
+            (suite_dir / "results.jsonl").write_text("", encoding="utf-8")
+            (suite_dir / "invalid-usage-limit.jsonl").write_text("", "utf-8")
+
+    calls = []
+    monkeypatch.setenv("HARNESS_BENCH_DIR", str(tmp_path))
+    monkeypatch.setattr(
+        check, "git", lambda *a, check=True: "" if a[0] != "rev-parse" else CAND
+    )
+    monkeypatch.setattr(check, "stage", fake_stage)
+    monkeypatch.setattr(check, "preflight_docker", lambda work: None)
+    assert check.main(["full"]) == 1
+    assert calls == [("run_bench.py", "synthetic"), ("judge.py", "synthetic")]

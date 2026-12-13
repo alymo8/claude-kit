@@ -80,8 +80,9 @@ def _narrow(r, rule):
 
 
 def hints(results):
-    """Rerun commands for suites with a rule failed by a small margin."""
-    return [RERUN[r["suite"]] for r in results if any(_narrow(r, k) for k in r["failed"])]
+    """Rerun commands for suites whose failed rules all missed by a small margin."""
+    return [RERUN[r["suite"]] for r in results
+            if r["failed"] and all(_narrow(r, k) for k in r["failed"])]
 
 
 def _metric(r, k):
@@ -119,9 +120,12 @@ def verdict_line(level, results, cand, base, runs, spend):
     if status == "PASS":
         return head + " | ".join(metrics(r) for r in results) + f"  ({tail})"
     if status == "FAIL":
-        fails = "  ".join(f"{r['suite']}: " + " ".join(_failure(r, k) for k in r["failed"])
-                          for r in results if r["failed"])
-        rest = " | ".join(metrics(r) for r in results if r["quality"] is not None)
+        fails = "; ".join(f"{r['suite']}: " + (" ".join(_failure(r, k) for k in r["failed"])
+                                               if r["failed"] else _missing(r))
+                          for r in results if r["failed"] or r["incomplete"])
+        held = [f"{r['suite']}: " + " ".join(_metric(r, k) for k in keys if k not in r["failed"])
+                for r in results if r["quality"] is not None and len(r["failed"]) < 3]
+        rest = " | ".join(held)
         return head + fails + f"  ({rest + '; ' if rest else ''}{tail})"
     gaps = "; ".join(f"{r['suite']}: {_missing(r)}" for r in results if r["incomplete"])
     rest = "; ".join(metrics(r) for r in results if not r["incomplete"])
@@ -184,7 +188,8 @@ def preflight_docker(work):
         raise SystemExit("check full: Docker does not answer; start it and rerun")
     if subprocess.run([sys.executable, "-c", "import swebench"], capture_output=True).returncode:
         raise SystemExit("check full: swebench does not import; pip install swebench")
-    # Docker hygiene: record what existed before; swe.py labels and removes the task images.
+    # Docker hygiene: record what existed before, for the clean-up check; swe.Lifecycle
+    # removes each task image once its runs are done.
     base = {k: subprocess.run(["docker", *cmd], capture_output=True, text=True).stdout.split()
             for k, cmd in {"containers": ["ps", "-aq"], "images": ["images", "-q"],
                            "volumes": ["volume", "ls", "-q"], "networks": ["network", "ls", "-q"]}.items()}
@@ -244,8 +249,8 @@ def main(argv=None):
     cand = git("rev-parse", "--verify", f"{a.candidate}^{{commit}}")
     base = git("rev-parse", "--verify", f"{a.baseline}^{{commit}}")
     names = (f"cand@{cand[:12]}", f"base@{base[:12]}")
-    work = bench_dir() / f"check-{datetime.datetime.now():%Y%m%d-%H%M}"
-    work.mkdir(parents=True, exist_ok=True)
+    work = bench_dir() / f"check-{datetime.datetime.now():%Y%m%d-%H%M%S}"
+    work.mkdir(parents=True)
     suites = [("synthetic", SYNTHETIC, a.reps if a.level == "quick" else 1)]
     if a.level == "full":
         preflight_docker(work)
