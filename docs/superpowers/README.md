@@ -6,7 +6,7 @@
 
 | Date | Spec | Status |
 |---|---|---|
-| 2026-12-13 | [A two-level harness check: quick and full, a branch against `main`, one verdict line](specs/2026-12-13-bench-check-levels-design.md) | draft |
+| 2026-12-13 | [A two-level harness check: quick and full, a branch against `main`, one verdict line](specs/2026-12-13-bench-check-levels-design.md) | approved |
 | 2026-12-08 | [Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine](specs/2026-12-08-parallel-run-measures-design.md) | approved |
 | 2026-12-05 | [Coordinator playbook: timely briefs, self-cleaning sessions and one integration branch](specs/2026-12-05-coordinator-playbook-design.md) | approved |
 | 2026-12-05 | [Lean `/ship` gets under its cost targets: separate plan gating and a coordinating main session](specs/2026-12-05-lean-ship-under-target-design.md) | approved |
