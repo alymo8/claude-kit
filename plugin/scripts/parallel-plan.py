@@ -195,6 +195,17 @@ def depends_names(text: str) -> list[str]:
     return []
 
 
+def unknown_depends(named: list[tuple[str, str]]) -> list[str]:
+    """Warnings for Depends on names that match no spec of the batch."""
+    stems = {_stem(name) for name, _ in named}
+    return [
+        f"{name} depends on {wanted}, which is not in this batch; ignored"
+        for name, text in named
+        for wanted in depends_names(text)
+        if wanted not in stems
+    ]
+
+
 def spec_depends(
     named: list[tuple[str, str]],
 ) -> tuple[list[set[int]], list[str]]:
@@ -274,6 +285,8 @@ def main(argv: list[str]) -> int:
             if not spec_paths(text):
                 message = "has no Scope paths, so it overlaps nothing"
                 print(f"parallel-plan: warning: {name} {message}", file=sys.stderr)
+        for warning in unknown_depends(named):
+            print(f"parallel-plan: warning: {warning}", file=sys.stderr)
         problems = spec_depends(named)[1]
         for problem in problems:
             print(f"parallel-plan: {problem}", file=sys.stderr)

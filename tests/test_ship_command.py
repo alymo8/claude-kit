@@ -798,4 +798,4 @@ def test_lean_ship_steps_in_order():
 
 
 def test_lean_ship_stays_small():
-    assert len(LEAN.split()) < 720
+    assert len(LEAN.split()) < 780

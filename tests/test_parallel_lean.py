@@ -63,14 +63,25 @@ def test_ship_writes_and_clears_its_stop_marker():
     assert "`.git/info/exclude`" in text
     assert "A later `/ship` of the same spec continues from there" in text
     clean = flat(SHIP.split("6. **Verify and clean up.**", 1)[1])
-    assert "delete `.claude/ship-stop/<slug>.md` if present" in clean
+    assert "delete `.claude/ship-stop/<slug>.md` in the main checkout" in clean
 
 
 def test_ship_child_mode():
     text = flat(SHIP)
-    assert "When the prompt has a `Coordinator:` line" in text
-    assert "never ask the user or anyone" in text
+    assert "When the prompt or system prompt has a `Coordinator:` line" in text
+    assert "never ask the user" in text
+    assert "goes to the coordinator" in text
     assert "skip step 6's fast-forward of local `main`" in text
+    assert "the first token of `$ARGUMENTS`" in text
+
+
+def test_ship_resume_is_safe():
+    text = flat(SHIP)
+    assert "--state merged --json title" in text
+    assert "titled with the spec's first `# ` heading" in text
+    assert "On a new branch it must be green before you change anything" in text
+    assert "on a resumed one, red tests are the work to finish" in text
+    assert "`.claude/ship-stop/<slug>.md` in the main checkout if present" in text
 
 
 def test_parallel_has_no_lanes_or_gated_release():
@@ -100,7 +111,10 @@ def test_parallel_children_ship_in_waves_in_both_modes():
         "background Bash command",
         "A wave ends when each of its children is `done`",
         "Children of one wave never wait on each other",
-        "skipped: <dependency> stopped",
+        "skipped: <dependency> <its status>",
+        "launch the specs skipped because of it as a new wave",
+        "identical to its file on `origin/main`",
+        "--state merged --json title",
         "rerun the same `/parallel`",
         "Reply go, or say what to change",
         "detached temporary worktree of `origin/main`",

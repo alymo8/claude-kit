@@ -7,6 +7,8 @@ Usage::
         --name <log-name> [--timeout 7200] [--resume-wait 60]
         [--claude claude] [--gh gh] [--git git]
 
+``--git`` is accepted for older callers and not used.
+
 1. Keep-awake for the runner's lifetime: ``SetThreadExecutionState`` on
    Windows, ``caffeinate -w`` on macOS, ``systemd-inhibit`` around
    ``tail --pid`` elsewhere when found (both end with the runner);
@@ -75,6 +77,7 @@ def limit_prompt(timeout: float) -> str:
     """The system-prompt text that tells a child its time limit."""
     minutes = max(1, round(timeout / 60))
     return (
+        "Coordinator: headless runner. "
         f"This /ship run is killed after {minutes} minutes. If you cannot merge "
         "by then, stop as /ship's stop rules say, so its stop marker in "
         ".claude/ship-stop/ records where you are and the next run continues."
@@ -328,9 +331,12 @@ def run_attempt(
 
 
 def merged_since(gh: str, main: Path, branch: str, since: datetime) -> bool | None:
-    """True if a PR from branch merged after since; None when gh fails."""
+    """True if a PR from branch merged after since; None when gh fails.
+
+    A PR's ``mergedAt`` is compared, else its ``createdAt`` (a PR opened by an
+    earlier run and merged by this attempt counts)."""
     cmd = [gh, "pr", "list", "--head", branch, "--state", "merged"]
-    cmd += ["--json", "number,createdAt"]
+    cmd += ["--json", "number,createdAt,mergedAt"]
     try:
         res = subprocess.run(
             cmd,
@@ -351,7 +357,7 @@ def merged_since(gh: str, main: Path, branch: str, since: datetime) -> bool | No
     if not isinstance(prs, list) or not all(isinstance(p, dict) for p in prs):
         return None
     for pr in prs:
-        created = pr.get("createdAt")
+        created = pr.get("mergedAt") or pr.get("createdAt")
         if not isinstance(created, str):
             continue
         try:
@@ -406,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return 0 if exc.code == 0 else 2
     exes = {}
-    for key in ("claude", "gh", "git"):
+    for key in ("claude", "gh"):
         name = getattr(args, key)
         found = shutil.which(name)
         if found is None:

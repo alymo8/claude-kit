@@ -306,3 +306,11 @@ def test_cli_depends_on_a_later_spec_exits_one(tmp_path):
     result = run_script(SCRIPT, "specs", str(top), str(base))
     assert result.returncode == 1
     assert "listed after it" in result.stderr
+
+
+def test_cli_warns_on_a_depends_name_outside_the_batch(tmp_path):
+    top = tmp_path / "top.md"
+    top.write_text(depends("`foo`"), encoding="utf-8")
+    result = run_script(SCRIPT, "specs", str(top))
+    assert result.returncode == 0
+    assert "depends on foo, which is not in this batch" in result.stderr

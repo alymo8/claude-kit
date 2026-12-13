@@ -40,10 +40,10 @@ batch: only its dependents are skipped.
    under its root, or under another worktree's); `not in this repository`
    (`git -C <spec's folder> rev-parse --show-toplevel` differs);
    `duplicate` (same resolved path); `duplicate slug` (same slug as an
-   earlier spec, slug as `/ship` defines it). A spec whose PR from
-   `feat/<slug>` is already merged
-   (`gh pr list --head feat/<slug> --state merged`) is `already merged`:
-   rerunning the same `/parallel` continues a batch.
+   earlier spec, slug as `/ship` defines it). A spec with a merged PR from
+   `feat/<slug>` titled with its first `# ` heading
+   (`gh pr list --head feat/<slug> --state merged --json title`) is
+   `already merged`: rerunning the same `/parallel` continues a batch.
 2. **Specs from a goal.** With goal text only. Use
    `superpowers:brainstorming` to split the goal into specs that each ship
    on their own, asking the user only the decisions the design needs. Each
@@ -62,8 +62,8 @@ batch: only its dependents are skipped.
    each child's prompt or command, then end.
 4. **Launch a wave.** A spec whose header has `- **Ship:** full` runs
    `/agent-kit:ship --full <spec>`; any other runs `/agent-kit:ship <spec>`.
-   Skip a spec whose dependency stopped, as `skipped: <dependency>
-   stopped`.
+   Skip a spec whose dependency (an earlier spec it overlaps or names in
+   `Depends on`) did not merge, as `skipped: <dependency> <its status>`.
    - **App sessions** (the default; `--headless` or no `start_session` tool
      means headless). First `get_session` on yourself for your id and
      permission mode. Per spec, `start_session` with: the prompt (the
@@ -86,12 +86,15 @@ batch: only its dependents are skipped.
    work, and on every wake list the linked sessions (app) or read the
    finished runners' status files (headless), then send the user the
    status table with Needs-you briefs first. A wave ends when each of its
-   children is `done` (its PR merged) or stopped; then launch the next
-   wave. Children of one wave never wait on each other.
+   children is `done` (its PR merged) or not (stopped, timed out, failed);
+   then launch the next wave. Children of one wave never wait on each
+   other. When a stopped child later merges (after a fix you sent it),
+   launch the specs skipped because of it as a new wave.
 6. **Finish.** After the last wave: `git fetch origin`; run the suite from
    `CLAUDE.md` in a detached temporary worktree of `origin/main` outside the
    repo, then remove it; fast-forward local `main` to `origin/main` when it
-   is checked out and clean. For each merged child, run
+   is checked out. Untracked spec copies that block the fast-forward are
+   removed first, each only when identical to its file on `origin/main`. For each merged child, run
    `coordinating.md` "Done, archive and verify". List as leftovers every
    `feat/` worktree and branch of a stopped child, with its
    `.claude/ship-stop/<slug>.md`, and never delete them.

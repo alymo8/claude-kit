@@ -36,6 +36,7 @@ def test_stop_marker(mod, tmp_path):
 def test_limit_prompt_names_minutes(mod):
     text = mod.limit_prompt(7200)
     assert "120 minutes" in text
+    assert "Coordinator: headless runner" in text
     assert "stop" in text and ".claude/ship-stop/" in text
 
 
@@ -540,7 +541,7 @@ def test_child_command_env_and_logs(rig, tmp_path):
         "--state",
         "merged",
         "--json",
-        "number,createdAt",
+        "number,createdAt,mergedAt",
     ]
     assert os.path.samefile(gh_call["cwd"], rig.main)
 
@@ -661,6 +662,22 @@ def test_old_stop_marker_does_not_block(rig):
     proc, status = rig.run([{"exit": 1, "worktree": True}, {"exit": 0}])
     assert status["resume"] == "resumed"
     assert len(status["attempts"]) == 2
+
+
+def test_opened_before_but_merged_during_the_attempt_counts(rig):
+    pr = '[{"number": 1, "createdAt": "2000-01-01T00:00:00Z", '
+    pr += '"mergedAt": "2999-01-01T00:00:00Z"}]'
+    proc, status = rig.run([{"exit": 0}, {"exit": 0}], gh={"exit": 0, "stdout": pr})
+    assert status["resume"] == "merged"
+    assert len(status["attempts"]) == 1
+
+
+def test_merged_before_the_attempt_does_not_count(rig):
+    pr = '[{"number": 1, "createdAt": "2000-01-01T00:00:00Z", '
+    pr += '"mergedAt": "2000-01-02T00:00:00Z"}]'
+    gh = {"exit": 0, "stdout": pr}
+    proc, status = rig.run([{"exit": 1, "worktree": True}, {"exit": 0}], gh=gh)
+    assert status["resume"] == "resumed"
 
 
 def test_merged_before_start_does_not_count(rig):

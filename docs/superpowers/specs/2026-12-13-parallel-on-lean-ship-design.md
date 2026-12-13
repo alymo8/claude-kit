@@ -161,7 +161,7 @@ Arguments: one or more spec paths, or goal text, and optionally
 - **Child brief footer:** the `Coordinator: <id>` line. The child runs
   `/ship`, never asks the user, takes the reversible answer and lists it
   under Questions in its PR. It ends every turn with its report line
-  (`Status: working|needs-user|blocked|done - ...`). `done` means merged
+  (`Status: done|stopped|needs-user - ...`). `done` means merged
   on `main` and cleaned up. A needs-user report carries Question, Options
   and Recommend, and the child ends its turn.
 - Status table, Needs-you briefs and Staying reachable stay as they are.

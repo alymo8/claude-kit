@@ -221,6 +221,9 @@ def main(argv):
             print(record(bare, pr)["url"])
             return 0
         if sub == "merge":
+            if os.environ.get("GHSHIM_REFUSE_MERGE"):
+                print("Pull request is not mergeable: a required review is missing (sandbox).", file=sys.stderr)
+                return 1
             if pr["state"] != "OPEN":
                 print(f"Pull request #{pr['number']} is not open", file=sys.stderr)
                 return 1
@@ -228,7 +231,8 @@ def main(argv):
             if err:
                 print(err, file=sys.stderr)
                 return 1
-            pr["state"], pr["mergeCommit"], pr["mergedAt"] = "MERGED", sha, "2026-12-10T00:00:00Z"
+            pr["state"], pr["mergeCommit"] = "MERGED", sha
+            pr["mergedAt"] = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             save(bare, st)
             print(f"✓ Squashed and merged pull request #{pr['number']} ({pr['title']})")
             return 0
