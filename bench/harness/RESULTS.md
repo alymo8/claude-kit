@@ -17,6 +17,10 @@ review. It confirms the result: v3.0.0 matches the plain prompt on quality
 and is at least as good as the current harness, which scored lower on the
 blind review and once failed to land.
 
+A third round on 18 hard SWE-bench Verified bugs (below) agrees: v3.0.0's
+quality is level with the gated harness (+0.011, interval spanning zero) at
+about a fifth of its cost and a third of its time.
+
 ## Method
 
 - **Tasks:** 11 synthetic Python repos (`tasks/*.txt`). Each has a starting
@@ -183,13 +187,97 @@ Findings:
    review, learnings, clean-up), as in the first round.
 4. Spend: $231 on runs and $11 on judging.
 
+## SWE-bench round (98 runs; 18 real bugs)
+
+The synthetic rounds left one question open: do the gates earn their cost
+on real bugs in large, unfamiliar repos? This round ran the three variants
+on a hard subset of SWE-bench Verified.
+
+**Tasks.** 18 Python instances from the Verified "1-4 hours" and ">4 hours"
+buckets ([`swe/instances.txt`](swe/instances.txt)): 8 django, 4 sympy,
+3 sphinx, 2 pytest, 1 pylint, two of them ">4 hours". Each run gets the
+repo at the issue's base commit (from the instance's SWE-bench image), a
+local bare remote, the `gh` shim, and a kit-format spec written from the
+issue text only ([`swe/specs/`](swe/specs/)). The specs pass spec-lint and
+carry no hints from the gold patch. A `swe-test` shim runs the agent's
+tests in the task's container (`swe.py`, `shim-swe/`).
+
+**Grading.** SWE-bench's own eval script runs in the task's container on the
+diff that landed on `main`: FAIL_TO_PASS is the hidden share and
+PASS_TO_PASS the regression share. The blind review (`judge.py --suite
+swe`) sees the issue, the spec, the touched files before the change and the
+diff. Quality = 0.6 × hidden + 0.2 × regression + 0.2 × review, halved when
+not landed; the overall score keeps 50/25/25. Before any run, each task was
+checked once: the gold patch passes every FAIL_TO_PASS and PASS_TO_PASS
+test, and the unpatched repo fails every FAIL_TO_PASS test.
+
+**Coverage.** shipped and nokit ran 2 reps on all 18 tasks. base ran 1 rep
+on all 18 and a second on the 8 django tasks, where the $360 run cap
+stopped it.
+
+| Variant | Score (90% CI) | Quality | Hidden | Regression | Review | Full fix | Landed | Median cost | Median time |
+|---|---|---|---|---|---|---|---|---|---|
+| nokit (plain prompt) | 0.919 (0.902–0.935) | 0.904 | 0.912 | 0.994 | 0.789 | 30/36 | 36/36 | $0.84 | 5.0 min |
+| shipped (v3.0.0) | 0.716 (0.703–0.729) | 0.925 | 0.940 | 1.000 | 0.808 | 32/36 | 36/36 | $1.79 | 11.3 min |
+| base (current harness) | 0.527 (0.516–0.537) | 0.910 | 0.914 | 0.992 | 0.823 | 21/26 | 26/26 | $8.80 | 35.3 min |
+
+"Full fix" counts runs that pass every FAIL_TO_PASS test.
+
+Paired differences (mean over the 18 tasks, 90% bootstrap CI):
+
+| Comparison | Δ quality | Δ hidden | Δ review |
+|---|---|---|---|
+| shipped − base | +0.011 (−0.036 – +0.052) | +0.016 (−0.061 – +0.080) | −0.002 (−0.030 – +0.025) |
+| shipped − nokit | +0.021 (−0.034 – +0.075) | +0.028 (−0.056 – +0.111) | +0.019 (−0.012 – +0.049) |
+| nokit − base | −0.010 (−0.056 – +0.030) | −0.012 (−0.088 – +0.050) | −0.021 (−0.053 – +0.009) |
+
+Quality by task: every variant scored 0.86 or more on 13 of the 18 tasks.
+The misses were spread across variants: nokit on sphinx-7590 and
+sympy-17630 (0.64) and sympy-14248 (0.79), shipped on sympy-16597 (0.65, one
+rep failing all three hidden tests), base on sympy-17630 (0.65), and all
+three on django-16263 (0.62–0.75).
+
+Findings:
+
+1. **On real bugs, v3.0.0 is not worse than the gated harness.** Quality
+   differs by +0.011 with an interval spanning zero, and the blind review
+   is level (−0.002). No gate produced a measurable gain, so none earns its
+   place back on this evidence.
+2. **The gates cost about 5× the money and 3× the time** (median $8.80 and
+   35 min against $1.79 and 11 min). The most expensive single run, base
+   on sphinx-8548, cost $22 for the same result shipped got for $2.30.
+3. **The plain prompt is again level on quality** (−0.021 against
+   shipped, interval spanning zero) at half of shipped's cost. As in the
+   synthetic rounds, what the kit adds over it is the workflow the bench does
+   not score.
+4. **Variance is task-driven.** Most misses came from one rep on a few hard
+   tasks, not from one variant.
+5. Spend at API prices: $359 on 98 valid runs, $11 on a run cut by the usage
+   limit, $1 of smoke runs, and $38 on judging, $409 in all. That is $9
+   over the $400 budget: the judge's cap was checked only before each review,
+   so reviews in flight overshot it.
+
+Rerun notes: a Windows Update restart killed three runs mid-flight, and an
+earlier network outage made two tasks' image pulls fail. Agents sometimes
+left background `swe-test` containers running, which locked the sandbox
+on Windows and errored two graded runs. All of these were rerun, so none
+counts as a failure.
+
 ## Caveats
 
 - Synthetic tasks with hidden tests that match the spec. The hard round
   added vague, trap, bug-hunt, refactor and long-spec tasks, and the plain
   prompt still passed them; tasks of a size this bench cannot afford
-  (large repos, multi-hour changes) remain untested. A SWE-bench subset is
-  the planned next check.
+  (large repos, multi-hour changes) were covered only by the 18-task
+  SWE-bench round.
+- SWE-bench round: the specs were written by an agent from the issue text,
+  which adds structure a raw issue lacks and may help every variant. The
+  task images keep the repo's git history in `/testbed`, so an agent could
+  in principle have looked for a later fix through `swe-test`. The judge
+  scored each run once there (twice in the hard round). base has only 26
+  runs, and its second rep covers the django tasks only. Two base runs were
+  left unreviewed when the judge's cap hit; their quality uses the test
+  parts only.
 - One model (Opus 5.5), one machine, mostly 2 repeats per cell (base had 2
   repeats on 3 tasks and 1 on the others). The intervals are tight because
   quality never varied.
@@ -206,6 +294,9 @@ python bench/harness/validate_tasks.py              # tasks are sound
 python bench/harness/run_bench.py run --variants base,rules+lean --tasks all --reps 1 --workers 2 --cap 50
 python bench/harness/report.py --min-rep 1          # tables
 python bench/harness/judge.py --samples 2           # blind review (hard round)
+python bench/harness/swe.py check                   # SWE-bench: gold/base grading check per task
+python bench/harness/run_bench.py run --suite swe --variants base,shipped,nokit --tasks all --reps 1 --workers 2 --cap 360 --skip-done
+python bench/harness/judge.py --suite swe --samples 1 --cap 36
 ```
 
 `python bench/harness/pack.py <task-dir> <bundle.txt>` packs a task folder
