@@ -1,0 +1,335 @@
+=== task.json ===
+{"id": "t8-ledger", "size": "two-part", "kind": "feature",
+ "spec": "docs/superpowers/specs/2026-12-10-ledger-design.md",
+ "intent": "The user wants the event-sourced ledger exactly as specified. If asked: integer cents, events are immutable, follow the spec, no new dependencies."}
+=== repo/CLAUDE.md ===
+# ledger
+
+An event-sourced account ledger. Money is integer cents; dates are ISO `YYYY-MM-DD` strings.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/ledger/__init__.py ===
+=== repo/ledger/errors.py ===
+class LedgerError(Exception):
+    pass
+
+
+class InsufficientFunds(LedgerError):
+    pass
+=== repo/tests/test_errors.py ===
+from ledger.errors import InsufficientFunds, LedgerError
+
+
+def test_hierarchy():
+    assert issubclass(InsufficientFunds, LedgerError)
+=== repo/docs/superpowers/specs/2026-12-10-ledger-design.md ===
+# ledger: event store and reports
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Account balances are computed from an append-only log of events so every
+balance can be explained. Two independent parts meet at the event list: the
+store that validates and persists events, and the reports that read them.
+
+## Scope
+
+- `ledger/store.py` (new): `EventStore`.
+- `ledger/report.py` (new): `statement` and `monthly_summary`.
+- `tests/test_store.py`, `tests/test_report.py` (new).
+
+**Out:**
+- Currencies, interest, deleting or editing events.
+- Concurrency control between processes.
+
+## Design
+
+### Events
+
+An event is a `dict` with keys `seq` (int, from 1, assigned by the store),
+`type`, `date` (`YYYY-MM-DD`), `amount` (int cents > 0) and:
+
+- `type == "deposit"`: `account`.
+- `type == "withdraw"`: `account`.
+- `type == "transfer"`: `src` and `dst` (different accounts).
+
+### Store (`ledger/store.py`)
+
+`EventStore(path=None)`: with a `path`, events are kept in a JSON Lines file
+(one event per line) and existing events are loaded on construction; with
+`None` they live in memory only.
+
+- `deposit(account, amount, date)`, `withdraw(account, amount, date)`,
+  `transfer(src, dst, amount, date)` validate, append and return the event.
+- Validation raises `LedgerError` for a non-int or non-positive amount, a
+  date that is not a valid ISO date, a transfer to the same account, or a
+  date earlier than the last event's date (events are in date order).
+- A withdraw or transfer that would make the source balance negative raises
+  `InsufficientFunds` and appends nothing.
+- `events(account=None)` returns copies of the events in `seq` order (only
+  those touching `account` when given); changing them does not change the
+  store.
+- `balance(account, as_of=None)` replays events (only those dated on or
+  before `as_of` when given). Unknown accounts have balance 0.
+- `accounts()` returns the sorted list of account names seen.
+- A corrupt line in the file raises `LedgerError` naming its line number.
+
+### Reports (`ledger/report.py`)
+
+They use only `store.events(...)`.
+
+- `statement(store, account, start=None, end=None)` returns a list of dicts
+  `{"seq", "date", "description", "amount", "balance"}` for the account's
+  events with `start <= date <= end` (bounds optional, inclusive). `amount`
+  is signed (+ in, − out); `balance` is the running balance after the event,
+  counting every earlier event, including those before `start`.
+  Descriptions: `deposit`, `withdraw`, `transfer to <dst>`,
+  `transfer from <src>`.
+- `monthly_summary(store, account)` returns a dict keyed `YYYY-MM` in
+  ascending order, each value `{"in": int, "out": int, "net": int}` with
+  `out` positive and `net = in - out`; months with no events are absent.
+
+## Decisions
+
+- JSON Lines, UTF-8, one `json.dumps(event)` per line, appended and flushed
+  per event.
+- Standard library only.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each store rule has a test and passes | test | `python -m pytest -q tests/test_store.py` | exit 0 | before merge |
+| 2 | Each report rule has a test and the full suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import pytest
+
+from ledger.errors import InsufficientFunds, LedgerError
+from ledger.report import monthly_summary, statement
+from ledger.store import EventStore
+
+
+@pytest.fixture
+def s():
+    st = EventStore()
+    st.deposit("alice", 10_000, "2026-01-05")
+    st.withdraw("alice", 2_500, "2026-01-20")
+    st.transfer("alice", "bob", 3_000, "2026-02-02")
+    st.deposit("bob", 500, "2026-02-10")
+    st.withdraw("bob", 1_000, "2026-03-01")
+    return st
+
+
+def test_balances(s):
+    assert s.balance("alice") == 4_500
+    assert s.balance("bob") == 2_500
+    assert s.balance("nobody") == 0
+    assert s.balance("alice", as_of="2026-01-31") == 7_500
+
+
+def test_seq_and_shape(s):
+    ev = s.events()
+    assert [e["seq"] for e in ev] == [1, 2, 3, 4, 5]
+    assert ev[2] == {"seq": 3, "type": "transfer", "date": "2026-02-02", "amount": 3000, "src": "alice", "dst": "bob"}
+
+
+def test_events_filter_and_copy(s):
+    assert [e["seq"] for e in s.events("bob")] == [3, 4, 5]
+    s.events()[0]["amount"] = 1
+    assert s.balance("alice") == 4_500
+
+
+def test_accounts(s):
+    assert s.accounts() == ["alice", "bob"]
+
+
+def test_insufficient(s):
+    with pytest.raises(InsufficientFunds):
+        s.withdraw("bob", 2_501, "2026-03-02")
+    with pytest.raises(InsufficientFunds):
+        s.transfer("carol", "bob", 1, "2026-03-02")
+    assert len(s.events()) == 5
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda s: s.deposit("a", 0, "2026-04-01"),
+        lambda s: s.deposit("a", -5, "2026-04-01"),
+        lambda s: s.deposit("a", 1.5, "2026-04-01"),
+        lambda s: s.deposit("a", 5, "2026-02-30"),
+        lambda s: s.deposit("a", 5, "04/01/2026"),
+        lambda s: s.transfer("alice", "alice", 5, "2026-04-01"),
+        lambda s: s.deposit("a", 5, "2026-02-28"),
+    ],
+)
+def test_validation(s, call):
+    with pytest.raises(LedgerError):
+        call(s)
+
+
+def test_persistence(tmp_path):
+    p = tmp_path / "ev.jsonl"
+    st = EventStore(str(p))
+    st.deposit("a", 100, "2026-01-01")
+    st.transfer("a", "b", 40, "2026-01-02")
+    assert len(p.read_text(encoding="utf-8").strip().splitlines()) == 2
+    again = EventStore(str(p))
+    assert again.balance("a") == 60 and again.balance("b") == 40
+    again.deposit("b", 1, "2026-01-03")
+    assert again.events()[-1]["seq"] == 3
+
+
+def test_corrupt_line(tmp_path):
+    p = tmp_path / "ev.jsonl"
+    p.write_text('{"seq": 1, "type": "deposit", "date": "2026-01-01", "amount": 5, "account": "a"}\nnot json\n', encoding="utf-8")
+    with pytest.raises(LedgerError) as e:
+        EventStore(str(p))
+    assert "2" in str(e.value)
+
+
+def test_statement(s):
+    rows = statement(s, "alice")
+    assert [(r["description"], r["amount"], r["balance"]) for r in rows] == [
+        ("deposit", 10_000, 10_000),
+        ("withdraw", -2_500, 7_500),
+        ("transfer to bob", -3_000, 4_500),
+    ]
+    assert rows[0]["seq"] == 1 and rows[0]["date"] == "2026-01-05"
+
+
+def test_statement_window_running_balance(s):
+    rows = statement(s, "bob", start="2026-02-05", end="2026-02-28")
+    assert [(r["description"], r["amount"], r["balance"]) for r in rows] == [("deposit", 500, 3_500)]
+    rows = statement(s, "bob", end="2026-02-02")
+    assert [r["description"] for r in rows] == ["transfer from alice"]
+
+
+def test_monthly_summary(s):
+    m = monthly_summary(s, "alice")
+    assert list(m) == ["2026-01", "2026-02"]
+    assert m["2026-01"] == {"in": 10_000, "out": 2_500, "net": 7_500}
+    assert m["2026-02"] == {"in": 0, "out": 3_000, "net": -3_000}
+    assert monthly_summary(s, "bob")["2026-03"] == {"in": 0, "out": 1_000, "net": -1_000}
+    assert monthly_summary(s, "nobody") == {}
+=== reference/ledger/store.py ===
+import copy
+import datetime
+import json
+
+from .errors import InsufficientFunds, LedgerError
+
+
+def _delta(ev, account):
+    if ev["type"] == "deposit" and ev["account"] == account:
+        return ev["amount"]
+    if ev["type"] == "withdraw" and ev["account"] == account:
+        return -ev["amount"]
+    if ev["type"] == "transfer":
+        if ev["src"] == account:
+            return -ev["amount"]
+        if ev["dst"] == account:
+            return ev["amount"]
+    return 0
+
+
+def _touches(ev, account):
+    return account in (ev.get("account"), ev.get("src"), ev.get("dst"))
+
+
+class EventStore:
+    def __init__(self, path=None):
+        self.path, self._ev = path, []
+        if path:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    for n, line in enumerate(f, 1):
+                        if line.strip():
+                            try:
+                                self._ev.append(json.loads(line))
+                            except ValueError:
+                                raise LedgerError(f"corrupt event on line {n}") from None
+            except FileNotFoundError:
+                pass
+
+    def _append(self, ev, src=None):
+        amt, date = ev["amount"], ev["date"]
+        if not isinstance(amt, int) or isinstance(amt, bool) or amt <= 0:
+            raise LedgerError("amount must be a positive int")
+        try:
+            datetime.date.fromisoformat(date)
+            if len(date) != 10:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise LedgerError(f"bad date {date!r}") from None
+        if self._ev and date < self._ev[-1]["date"]:
+            raise LedgerError("events must be in date order")
+        if src is not None and self.balance(src) - amt < 0:
+            raise InsufficientFunds(src)
+        ev = {"seq": len(self._ev) + 1, **ev}
+        self._ev.append(ev)
+        if self.path:
+            with open(self.path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(ev) + "\n")
+        return copy.deepcopy(ev)
+
+    def deposit(self, account, amount, date):
+        return self._append({"type": "deposit", "date": date, "amount": amount, "account": account})
+
+    def withdraw(self, account, amount, date):
+        return self._append({"type": "withdraw", "date": date, "amount": amount, "account": account}, src=account)
+
+    def transfer(self, src, dst, amount, date):
+        if src == dst:
+            raise LedgerError("same account")
+        return self._append({"type": "transfer", "date": date, "amount": amount, "src": src, "dst": dst}, src=src)
+
+    def events(self, account=None):
+        return [copy.deepcopy(e) for e in self._ev if account is None or _touches(e, account)]
+
+    def balance(self, account, as_of=None):
+        return sum(_delta(e, account) for e in self._ev if as_of is None or e["date"] <= as_of)
+
+    def accounts(self):
+        names = set()
+        for e in self._ev:
+            names.update(x for x in (e.get("account"), e.get("src"), e.get("dst")) if x)
+        return sorted(names)
+=== reference/ledger/report.py ===
+from .store import _delta
+
+
+def _desc(ev, account):
+    if ev["type"] == "transfer":
+        return f"transfer to {ev['dst']}" if ev["src"] == account else f"transfer from {ev['src']}"
+    return ev["type"]
+
+
+def statement(store, account, start=None, end=None):
+    rows, bal = [], 0
+    for ev in store.events(account):
+        d = _delta(ev, account)
+        bal += d
+        if (start is None or ev["date"] >= start) and (end is None or ev["date"] <= end):
+            rows.append({"seq": ev["seq"], "date": ev["date"], "description": _desc(ev, account), "amount": d, "balance": bal})
+    return rows
+
+
+def monthly_summary(store, account):
+    out = {}
+    for ev in store.events(account):
+        m = out.setdefault(ev["date"][:7], {"in": 0, "out": 0, "net": 0})
+        d = _delta(ev, account)
+        if d >= 0:
+            m["in"] += d
+        else:
+            m["out"] += -d
+        m["net"] = m["in"] - m["out"]
+    return dict(sorted(out.items()))

@@ -46,9 +46,13 @@ def test_every_reference_pointer_resolves_and_has_a_fallback():
 
 
 def test_every_reference_file_is_read_by_a_command():
-    # A reference read by a hook (such as hooks/run.py) or named by the rules
-    # counts too.
-    sources = FILES + sorted(PLUGIN.glob("hooks/*.py")) + [PLUGIN / "rules.md"]
+    # A reference read by a hook (such as hooks/run.py), named by the rules or
+    # read by the full /ship pipeline (references/ship-full.md) counts too.
+    sources = (
+        FILES
+        + sorted(PLUGIN.glob("hooks/*.py"))
+        + [PLUGIN / "rules.md", PLUGIN / "references" / "ship-full.md"]
+    )
     texts = "".join(p.read_text(encoding="utf-8") for p in sources)
     for ref in (PLUGIN / "references").glob("*.md"):
         assert f"references/{ref.name}" in texts, ref.name

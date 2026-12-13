@@ -6,7 +6,14 @@ from helpers import CONVENTIONS, PLUGIN, REPO, RULES, broken_links
 SCRIPT_REF_RE = re.compile(r"python <plugin root>/(\S+\.py)")
 # Plans embed snippets of other files; template links resolve only once rendered.
 # vendor/ is an unchanged upstream copy.
-SKIP_DIRS = ("docs/superpowers/plans/", "plugin/templates/", "vendor/")
+# bench/harness/variants/ holds plugin-relative copies the bench drops into a
+# plugin folder, so their links resolve there, not in place.
+SKIP_DIRS = (
+    "docs/superpowers/plans/",
+    "plugin/templates/",
+    "vendor/",
+    "bench/harness/variants/",
+)
 
 
 def tracked_markdown():

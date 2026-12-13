@@ -25,6 +25,7 @@
 !/.github/
 !/scripts/
 !/lite/
+!/bench/
 
 # ...and never track secrets or local state, even inside the whitelisted dirs
 # (un-ignoring a directory above tracks everything beneath it).

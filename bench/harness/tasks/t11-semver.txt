@@ -1,0 +1,485 @@
+=== task.json ===
+{"id": "t11-semver", "size": "hard", "kind": "feature",
+ "spec": "docs/superpowers/specs/2026-12-10-semver-ranges-design.md",
+ "intent": "The user wants semantic versions and npm-style ranges exactly as specified. If asked: follow the spec; no new dependencies."}
+=== repo/CLAUDE.md ===
+# vers
+
+Version handling for the package index.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/vers/__init__.py ===
+=== repo/vers/errors.py ===
+class SemverError(ValueError):
+    """Raised for an invalid version, range or bump."""
+=== repo/tests/test_errors.py ===
+from vers.errors import SemverError
+
+
+def test_is_value_error():
+    assert issubclass(SemverError, ValueError)
+=== repo/docs/superpowers/specs/2026-12-10-semver-ranges-design.md ===
+# vers: semantic versions, bumps and npm-style ranges
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+The package index compares versions as strings, so `1.10.0` sorts before
+`1.9.0` and dependency ranges are matched by hand. `vers` gives one
+correct implementation of Semantic Versioning 2.0.0 precedence and of the
+npm range syntax our users already write.
+
+## Scope
+
+- `vers/version.py` (new): `Version`, `parse(text)`.
+- `vers/ranges.py` (new): `Range`.
+- `vers/__init__.py`: export `Version`, `parse`, `Range`, `SemverError`.
+- `tests/test_version.py`, `tests/test_ranges.py` (new): tests for each
+  rule below.
+
+**Out:**
+- `~>`, `x` inside prerelease tags, loose (non-strict) parsing.
+- Range simplification or intersection.
+
+## Design
+
+### Versions (`vers/version.py`)
+
+- `parse(text)`: strip surrounding whitespace, allow one leading `v`, then
+  `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`. Numeric parts have no leading
+  zeros (`0` itself is fine). Prerelease is dot-separated identifiers of
+  ASCII letters, digits and `-`; a purely numeric identifier has no leading
+  zeros. Build is dot-separated identifiers of the same characters, leading
+  zeros allowed. Empty identifiers are invalid. Anything else raises
+  `SemverError`.
+- `Version` has `major`, `minor`, `patch` (ints), `prerelease` and `build`
+  (tuples of strings). `str(v)` is the canonical form, without `v`.
+- **Precedence** (SemVer 2.0.0): compare major, minor, patch numerically; a
+  version with a prerelease is lower than the same version without one;
+  prerelease identifiers compare left to right, numeric ones numerically,
+  alphanumeric ones in ASCII order, numeric lower than alphanumeric, and a
+  shorter list is lower when it is a prefix of the longer. Build metadata
+  is ignored, so `==` and `hash` ignore it too. All six comparisons work.
+- `v.bump(part)` returns a new `Version` without build metadata:
+  - `"major"`: if minor and patch are 0 and there is a prerelease, drop the
+    prerelease (`2.0.0-rc` becomes `2.0.0`); otherwise `MAJOR+1.0.0`.
+  - `"minor"`: if patch is 0 and there is a prerelease, drop it; otherwise
+    `MAJOR.MINOR+1.0`.
+  - `"patch"`: if there is a prerelease, drop it; otherwise `PATCH+1`.
+  - `"prerelease"`: with no prerelease, `PATCH+1` with prerelease `0`
+    (`1.2.3` becomes `1.2.4-0`); if the last identifier is numeric,
+    increment it; otherwise append `.0`.
+  - Any other part raises `SemverError`.
+
+### Ranges (`vers/ranges.py`)
+
+`Range(text)` parses an npm-style range; `r.test(v)` takes a `Version` or a
+string (an invalid string raises `SemverError`); `r.max_satisfying(versions)`
+returns the highest matching string from an iterable of strings, skipping
+invalid ones, or `None`.
+
+- A range is comparator sets joined by `||`; it matches if any set does. A
+  set is whitespace-separated comparators that must all hold. An empty set
+  (and `*`) matches every release.
+- An operator may be followed by spaces (`>= 1.2.3` equals `>=1.2.3`).
+- A *partial* version is `MAJOR`, `MAJOR.MINOR` or a full version, where
+  any part may be `x`, `X` or `*` (parts after a wildcard are wildcards). A
+  prerelease is allowed only on a full version.
+- Comparators, for a full version `V`: `V` and `=V` equal; `>V`, `>=V`,
+  `<V`, `<=V` as usual. For partials (here `1.2`, the same pattern for `1`):
+  `1.2` and `=1.2` mean `>=1.2.0 <1.3.0`; `>1.2` means `>=1.3.0`; `>=1.2`
+  means `>=1.2.0`; `<1.2` means `<1.2.0`; `<=1.2` means `<1.3.0`.
+- Hyphen range `A - B` (spaces around the hyphen required; the whole set):
+  `>=A` with missing parts as 0, and `<=B` if `B` is full, else `<` the next
+  version after `B`'s last given part (`1.2 - 2.3` means
+  `>=1.2.0 <2.4.0`).
+- Tilde: `~1.2.3` means `>=1.2.3 <1.3.0`; `~1.2` means `>=1.2.0 <1.3.0`;
+  `~1` means `>=1.0.0 <2.0.0`.
+- Caret allows changes that do not modify the left-most non-zero part:
+  `^1.2.3` means `>=1.2.3 <2.0.0`; `^0.2.3` means `>=0.2.3 <0.3.0`;
+  `^0.0.3` means `>=0.0.3 <0.0.4`; `^1.2` means `>=1.2.0 <2.0.0`; `^0.0`
+  means `>=0.0.0 <0.1.0`; `^0` and `^0.x` mean `>=0.0.0 <1.0.0`.
+- **Prerelease rule:** a version with a prerelease satisfies a set only if
+  it satisfies every comparator **and** at least one comparator in that set
+  (after the expansions above) is a version with a prerelease and the same
+  major, minor and patch. So `>1.2.3-alpha.3` matches `1.2.3-alpha.7` but
+  not `3.4.5-alpha.9`, and `*` and `<2.0.0` match no prerelease.
+- Any other text (bad version, unknown operator, a dangling hyphen) raises
+  `SemverError`.
+
+## Decisions
+
+- Behaviour follows npm's `node-semver` where this spec is silent only in
+  spirit; the rules above are the contract.
+- Standard library only.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each rule in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | The SemVer 2.0.0 precedence example orders correctly | test | `python -m pytest -q tests/test_version.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import random
+
+import pytest
+
+from vers import Range, SemverError, Version, parse
+
+
+def test_parse_fields_and_str():
+    v = parse("1.2.3-alpha.1+build.5")
+    assert (v.major, v.minor, v.patch) == (1, 2, 3)
+    assert v.prerelease == ("alpha", "1") and v.build == ("build", "5")
+    assert str(v) == "1.2.3-alpha.1+build.5"
+    assert str(parse(" v1.0.0 ")) == "1.0.0"
+    assert str(parse("1.2.3+001")) == "1.2.3+001"
+    assert isinstance(v, Version)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["1.2", "01.2.3", "1.02.3", "1.2.3-01", "1.2.3-", "1.2.3+", "1.2.3-a..b",
+     "a.b.c", "1.2.3.4", "", "1.2.3-α", "vv1.2.3"],
+)
+def test_parse_invalid(bad):
+    with pytest.raises(SemverError):
+        parse(bad)
+
+
+def test_precedence_chain():
+    chain = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+             "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.9.0", "1.10.0"]
+    shuffled = chain[:]
+    random.Random(3).shuffle(shuffled)
+    assert [str(v) for v in sorted(parse(s) for s in shuffled)] == chain
+    assert parse("1.10.0") > parse("1.9.0") >= parse("1.9.0")
+    assert parse("2.0.0") != parse("2.0.1")
+
+
+def test_build_ignored():
+    a, b = parse("1.0.0+a"), parse("1.0.0+b")
+    assert a == b and hash(a) == hash(b) and not a < b
+
+
+@pytest.mark.parametrize(
+    "v,part,want",
+    [
+        ("1.2.3", "major", "2.0.0"), ("1.2.3", "minor", "1.3.0"), ("1.2.3", "patch", "1.2.4"),
+        ("1.2.3-rc.1", "patch", "1.2.3"), ("1.2.0-rc", "minor", "1.2.0"),
+        ("1.3.0-rc", "major", "2.0.0"), ("2.0.0-rc", "major", "2.0.0"),
+        ("1.2.3-rc", "minor", "1.3.0"),
+        ("1.2.3", "prerelease", "1.2.4-0"), ("1.2.4-0", "prerelease", "1.2.4-1"),
+        ("1.2.4-alpha.1", "prerelease", "1.2.4-alpha.2"),
+        ("1.2.4-alpha", "prerelease", "1.2.4-alpha.0"), ("1.2.3+b", "patch", "1.2.4"),
+    ],
+)
+def test_bump(v, part, want):
+    assert str(parse(v).bump(part)) == want
+
+
+def test_bump_bad_part():
+    with pytest.raises(SemverError):
+        parse("1.0.0").bump("micro")
+
+
+CASES = [
+    # caret
+    ("^1.2.3", "1.9.9", True), ("^1.2.3", "2.0.0", False), ("^1.2.3", "1.2.2", False),
+    ("^0.2.3", "0.2.9", True), ("^0.2.3", "0.3.0", False), ("^0.0.3", "0.0.3", True),
+    ("^0.0.3", "0.0.4", False), ("^1.2", "1.2.0", True), ("^0.0", "0.0.9", True),
+    ("^0.0", "0.1.0", False), ("^0", "0.9.9", True), ("^0", "1.0.0", False),
+    ("^0.x", "0.5.0", True),
+    # tilde
+    ("~1.2.3", "1.2.9", True), ("~1.2.3", "1.3.0", False), ("~1.2", "1.2.0", True),
+    ("~1", "1.9.0", True), ("~1", "2.0.0", False), ("~0.2.3", "0.2.3", True),
+    # x-ranges and partial comparators
+    ("1.2.x", "1.2.7", True), ("1.2.x", "1.3.0", False), ("1.x", "1.99.0", True),
+    ("*", "0.0.1", True), ("", "3.0.0", True), ("1.2", "1.2.5", True), ("1", "1.5.0", True),
+    ("1.X", "2.0.0", False), (">1.2", "1.2.9", False), (">1.2", "1.3.0", True),
+    ("<=1.2", "1.2.9", True), ("<=1.2", "1.3.0", False), ("<1.2", "1.1.9", True),
+    ("<1.2", "1.2.0", False), (">=1.2", "1.2.0", True),
+    # hyphen
+    ("1.2.3 - 2.3.4", "2.3.4", True), ("1.2.3 - 2.3.4", "2.3.5", False),
+    ("1.2 - 2.3", "2.3.9", True), ("1.2 - 2.3", "2.4.0", False), ("1.2 - 2.3", "1.2.0", True),
+    ("1.2.3 - 2.3.4", "1.2.2", False),
+    # sets and unions
+    (">=1.2.7 <1.3.0", "1.2.8", True), (">=1.2.7 <1.3.0", "1.3.0", False),
+    ("1.2.7 || >=1.2.9 <2.0.0", "1.2.8", False), ("1.2.7 || >=1.2.9 <2.0.0", "1.2.7", True),
+    ("1.2.7 || >=1.2.9 <2.0.0", "1.4.6", True), (">= 1.2.3", "1.2.3", True),
+    ("=1.2.3", "1.2.3", True), ("1.2.3", "1.2.3+build", True), ("<1.0.0", "0.9.9", True),
+    # prerelease rule
+    (">1.2.3-alpha.3", "1.2.3-alpha.7", True), (">1.2.3-alpha.3", "3.4.5-alpha.9", False),
+    (">1.2.3-alpha.3", "3.4.5", True), ("^1.2.3-beta.2", "1.2.3-beta.4", True),
+    ("^1.2.3-beta.2", "1.2.4-beta.2", False), ("*", "1.0.0-rc.1", False),
+    ("<2.0.0", "2.0.0-rc.1", False), ("~1.2.3-rc.1", "1.2.3-rc.2", True),
+]
+
+
+@pytest.mark.parametrize("rng,v,want", CASES)
+def test_range(rng, v, want):
+    assert Range(rng).test(v) is want
+
+
+@pytest.mark.parametrize(
+    "bad", [">=x.y", "1.2.3 -", "^1.2.3.4", ">>1", "~>1", "1.2.3 - 2.0.0 - 3.0.0", "abc"]
+)
+def test_invalid_range(bad):
+    with pytest.raises(SemverError):
+        Range(bad)
+
+
+def test_test_accepts_version_and_rejects_bad_string():
+    assert Range("^1.0.0").test(parse("1.5.0")) is True
+    with pytest.raises(SemverError):
+        Range("*").test("nope")
+
+
+def test_max_satisfying():
+    vs = ["1.2.0", "1.10.1", "1.9.0", "2.0.0", "bad", "1.11.0-rc.1"]
+    assert Range("^1.2").max_satisfying(vs) == "1.10.1"
+    assert Range(">=3").max_satisfying(vs) is None
+=== reference/vers/__init__.py ===
+from .errors import SemverError
+from .ranges import Range
+from .version import Version, parse
+
+__all__ = ["Range", "SemverError", "Version", "parse"]
+=== reference/vers/version.py ===
+import re
+from functools import total_ordering
+
+from .errors import SemverError
+
+_NUM = r"0|[1-9]\d*"
+_PRE = r"(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+_BUILD = r"[0-9A-Za-z-]+"
+PRE_RE = rf"{_PRE}(?:\.{_PRE})*"
+BUILD_RE = rf"{_BUILD}(?:\.{_BUILD})*"
+_RE = re.compile(
+    rf"^v?({_NUM})\.({_NUM})\.({_NUM})(?:-({PRE_RE}))?(?:\+({BUILD_RE}))?$", re.ASCII
+)
+
+
+@total_ordering
+class Version:
+    def __init__(self, major, minor, patch, prerelease=(), build=()):
+        self.major, self.minor, self.patch = major, minor, patch
+        self.prerelease = tuple(prerelease)
+        self.build = tuple(build)
+
+    def _key(self):
+        if not self.prerelease:
+            pk = (1,)
+        else:
+            pk = (0, tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in self.prerelease))
+        return (self.major, self.minor, self.patch, pk)
+
+    def __eq__(self, other):
+        return isinstance(other, Version) and self._key() == other._key()
+
+    def __lt__(self, other):
+        if not isinstance(other, Version):
+            return NotImplemented
+        return self._key() < other._key()
+
+    def __hash__(self):
+        return hash(self._key())
+
+    def __str__(self):
+        s = f"{self.major}.{self.minor}.{self.patch}"
+        if self.prerelease:
+            s += "-" + ".".join(self.prerelease)
+        if self.build:
+            s += "+" + ".".join(self.build)
+        return s
+
+    def __repr__(self):
+        return f"Version({str(self)!r})"
+
+    def bump(self, part):
+        M, m, p, pre = self.major, self.minor, self.patch, self.prerelease
+        if part == "major":
+            return Version(M, 0, 0) if (m == 0 and p == 0 and pre) else Version(M + 1, 0, 0)
+        if part == "minor":
+            return Version(M, m, 0) if (p == 0 and pre) else Version(M, m + 1, 0)
+        if part == "patch":
+            return Version(M, m, p) if pre else Version(M, m, p + 1)
+        if part == "prerelease":
+            if not pre:
+                return Version(M, m, p + 1, ("0",))
+            if pre[-1].isdigit():
+                return Version(M, m, p, pre[:-1] + (str(int(pre[-1]) + 1),))
+            return Version(M, m, p, pre + ("0",))
+        raise SemverError(f"unknown part {part!r}")
+
+
+def parse(text):
+    if not isinstance(text, str):
+        raise SemverError("version must be a string")
+    m = _RE.match(text.strip())
+    if not m:
+        raise SemverError(f"invalid version {text!r}")
+    pre = tuple(m.group(4).split(".")) if m.group(4) else ()
+    build = tuple(m.group(5).split(".")) if m.group(5) else ()
+    return Version(int(m.group(1)), int(m.group(2)), int(m.group(3)), pre, build)
+=== reference/vers/ranges.py ===
+import re
+
+from .errors import SemverError
+from .version import BUILD_RE, PRE_RE, Version, parse
+
+_P = r"(\*|x|X|0|[1-9]\d*)"
+_PARTIAL = re.compile(
+    rf"^v?{_P}(?:\.{_P}(?:\.{_P}(?:-({PRE_RE}))?(?:\+{BUILD_RE})?)?)?$", re.ASCII
+)
+_OP = re.compile(r"^(<=|>=|<|>|=|~|\^)?(.*)$")
+_WILD = {"*", "x", "X"}
+
+
+def _partial(text):
+    m = _PARTIAL.match(text)
+    if not m:
+        raise SemverError(f"invalid version in range: {text!r}")
+    parts = [m.group(1), m.group(2), m.group(3)]
+    out = []
+    for p in parts:
+        if p is None or p in _WILD or (out and out[-1] is None):
+            out.append(None)
+        else:
+            out.append(int(p))
+    pre = tuple(m.group(4).split(".")) if m.group(4) and out[2] is not None else ()
+    return out[0], out[1], out[2], pre
+
+
+def _xr(op, M, m, p, pre):
+    if M is None:
+        return [("<", Version(0, 0, 0))] if op in ("<", ">") else []
+    if p is not None:
+        return [(op or "=", Version(M, m, p, pre))]
+    if m is None:
+        lower, nxt = Version(M, 0, 0), Version(M + 1, 0, 0)
+    else:
+        lower, nxt = Version(M, m, 0), Version(M, m + 1, 0)
+    return {
+        "": [(">=", lower), ("<", nxt)],
+        "=": [(">=", lower), ("<", nxt)],
+        ">": [(">=", nxt)],
+        ">=": [(">=", lower)],
+        "<": [("<", lower)],
+        "<=": [("<", nxt)],
+    }[op]
+
+
+def _tilde(M, m, p, pre):
+    if M is None:
+        return []
+    if m is None:
+        return [(">=", Version(M, 0, 0)), ("<", Version(M + 1, 0, 0))]
+    lower = Version(M, m, p, pre) if p is not None else Version(M, m, 0)
+    return [(">=", lower), ("<", Version(M, m + 1, 0))]
+
+
+def _caret(M, m, p, pre):
+    if M is None:
+        return []
+    if m is None:
+        return [(">=", Version(M, 0, 0)), ("<", Version(M + 1, 0, 0))]
+    if p is None:
+        upper = Version(M + 1, 0, 0) if M > 0 else Version(0, m + 1, 0)
+        return [(">=", Version(M, m, 0)), ("<", upper)]
+    if M > 0:
+        upper = Version(M + 1, 0, 0)
+    elif m > 0:
+        upper = Version(0, m + 1, 0)
+    else:
+        upper = Version(0, 0, p + 1)
+    return [(">=", Version(M, m, p, pre)), ("<", upper)]
+
+
+def _hyphen(a, b):
+    out = []
+    M, m, p, pre = _partial(a)
+    if M is not None:
+        out.append((">=", Version(M, m or 0, p or 0, pre if p is not None else ())))
+    M, m, p, pre = _partial(b)
+    if M is not None:
+        if p is not None:
+            out.append(("<=", Version(M, m, p, pre)))
+        elif m is not None:
+            out.append(("<", Version(M, m + 1, 0)))
+        else:
+            out.append(("<", Version(M + 1, 0, 0)))
+    return out
+
+
+def _parse_set(text):
+    text = re.sub(r"(<=|>=|<|>|=|~|\^)\s+", r"\1", text.strip())
+    toks = text.split()
+    if "-" in toks:
+        if len(toks) != 3 or toks[1] != "-":
+            raise SemverError(f"bad hyphen range {text!r}")
+        return _hyphen(toks[0], toks[2])
+    comps = []
+    for t in toks:
+        op, rest = _OP.match(t).groups()
+        op = op or ""
+        parts = _partial(rest)
+        if op == "~":
+            comps += _tilde(*parts)
+        elif op == "^":
+            comps += _caret(*parts)
+        else:
+            comps += _xr(op, *parts)
+    return comps
+
+
+def _cmp(op, a, b):
+    return {
+        "=": a == b,
+        ">": a > b,
+        ">=": a >= b,
+        "<": a < b,
+        "<=": a <= b,
+    }[op]
+
+
+def _set_ok(comps, v):
+    if not all(_cmp(op, v, c) for op, c in comps):
+        return False
+    if v.prerelease:
+        return any(
+            c.prerelease and (c.major, c.minor, c.patch) == (v.major, v.minor, v.patch)
+            for _, c in comps
+        )
+    return True
+
+
+class Range:
+    def __init__(self, text):
+        if not isinstance(text, str):
+            raise SemverError("range must be a string")
+        self.sets = [_parse_set(part) for part in text.split("||")]
+
+    def test(self, v):
+        if isinstance(v, str):
+            v = parse(v)
+        return any(_set_ok(s, v) for s in self.sets)
+
+    def max_satisfying(self, versions):
+        best = None
+        for s in versions:
+            try:
+                v = parse(s)
+            except SemverError:
+                continue
+            if self.test(v) and (best is None or v > best[0]):
+                best = (v, s)
+        return best[1] if best else None

@@ -1,0 +1,339 @@
+=== task.json ===
+{"id": "t5-config", "size": "medium", "kind": "feature",
+ "spec": "docs/superpowers/specs/2026-12-10-config-loader-design.md",
+ "intent": "The user wants the config loader exactly as specified. If asked: follow the spec; error messages must include the line number; no new dependencies."}
+=== repo/CLAUDE.md ===
+# confkit
+
+Config file helpers.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/confkit/__init__.py ===
+=== repo/confkit/errors.py ===
+class ConfigError(Exception):
+    """Raised for malformed or unresolvable configuration."""
+
+    def __init__(self, message, line=None):
+        self.line = line
+        super().__init__(f"line {line}: {message}" if line is not None else message)
+=== repo/tests/test_errors.py ===
+from confkit.errors import ConfigError
+
+
+def test_message_has_line():
+    e = ConfigError("bad", line=3)
+    assert str(e) == "line 3: bad" and e.line == 3
+=== repo/docs/superpowers/specs/2026-12-10-config-loader-design.md ===
+# confkit: INI-style loader with interpolation and typed getters
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Services hand-roll config parsing and each does interpolation differently.
+`confkit` needs one loader with predictable rules and clear errors.
+
+## Scope
+
+- `confkit/loader.py` (new): `loads(text, env=None)` returning a `Config`.
+- `confkit/__init__.py`: export `loads`, `Config`, `ConfigError`.
+- `tests/test_loader.py` (new): tests for each rule below.
+
+**Out:**
+- Writing config files, includes, multi-line values.
+- Reading `os.environ` implicitly: the caller passes `env`.
+
+## Design
+
+Parsing, line by line (lines numbered from 1):
+
+- Blank lines and lines whose first non-space character is `#` or `;` are
+  ignored.
+- `[name]` (surrounding spaces allowed) starts a section. Keys before any
+  section header belong to section `DEFAULT`. A section may appear more than
+  once; later keys add to it.
+- `key = value`: split on the first `=`; key and value are stripped. Keys
+  are case-insensitive (stored lower-case). An empty key, or any other line,
+  raises `ConfigError` carrying that line number (`err.line`).
+- A later duplicate key in the same section overrides the earlier one.
+
+Interpolation, done lazily when a value is read:
+
+- `${name}` refers to key `name` in the same section, then in `DEFAULT`,
+  then in `env`. `${section.name}` refers to another section's key.
+- `${name:-fallback}` uses the literal `fallback` when `name` resolves
+  nowhere.
+- `$$` is a literal `$`.
+- An unresolvable reference raises `ConfigError` naming the reference, and
+  a reference cycle raises `ConfigError` whose message contains `cycle`.
+
+`Config` API:
+
+- `cfg.sections()` lists section names in first-seen order, `DEFAULT`
+  excluded unless it has keys (then it comes first).
+- `cfg.get(section, key, default=_raise)` returns the interpolated string;
+  a section's lookup also falls back to `DEFAULT`. Missing with no default
+  raises `KeyError`.
+- `cfg.get_int`, `cfg.get_float`: convert, or raise `ConfigError` naming
+  the section and key.
+- `cfg.get_bool`: `true yes on 1` and `false no off 0`, any case; anything
+  else raises `ConfigError`.
+- `cfg.get_list(section, key, sep=",")`: split, strip each item, drop empty
+  items.
+- `cfg[section]` returns a plain `dict` of that section's interpolated
+  values, including inherited `DEFAULT` keys.
+
+## Decisions
+
+- Interpolation is lazy so a bad reference in a key nobody reads is not an
+  error.
+- Standard library only; `configparser` is not used (its rules differ).
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each rule in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Parse errors report the 1-based line number | test | `python -m pytest -q tests/test_loader.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import pytest
+
+from confkit import ConfigError, loads
+
+TEXT = """
+# comment
+; also comment
+name = demo
+[db]
+Host = localhost
+port = 5432
+url = postgres://${host}:${port}/${name}
+[app]
+debug = Yes
+ratio = 0.5
+tags = a, b,, c ,
+dsn = ${db.url}?x=1
+homedir = ${HOME}
+missing = ${NOPE:-fallback}
+price = $$5
+"""
+
+
+@pytest.fixture
+def cfg():
+    return loads(TEXT, env={"HOME": "/home/u"})
+
+
+def test_sections(cfg):
+    assert cfg.sections() == ["DEFAULT", "db", "app"]
+
+
+def test_case_insensitive_keys(cfg):
+    assert cfg.get("db", "HOST") == "localhost"
+
+
+def test_interp_same_section_and_default(cfg):
+    assert cfg.get("db", "url") == "postgres://localhost:5432/demo"
+
+
+def test_cross_section(cfg):
+    assert cfg.get("app", "dsn") == "postgres://localhost:5432/demo?x=1"
+
+
+def test_env_and_fallback(cfg):
+    assert cfg.get("app", "homedir") == "/home/u"
+    assert cfg.get("app", "missing") == "fallback"
+
+
+def test_dollar_escape(cfg):
+    assert cfg.get("app", "price") == "$5"
+
+
+def test_typed(cfg):
+    assert cfg.get_int("db", "port") == 5432
+    assert cfg.get_float("app", "ratio") == 0.5
+    assert cfg.get_bool("app", "debug") is True
+    assert cfg.get_list("app", "tags") == ["a", "b", "c"]
+
+
+def test_typed_errors(cfg):
+    with pytest.raises(ConfigError):
+        cfg.get_int("db", "host")
+    with pytest.raises(ConfigError):
+        cfg.get_bool("db", "host")
+
+
+def test_bool_words():
+    c = loads("[s]\na=OFF\nb=0\nc=on\nd=TRUE")
+    assert [c.get_bool("s", k) for k in "abcd"] == [False, False, True, True]
+
+
+def test_missing_key(cfg):
+    with pytest.raises(KeyError):
+        cfg.get("db", "nope")
+    assert cfg.get("db", "nope", "d") == "d"
+
+
+def test_default_inherited_dict(cfg):
+    d = cfg["db"]
+    assert d["name"] == "demo" and d["url"].endswith("/demo")
+
+
+def test_parse_error_line():
+    with pytest.raises(ConfigError) as e:
+        loads("[a]\nx=1\nthis is bad\n")
+    assert e.value.line == 3
+
+
+def test_empty_key_error():
+    with pytest.raises(ConfigError) as e:
+        loads("[a]\n = 1\n")
+    assert e.value.line == 2
+
+
+def test_unresolved_and_lazy():
+    c = loads("[a]\nok=1\nbad=${zzz}\n")
+    assert c.get("a", "ok") == "1"
+    with pytest.raises(ConfigError) as e:
+        c.get("a", "bad")
+    assert "zzz" in str(e.value)
+
+
+def test_cycle():
+    c = loads("[a]\nx=${y}\ny=${x}\n")
+    with pytest.raises(ConfigError) as e:
+        c.get("a", "x")
+    assert "cycle" in str(e.value)
+
+
+def test_duplicate_override_and_reopen():
+    c = loads("[a]\nx=1\n[b]\ny=2\n[a]\nx=3\nz=4\n")
+    assert c.get("a", "x") == "3" and c.get("a", "z") == "4"
+    assert c.sections() == ["a", "b"]
+
+
+def test_value_with_equals():
+    c = loads("[a]\nq = k=v\n")
+    assert c.get("a", "q") == "k=v"
+=== reference/confkit/__init__.py ===
+from .errors import ConfigError
+from .loader import Config, loads
+
+__all__ = ["loads", "Config", "ConfigError"]
+=== reference/confkit/loader.py ===
+import re
+
+from .errors import ConfigError
+
+_RAISE = object()
+_REF = re.compile(r"\$\$|\$\{([^}:]+)(?::-([^}]*))?\}")
+_TRUE = {"true", "yes", "on", "1"}
+_FALSE = {"false", "no", "off", "0"}
+
+
+class Config:
+    def __init__(self, data, order, env):
+        self._data, self._order, self._env = data, order, env or {}
+
+    def sections(self):
+        out = [s for s in self._order if s != "DEFAULT"]
+        return (["DEFAULT"] if self._data.get("DEFAULT") else []) + out
+
+    def _raw(self, section, key):
+        key = key.lower()
+        for s in (section, "DEFAULT"):
+            if key in self._data.get(s, {}):
+                return s, self._data[s][key]
+        return None, None
+
+    def _resolve(self, section, key, stack):
+        s, raw = self._raw(section, key)
+        if raw is None:
+            return None
+        ident = (s, key.lower())
+        if ident in stack:
+            raise ConfigError(f"reference cycle at {s}.{key}")
+        stack = stack | {ident}
+
+        def rep(m):
+            if m.group(0) == "$$":
+                return "$"
+            ref, fb = m.group(1), m.group(2)
+            if "." in ref:
+                sec, k = ref.split(".", 1)
+                v = self._resolve(sec, k, stack)
+            else:
+                v = self._resolve(section, ref, stack)
+                if v is None:
+                    v = self._env.get(ref)
+            if v is None:
+                if fb is not None:
+                    return fb
+                raise ConfigError(f"unresolved reference ${{{ref}}}")
+            return v
+
+        return _REF.sub(rep, raw)
+
+    def get(self, section, key, default=_RAISE):
+        v = self._resolve(section, key, frozenset())
+        if v is None:
+            if default is _RAISE:
+                raise KeyError(f"{section}.{key}")
+            return default
+        return v
+
+    def _conv(self, section, key, fn):
+        v = self.get(section, key)
+        try:
+            return fn(v)
+        except ValueError:
+            raise ConfigError(f"{section}.{key}: bad value {v!r}") from None
+
+    def get_int(self, section, key):
+        return self._conv(section, key, int)
+
+    def get_float(self, section, key):
+        return self._conv(section, key, float)
+
+    def get_bool(self, section, key):
+        v = self.get(section, key).strip().lower()
+        if v in _TRUE:
+            return True
+        if v in _FALSE:
+            return False
+        raise ConfigError(f"{section}.{key}: not a boolean {v!r}")
+
+    def get_list(self, section, key, sep=","):
+        return [x.strip() for x in self.get(section, key).split(sep) if x.strip()]
+
+    def __getitem__(self, section):
+        keys = list(self._data.get("DEFAULT", {})) + list(self._data.get(section, {}))
+        return {k: self.get(section, k) for k in dict.fromkeys(keys)}
+
+
+def loads(text, env=None):
+    data, order, sec = {"DEFAULT": {}}, [], "DEFAULT"
+    for n, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if not s or s[0] in "#;":
+            continue
+        if s.startswith("[") and s.endswith("]"):
+            sec = s[1:-1].strip()
+            data.setdefault(sec, {})
+            if sec not in order:
+                order.append(sec)
+            continue
+        if "=" not in s:
+            raise ConfigError(f"cannot parse {s!r}", line=n)
+        k, v = s.split("=", 1)
+        k = k.strip().lower()
+        if not k:
+            raise ConfigError("empty key", line=n)
+        data[sec][k] = v.strip()
+    return Config(data, order, env)

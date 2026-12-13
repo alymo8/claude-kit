@@ -2,7 +2,7 @@ import re
 
 from helpers import PLUGIN, REPO, command_text
 
-SHIP = command_text("ship")
+SHIP = command_text("ship-full", "references")
 
 
 def _step(n):
@@ -382,7 +382,7 @@ def test_report_lists_review_axes():
 def test_ship_md_stays_under_its_size_budget():
     # Measured as a CRLF checkout, which reads larger than the LF blob CI sees:
     # 19,798 bytes before step 3's prompts moved to references/ship-plan.md.
-    data = (PLUGIN / "commands" / "ship.md").read_bytes().replace(b"\r\n", b"\n")
+    data = (PLUGIN / "references" / "ship-full.md").read_bytes().replace(b"\r\n", b"\n")
     assert len(data) + data.count(b"\n") < 19_798
 
 
@@ -485,8 +485,12 @@ def test_questions_reach_the_pr_body_before_the_merge():
 
 
 def test_rerun_carries_the_checks_answer():
-    front = SHIP.split("---", 2)[1]
-    hint = '"[path-to-spec.md] [checks: all pass | fail <n> <seen>]"'
+    lean = (PLUGIN / "commands" / "ship.md").read_text(encoding="utf-8")
+    front = lean.split("---", 2)[1]
+    hint = (
+        '"[--full] [path-to-spec.md] '
+        '[checks: all pass | fail <n> <seen> (with --full)]"'
+    )
     assert f"argument-hint: {hint}" in front
     head = " ".join(SHIP.split("## Stop rules", 1)[0].split())
     assert "first token of `$ARGUMENTS`" in head
@@ -659,7 +663,7 @@ def _gate_runner():
 
 
 def test_step_three_points_at_the_ship_plan_reference():
-    raw = (PLUGIN / "commands" / "ship.md").read_text(encoding="utf-8")
+    raw = (PLUGIN / "references" / "ship-full.md").read_text(encoding="utf-8")
     step = raw.split("\n3. **Plan.**", 1)[1].split("\n4. **Implement.**", 1)[0]
     assert "${CLAUDE_PLUGIN_ROOT}/references/ship-plan.md" in step
     assert "> If the existing plan is `none`" not in step
@@ -758,3 +762,40 @@ def test_step_five_sends_red_ci_to_the_fix_subagent():
 def test_step_eight_ci_loop_uses_the_fix_subagent():
     step = _step(8)
     assert "step-5 fix loop" in step and "fix subagent" in step
+
+
+LEAN = (PLUGIN / "commands" / "ship.md").read_text(encoding="utf-8")
+
+
+def test_lean_ship_routes_full_to_the_gated_pipeline():
+    first = LEAN.split("---", 2)[2].strip().split("\n\n", 1)[0]
+    assert "`--full`" in first
+    assert "${CLAUDE_PLUGIN_ROOT}/references/ship-full.md" in first
+
+
+def test_lean_ship_asks_nothing_and_has_three_stop_rules():
+    flat = " ".join(LEAN.split())
+    assert "do not ask anything" in flat
+    assert "tests stay red after 3 fix attempts" in flat
+    assert "product decision" in flat and "`gh pr merge` refuses" in flat
+
+
+def test_lean_ship_steps_in_order():
+    flat = " ".join(LEAN.split())
+    labels = [
+        "1. **Worktree.**",
+        "2. **Build.**",
+        "3. **Review.**",
+        "4. **PR.**",
+        "5. **Merge.**",
+        "6. **Verify and clean up.**",
+        "7. **Report.**",
+    ]
+    positions = [flat.index(label) for label in labels]
+    assert positions == sorted(positions)
+    assert "origin/main" in flat and "--squash --delete-branch" in flat
+    assert "Done: merged #<PR>" in flat
+
+
+def test_lean_ship_stays_small():
+    assert len(LEAN.split()) < 600

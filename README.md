@@ -138,7 +138,7 @@ is in [`plugin/`](plugin/).
 - **[`plugin/`](plugin/)** — a Claude Code plugin: the `supabase-cli`,
   `lean-context`, `audit`,
   `audit-deep`, `pr-review-respond`, `capture-learnings`, `review` and `graphify-setup` skills (`review` is a standards reviewer and a
-  spec reviewer side by side, run by `/ship`'s review step; `graphify-setup`
+  spec reviewer side by side, run by `/ship --full`'s review step; `graphify-setup`
   builds a private, code-only Graphify graph of the current repository,
   installing `graphifyy` only on your yes; the audits share
   a citation checker, `check-findings.py`, and a duplicate-intent pass that
@@ -177,9 +177,14 @@ is in [`plugin/`](plugin/).
   repos ship a pre-push lint hook (`.githooks/pre-push`). `/handoff` writes
   the per-branch handoff file before you `/clear`. `/ship <spec.md>` takes
   an approved spec all the way to a squash-merged, cleaned-up change on
-  `main` without further check-ins; it stops only on the rules listed in
-  the command (red CI after three fixes, a review finding that needs a
-  decision, a refused merge, a failed pre-flight). A spec or plan can freeze
+  `main` without further check-ins: it builds test-first in one session, runs
+  one fresh review, then PR, green CI, merge and clean-up, and stops only on
+  red tests after three fixes, a review finding that needs a decision, or a
+  refused merge. `/ship --full <spec.md>` runs the older gated pipeline
+  (spec and plan gates, subagent tasks, two-axis review, capture-learnings);
+  the harness bench in [`bench/harness/`](bench/harness/RESULTS.md) found
+  the lean flow equal in quality at about an eighth of the cost and time
+  ([ADR 0071](knowledge/decisions/0071-lean-ship-default.md)). A spec or plan can freeze
   its acceptance tests with a `- **Frozen:**` bullet; `frozen-check.py`
   checks them before every push and a changed frozen file stops the run.
   `/ship-many <spec.md> ...`

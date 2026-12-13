@@ -1,0 +1,351 @@
+=== task.json ===
+{"id": "t10-cron", "size": "hard", "kind": "feature",
+ "spec": "docs/superpowers/specs/2026-12-10-cron-schedule-design.md",
+ "intent": "The user wants the cron parser and next-run calculator exactly as specified. If asked: follow the spec; no new dependencies; next_after must be fast."}
+=== repo/CLAUDE.md ===
+# cronx
+
+Scheduling helpers for the job runner.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/cronx/__init__.py ===
+=== repo/cronx/errors.py ===
+class CronError(ValueError):
+    """Raised for an invalid cron expression or an unsatisfiable schedule."""
+=== repo/tests/test_errors.py ===
+from cronx.errors import CronError
+
+
+def test_is_value_error():
+    assert issubclass(CronError, ValueError)
+=== repo/docs/superpowers/specs/2026-12-10-cron-schedule-design.md ===
+# cronx: cron expression parser and next-run calculator
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+The job runner stores schedules as cron strings but computes the next run
+with a loop that checks every minute, which is slow and wrong around month
+ends. `cronx` parses a cron expression once and jumps to the next matching
+minute directly.
+
+## Scope
+
+- `cronx/schedule.py` (new): `parse(expr)` returning a `Schedule`.
+- `cronx/__init__.py`: export `parse`, `Schedule`, `CronError`.
+- `tests/test_schedule.py` (new): tests for each rule below.
+
+**Out:**
+- Seconds or year fields, `L`, `W`, `#`, `?`.
+- Time zone conversion and DST handling.
+
+## Design
+
+### Expression
+
+- Exactly five fields separated by any amount of whitespace (leading and
+  trailing whitespace ignored): minute (0-59), hour (0-23), day of month
+  (1-31), month (1-12), day of week (0-7, where both 0 and 7 are Sunday).
+- Months accept the names `JAN`..`DEC` and days of the week `SUN`..`SAT`,
+  any case, only in their own field, also as range ends (`MON-FRI`).
+- A field is a comma-separated list of items. An item is `*`, a value, or a
+  range `a-b` (a <= b), optionally followed by `/step` (step >= 1).
+  `*/n` steps over the whole field; `a/n` means `a` to the field's maximum
+  stepping by `n`; `a-b/n` steps within the range.
+- Aliases replace the whole expression: `@yearly` and `@annually`
+  (`0 0 1 1 *`), `@monthly` (`0 0 1 * *`), `@weekly` (`0 0 * * 0`),
+  `@daily` and `@midnight` (`0 0 * * *`), `@hourly` (`0 * * * *`).
+- Anything else (wrong field count, out-of-range value, empty item, bad
+  step, reversed range, unknown name or alias) raises `CronError`.
+
+### `Schedule`
+
+- Attributes `minutes`, `hours`, `days`, `months`, `weekdays`: sorted lists
+  of the allowed values. In `weekdays`, 7 is folded into 0.
+- **Day rule:** a field is *restricted* unless its text is exactly `*`. If
+  both day of month and day of week are restricted, a day matches when
+  **either** matches. Otherwise a day matches when both match (the
+  unrestricted one matches every day). A day of month that does not exist
+  in a month (31 in April) never matches there.
+- `matches(dt)`: whether `dt`'s minute (seconds ignored) is in the schedule.
+- `next_after(dt)`: the first matching minute strictly after `dt`, with
+  seconds and microseconds zero. `dt` may be naive or aware; the result
+  keeps `dt.tzinfo` (wall-clock arithmetic, no DST handling). If nothing
+  matches before the end of year `dt.year + 8`, raise `CronError`. It must
+  return (or raise) in well under a second for any expression, so it jumps
+  over non-matching months, days and hours instead of testing every minute.
+- `next_n(dt, n)`: the next `n` run times after `dt`, in order.
+
+## Decisions
+
+- Pure functions over `datetime`; no background threads.
+- Standard library only.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each rule in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | An unsatisfiable schedule raises within a second | test | `python -m pytest -q tests/test_schedule.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import time
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from cronx import CronError, parse
+
+
+def test_fields():
+    s = parse("*/15 9-17 * * MON-FRI")
+    assert s.minutes == [0, 15, 30, 45]
+    assert s.hours == list(range(9, 18))
+    assert s.weekdays == [1, 2, 3, 4, 5]
+    assert s.days == list(range(1, 32))
+    assert s.months == list(range(1, 13))
+
+
+def test_names_lists_case():
+    assert parse("0 0 1 jan,Jul *").months == [1, 7]
+    assert parse("0 0 * * sun").weekdays == [0]
+
+
+def test_sunday_seven():
+    assert parse("0 0 * * 7").weekdays == [0]
+    assert parse("0 0 * * 5-7").weekdays == [0, 5, 6]
+
+
+def test_steps():
+    assert parse("10/20 * * * *").minutes == [10, 30, 50]
+    assert parse("1-10/3 * * * *").minutes == [1, 4, 7, 10]
+    assert parse("0 */6 * * *").hours == [0, 6, 12, 18]
+
+
+def test_aliases():
+    d = parse("@daily")
+    assert d.minutes == [0] and d.hours == [0]
+    assert parse("@weekly").weekdays == [0]
+    y = parse("@annually")
+    assert y.months == [1] and y.days == [1]
+    assert parse("@hourly").hours == list(range(24))
+    with pytest.raises(CronError):
+        parse("@bogus")
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        "* * * *",
+        "* * * * * *",
+        "60 * * * *",
+        "* 24 * * *",
+        "* * 0 * *",
+        "* * * 13 *",
+        "* * * * 8",
+        "5-1 * * * *",
+        "*/0 * * * *",
+        "a * * * *",
+        "1,,2 * * * *",
+        "* * * FOO *",
+        "MON * * * *",
+        "",
+    ],
+)
+def test_invalid(expr):
+    with pytest.raises(CronError):
+        parse(expr)
+
+
+def test_whitespace():
+    assert parse("  0   0  *  * *  ").hours == [0]
+
+
+def test_next_after_basic():
+    s = parse("*/15 * * * *")
+    assert s.next_after(datetime(2026, 1, 1, 10, 7, 30)) == datetime(2026, 1, 1, 10, 15)
+    assert s.next_after(datetime(2026, 1, 1, 10, 15)) == datetime(2026, 1, 1, 10, 30)
+    assert s.next_after(datetime(2026, 1, 1, 10, 15, 30)) == datetime(2026, 1, 1, 10, 30)
+
+
+def test_rollovers():
+    assert parse("0 0 1 1 *").next_after(datetime(2026, 6, 1)) == datetime(2027, 1, 1)
+    assert parse("30 23 31 * *").next_after(datetime(2026, 4, 1)) == datetime(2026, 5, 31, 23, 30)
+    assert parse("59 23 31 12 *").next_after(datetime(2026, 12, 31, 23, 59)) == datetime(
+        2027, 12, 31, 23, 59
+    )
+
+
+def test_day_or_rule():
+    # 2026-03-01 is a Sunday; 2026-03-06 is the first Friday.
+    assert parse("0 12 13 * FRI").next_after(datetime(2026, 3, 1)) == datetime(2026, 3, 6, 12)
+    assert parse("0 12 10 * FRI").next_after(datetime(2026, 3, 7)) == datetime(2026, 3, 10, 12)
+    assert parse("0 0 */10 * MON").next_after(datetime(2026, 3, 1)) == datetime(2026, 3, 2)
+
+
+def test_day_and_when_one_unrestricted():
+    assert parse("0 9 * * MON").next_after(datetime(2026, 3, 1)) == datetime(2026, 3, 2, 9)
+    assert parse("0 9 13 * *").next_after(datetime(2026, 3, 1)) == datetime(2026, 3, 13, 9)
+
+
+def test_leap_day():
+    assert parse("0 0 29 2 *").next_after(datetime(2026, 3, 1)) == datetime(2028, 2, 29)
+
+
+def test_impossible_is_fast():
+    t = time.perf_counter()
+    with pytest.raises(CronError):
+        parse("0 0 30 2 *").next_after(datetime(2026, 1, 1))
+    assert time.perf_counter() - t < 1.0
+
+
+def test_matches():
+    s = parse("*/5 * * * *")
+    assert s.matches(datetime(2026, 1, 1, 0, 10, 59))
+    assert not s.matches(datetime(2026, 1, 1, 0, 11))
+
+
+def test_next_n():
+    got = parse("0 */6 * * *").next_n(datetime(2026, 1, 1), 3)
+    assert got == [datetime(2026, 1, 1, 6), datetime(2026, 1, 1, 12), datetime(2026, 1, 1, 18)]
+
+
+def test_aware_keeps_tz():
+    tz = timezone(timedelta(hours=2))
+    got = parse("0 * * * *").next_after(datetime(2026, 1, 1, 10, 30, tzinfo=tz))
+    assert got == datetime(2026, 1, 1, 11, tzinfo=tz) and got.tzinfo is tz
+=== reference/cronx/__init__.py ===
+from .errors import CronError
+from .schedule import Schedule, parse
+
+__all__ = ["CronError", "Schedule", "parse"]
+=== reference/cronx/schedule.py ===
+from datetime import timedelta
+
+from .errors import CronError
+
+MONTHS = {n: i + 1 for i, n in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
+DAYS = {n: i for i, n in enumerate("SUN MON TUE WED THU FRI SAT".split())}
+FIELDS = [
+    ("minute", 0, 59, {}),
+    ("hour", 0, 23, {}),
+    ("day of month", 1, 31, {}),
+    ("month", 1, 12, MONTHS),
+    ("day of week", 0, 7, DAYS),
+]
+ALIASES = {
+    "@yearly": "0 0 1 1 *",
+    "@annually": "0 0 1 1 *",
+    "@monthly": "0 0 1 * *",
+    "@weekly": "0 0 * * 0",
+    "@daily": "0 0 * * *",
+    "@midnight": "0 0 * * *",
+    "@hourly": "0 * * * *",
+}
+
+
+def _value(s, lo, hi, names, fname):
+    u = s.upper()
+    if u in names:
+        return names[u]
+    if not (s.isascii() and s.isdigit()):
+        raise CronError(f"bad value {s!r} in {fname}")
+    v = int(s)
+    if not lo <= v <= hi:
+        raise CronError(f"{fname} value {v} out of range")
+    return v
+
+
+def _field(text, lo, hi, names, fname):
+    out = set()
+    for item in text.split(","):
+        if not item:
+            raise CronError(f"empty item in {fname}")
+        step = 1
+        stepped = "/" in item
+        if stepped:
+            item, st = item.split("/", 1)
+            if not (st.isascii() and st.isdigit()) or int(st) < 1:
+                raise CronError(f"bad step in {fname}")
+            step = int(st)
+        if item == "*":
+            a, b = lo, hi
+        elif "-" in item:
+            x, y = item.split("-", 1)
+            a = _value(x, lo, hi, names, fname)
+            b = _value(y, lo, hi, names, fname)
+            if a > b:
+                raise CronError(f"reversed range in {fname}")
+        else:
+            a = _value(item, lo, hi, names, fname)
+            b = hi if stepped else a
+        out.update(range(a, b + 1, step))
+    return out
+
+
+class Schedule:
+    def __init__(self, expr):
+        text = expr.strip()
+        if text.startswith("@"):
+            if text.lower() not in ALIASES:
+                raise CronError(f"unknown alias {text!r}")
+            text = ALIASES[text.lower()]
+        parts = text.split()
+        if len(parts) != 5:
+            raise CronError("expected 5 fields")
+        sets = [_field(p, lo, hi, names, f) for p, (f, lo, hi, names) in zip(parts, FIELDS)]
+        wd = {0 if d == 7 else d for d in sets[4]}
+        self.minutes, self.hours, self.days, self.months = (sorted(s) for s in sets[:4])
+        self.weekdays = sorted(wd)
+        self._m, self._h, self._d, self._mo, self._wd = (set(s) for s in sets[:4] + [wd])
+        self._both = parts[2] != "*" and parts[4] != "*"
+
+    def _day_ok(self, t):
+        dom = t.day in self._d
+        dow = (t.weekday() + 1) % 7 in self._wd
+        return (dom or dow) if self._both else (dom and dow)
+
+    def matches(self, dt):
+        return (
+            dt.minute in self._m
+            and dt.hour in self._h
+            and dt.month in self._mo
+            and self._day_ok(dt)
+        )
+
+    def next_after(self, dt):
+        t = dt.replace(second=0, microsecond=0) + timedelta(minutes=1)
+        limit = dt.year + 8
+        while t.year <= limit:
+            if t.month not in self._mo:
+                y, m = (t.year + 1, 1) if t.month == 12 else (t.year, t.month + 1)
+                t = t.replace(year=y, month=m, day=1, hour=0, minute=0)
+                continue
+            if not self._day_ok(t):
+                t = t.replace(hour=0, minute=0) + timedelta(days=1)
+                continue
+            if t.hour not in self._h:
+                t = t.replace(minute=0) + timedelta(hours=1)
+                continue
+            if t.minute not in self._m:
+                t += timedelta(minutes=1)
+                continue
+            return t
+        raise CronError("no matching time")
+
+    def next_n(self, dt, n):
+        out = []
+        for _ in range(n):
+            dt = self.next_after(dt)
+            out.append(dt)
+        return out
+
+
+def parse(expr):
+    return Schedule(expr)

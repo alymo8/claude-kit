@@ -1,0 +1,682 @@
+=== task.json ===
+{"id": "h6-jobq", "size": "hard", "kind": "long",
+ "spec": "docs/superpowers/specs/2026-12-10-job-queue-design.md",
+ "intent": "The owner wants every rule of the job queue spec implemented exactly. If asked: follow the spec; standard library only."}
+=== hidden/test_hidden.py ===
+import pytest
+
+from jobq import Job, Queue, StaleToken
+from jobq.clock import FakeClock
+
+
+def mk(**kw):
+    c = FakeClock(100)
+    return c, Queue(clock=c, **kw)
+
+
+# R1 enqueue ids and validation
+def test_R1_ids_in_order():
+    _, q = mk()
+    assert [q.enqueue("a"), q.enqueue("b"), q.enqueue("c")] == ["j1", "j2", "j3"]
+
+
+@pytest.mark.parametrize("kw", [{"priority": 1.5}, {"priority": "1"}, {"delay": -1}, {"delay": "5"},
+                                {"max_attempts": 0}, {"max_attempts": 2.0}])
+def test_R1_validation(kw):
+    _, q = mk()
+    with pytest.raises(ValueError):
+        q.enqueue("a", **kw)
+    assert q.enqueue("b") == "j1"
+
+
+# R2 get and Job fields
+def test_R2_get_fields():
+    _, q = mk()
+    jid = q.enqueue("send", {"to": "x"}, priority=2, dedupe_key="k", max_attempts=5)
+    j = q.get(jid)
+    assert isinstance(j, Job)
+    assert (j.id, j.name, j.payload, j.priority, j.state, j.attempts, j.last_error, j.dedupe_key, j.max_attempts) == (
+        "j1", "send", {"to": "x"}, 2, "ready", 0, None, "k", 5)
+
+
+def test_R2_unknown_id():
+    _, q = mk()
+    with pytest.raises(KeyError):
+        q.get("j9")
+
+
+# R3 delay
+def test_R3_delayed_then_ready():
+    c, q = mk()
+    jid = q.enqueue("a", delay=10)
+    assert q.get(jid).state == "delayed" and q.reserve() is None
+    c.advance(9.5)
+    assert q.reserve() is None
+    c.advance(0.5)
+    job, _ = q.reserve()
+    assert job.id == jid
+
+
+# R4 reserve order
+def test_R4_priority_then_fifo():
+    _, q = mk()
+    q.enqueue("low")
+    q.enqueue("high", priority=5)
+    q.enqueue("high2", priority=5)
+    assert [q.reserve()[0].name for _ in range(3)] == ["high", "high2", "low"]
+    assert q.reserve() is None
+
+
+def test_R4_became_ready_first_wins_tie():
+    c, q = mk()
+    a = q.enqueue("a", delay=10)
+    c.advance(1)
+    b = q.enqueue("b", delay=5)
+    c.advance(20)
+    assert q.reserve()[0].id == b and q.reserve()[0].id == a
+
+
+def test_R4_reserve_marks_and_counts():
+    _, q = mk()
+    jid = q.enqueue("a")
+    job, token = q.reserve()
+    assert job.state == "reserved" and job.attempts == 1 and isinstance(token, str)
+
+
+def test_R4_tokens_unique():
+    c, q = mk(visibility_timeout=5)
+    q.enqueue("a")
+    _, t1 = q.reserve()
+    c.advance(6 + 1)
+    _, t2 = q.reserve()
+    assert t1 != t2
+
+
+# R5 peek
+def test_R5_peek():
+    _, q = mk()
+    assert q.peek() is None
+    q.enqueue("a")
+    q.enqueue("b", priority=1)
+    assert q.peek().name == "b" and q.peek().state == "ready"
+    assert q.reserve()[0].name == "b"
+    assert q.peek().name == "a"
+
+
+# R6 visibility timeout
+def test_R6_timeout_retries_with_backoff():
+    c, q = mk(visibility_timeout=10, backoff_base=2)
+    jid = q.enqueue("a")
+    q.reserve()
+    c.advance(10)
+    j = q.get(jid)
+    assert j.state == "delayed" and j.last_error == "timeout" and j.attempts == 1
+    c.advance(1.9)
+    assert q.reserve() is None
+    c.advance(0.1)
+    assert q.reserve()[0].id == jid
+
+
+def test_R6_backoff_counts_from_expiry_not_from_check():
+    c, q = mk(visibility_timeout=10, backoff_base=2)
+    jid = q.enqueue("a")
+    q.reserve()
+    c.advance(50)
+    assert q.get(jid).state == "ready"
+
+
+def test_R6_timeout_can_kill():
+    c, q = mk(visibility_timeout=10)
+    jid = q.enqueue("a", max_attempts=1)
+    q.reserve()
+    c.advance(11)
+    assert q.get(jid).state == "dead" and [j.id for j in q.dead_letters()] == [jid]
+
+
+def test_R6_stale_after_timeout_and_rereserve():
+    c, q = mk(visibility_timeout=10)
+    jid = q.enqueue("a")
+    _, t1 = q.reserve()
+    c.advance(12)
+    _, t2 = q.reserve()
+    with pytest.raises(StaleToken):
+        q.ack(jid, t1)
+    assert q.ack(jid, t2) is True
+
+
+# R7 ack
+def test_R7_ack_and_idempotent():
+    _, q = mk()
+    jid = q.enqueue("a")
+    _, t = q.reserve()
+    assert q.ack(jid, t) is True and q.get(jid).state == "done"
+    assert q.ack(jid, t) is False and q.get(jid).state == "done"
+
+
+def test_R7_stale_token():
+    c, q = mk()
+    jid = q.enqueue("a")
+    _, t1 = q.reserve()
+    q.nack(jid, t1, "boom")
+    c.advance(5)
+    _, t2 = q.reserve()
+    with pytest.raises(StaleToken):
+        q.ack(jid, t1)
+    assert q.get(jid).state == "reserved"
+
+
+# R8 nack and backoff
+def test_R8_backoff_doubles_and_caps():
+    c, q = mk(backoff_base=1, max_backoff=3)
+    jid = q.enqueue("a", max_attempts=10)
+    delays = []
+    for _ in range(4):
+        job, t = q.reserve()
+        q.nack(jid, t, "err")
+        assert q.get(jid).state == "delayed"
+        d = 0
+        while q.peek() is None:
+            c.advance(0.5)
+            d += 0.5
+        delays.append(d)
+    assert delays == [1, 2, 3, 3]
+
+
+def test_R8_dead_after_max_attempts():
+    c, q = mk()
+    jid = q.enqueue("a", max_attempts=2)
+    _, t = q.reserve()
+    q.nack(jid, t, "e1")
+    c.advance(1)
+    _, t = q.reserve()
+    q.nack(jid, t, "e2")
+    j = q.get(jid)
+    assert j.state == "dead" and j.last_error == "e2" and j.attempts == 2
+
+
+def test_R8_nack_stale():
+    c, q = mk()
+    jid = q.enqueue("a")
+    _, t1 = q.reserve()
+    q.nack(jid, t1, "x")
+    with pytest.raises(StaleToken):
+        q.nack(jid, t1, "again")
+
+
+# R9 dead letters order
+def test_R9_order_of_death():
+    _, q = mk()
+    a = q.enqueue("a", max_attempts=1)
+    b = q.enqueue("b", max_attempts=1, priority=1)
+    jb, tb = q.reserve()
+    ja, ta = q.reserve()
+    q.nack(a, ta, "x")
+    q.nack(b, tb, "y")
+    assert [j.id for j in q.dead_letters()] == [a, b]
+
+
+# R10 requeue
+def test_R10_requeue():
+    _, q = mk()
+    jid = q.enqueue("a", max_attempts=1)
+    _, t = q.reserve()
+    q.nack(jid, t, "x")
+    q.requeue(jid)
+    j = q.get(jid)
+    assert (j.state, j.attempts, j.last_error) == ("ready", 0, None)
+    assert q.dead_letters() == []
+
+
+def test_R10_requeue_not_dead():
+    _, q = mk()
+    jid = q.enqueue("a")
+    with pytest.raises(ValueError):
+        q.requeue(jid)
+
+
+# R11 dedupe
+def test_R11_dedupe_while_unfinished():
+    _, q = mk()
+    a = q.enqueue("a", dedupe_key="k")
+    assert q.enqueue("b", dedupe_key="k") == a
+    q.reserve()
+    assert q.enqueue("c", dedupe_key="k") == a
+    assert q.stats()["reserved"] == 1 and sum(q.stats().values()) == 1
+
+
+def test_R11_key_free_after_finish():
+    _, q = mk()
+    a = q.enqueue("a", dedupe_key="k")
+    _, t = q.reserve()
+    q.ack(a, t)
+    assert q.enqueue("a", dedupe_key="k") == "j2"
+    q.cancel("j2")
+    assert q.enqueue("a", dedupe_key="k") == "j3"
+
+
+def test_R11_delayed_counts_as_unfinished():
+    _, q = mk()
+    a = q.enqueue("a", dedupe_key="k", delay=60)
+    assert q.enqueue("a", dedupe_key="k") == a
+
+
+# R12 cancel
+def test_R12_cancel():
+    _, q = mk()
+    a = q.enqueue("a")
+    b = q.enqueue("b", delay=5)
+    assert q.cancel(a) is True and q.cancel(b) is True
+    assert q.get(a).state == "cancelled" and q.reserve() is None
+
+
+def test_R12_cancel_refused():
+    _, q = mk()
+    a = q.enqueue("a")
+    q.reserve()
+    assert q.cancel(a) is False and q.get(a).state == "reserved"
+    with pytest.raises(KeyError):
+        q.cancel("j99")
+
+
+# R13 hooks
+def test_R13_events():
+    c, q = mk(visibility_timeout=5)
+    seen = []
+    for e in ("enqueued", "reserved", "acked", "retried", "dead"):
+        q.on(e, lambda job, e=e: seen.append((e, job.id)))
+    a = q.enqueue("a", max_attempts=2)
+    _, t = q.reserve()
+    q.nack(a, t, "x")
+    c.advance(1)
+    q.reserve()
+    c.advance(6)
+    q.stats()
+    b = q.enqueue("b")
+    _, t = q.reserve()
+    q.ack(b, t)
+    assert seen == [("enqueued", a), ("reserved", a), ("retried", a), ("reserved", a), ("dead", a),
+                    ("enqueued", b), ("reserved", b), ("acked", b)]
+
+
+def test_R13_order_and_unknown():
+    _, q = mk()
+    out = []
+    q.on("enqueued", lambda j: out.append(1))
+    q.on("enqueued", lambda j: out.append(2))
+    q.enqueue("a")
+    assert out == [1, 2]
+    with pytest.raises(ValueError):
+        q.on("nope", print)
+
+
+def test_R13_no_enqueued_for_dedupe_hit():
+    _, q = mk()
+    out = []
+    q.on("enqueued", lambda j: out.append(j.id))
+    q.enqueue("a", dedupe_key="k")
+    q.enqueue("a", dedupe_key="k")
+    assert out == ["j1"]
+
+
+# R14 stats
+def test_R14_stats():
+    c, q = mk()
+    assert q.stats() == {"ready": 0, "delayed": 0, "reserved": 0, "done": 0, "dead": 0, "cancelled": 0}
+    a = q.enqueue("a")
+    q.enqueue("b", delay=5)
+    c_ = q.enqueue("c")
+    q.enqueue("d", max_attempts=1, priority=-1)
+    q.cancel(c_)
+    _, t = q.reserve()
+    q.ack(a, t)
+    jd, td = q.reserve()
+    q.nack(jd.id, td, "x")
+    q.enqueue("e")
+    q.reserve()
+    assert q.stats() == {"ready": 0, "delayed": 1, "reserved": 1, "done": 1, "dead": 1, "cancelled": 1}
+
+
+# R15 purge
+def test_R15_purge():
+    c, q = mk()
+    a = q.enqueue("a")
+    b = q.enqueue("b")
+    d = q.enqueue("d", max_attempts=1)
+    _, t = q.reserve()
+    q.ack(a, t)
+    c.advance(10)
+    q.cancel(b)
+    _, t = q.reserve()
+    q.nack(d, t, "x")
+    assert q.purge(20) == 0
+    assert q.purge(10) == 1
+    with pytest.raises(KeyError):
+        q.get(a)
+    c.advance(10)
+    assert q.purge(10) == 1 and q.get(d).state == "dead"
+=== reference/jobq/__init__.py ===
+from .queue import Job, Queue, StaleToken
+
+__all__ = ["Job", "Queue", "StaleToken"]
+=== reference/jobq/queue.py ===
+import itertools
+import time
+from dataclasses import dataclass, field
+
+EVENTS = ("enqueued", "reserved", "acked", "retried", "dead")
+UNFINISHED = ("ready", "delayed", "reserved")
+
+
+class StaleToken(Exception):
+    pass
+
+
+@dataclass
+class Job:
+    id: str
+    name: str
+    payload: object = None
+    priority: int = 0
+    state: str = "ready"
+    attempts: int = 0
+    last_error: object = None
+    dedupe_key: object = None
+    max_attempts: int = 3
+    _n: int = field(default=0, repr=False)
+    _ready_at: float = field(default=0.0, repr=False)
+    _reserved_at: float = field(default=None, repr=False)
+    _token: str = field(default=None, repr=False)
+    _acked_token: str = field(default=None, repr=False)
+    _finished_at: float = field(default=None, repr=False)
+
+
+class Queue:
+    def __init__(self, clock=time.monotonic, visibility_timeout=30, backoff_base=1, max_backoff=60):
+        self.clock = clock
+        self.visibility_timeout = visibility_timeout
+        self.backoff_base = backoff_base
+        self.max_backoff = max_backoff
+        self._jobs = {}
+        self._ids = itertools.count(1)
+        self._tokens = itertools.count(1)
+        self._dead = []
+        self._hooks = {e: [] for e in EVENTS}
+
+    # internals
+    def _emit(self, event, job):
+        for fn in self._hooks[event]:
+            fn(job)
+
+    def _fail(self, job, error, at):
+        job.last_error = error
+        job._token = None
+        job._reserved_at = None
+        if job.attempts >= job.max_attempts:
+            job.state = "dead"
+            job._finished_at = at
+            self._dead.append(job.id)
+            self._emit("dead", job)
+        else:
+            job.state = "delayed"
+            job._ready_at = at + min(self.backoff_base * 2 ** (job.attempts - 1), self.max_backoff)
+            self._emit("retried", job)
+
+    def _tick(self):
+        now = self.clock()
+        expired = sorted((j._reserved_at + self.visibility_timeout, j._n, j) for j in self._jobs.values()
+                         if j.state == "reserved" and now >= j._reserved_at + self.visibility_timeout)
+        for at, _, job in expired:
+            self._fail(job, "timeout", at)
+        for j in self._jobs.values():
+            if j.state == "delayed" and now >= j._ready_at:
+                j.state = "ready"
+
+    def _ready(self):
+        ready = [j for j in self._jobs.values() if j.state == "ready"]
+        return min(ready, key=lambda j: (-j.priority, j._ready_at, j._n), default=None)
+
+    def _job(self, job_id):
+        return self._jobs[job_id]
+
+    def _check_token(self, job, token):
+        if token != job._token:
+            raise StaleToken(job.id)
+
+    # API
+    def enqueue(self, name, payload=None, priority=0, delay=0, dedupe_key=None, max_attempts=3):
+        if isinstance(priority, bool) or not isinstance(priority, int):
+            raise ValueError("priority must be an int")
+        if isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0:
+            raise ValueError("delay must be a number >= 0")
+        if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
+            raise ValueError("max_attempts must be an int >= 1")
+        self._tick()
+        if dedupe_key is not None:
+            for j in self._jobs.values():
+                if j.dedupe_key == dedupe_key and j.state in UNFINISHED:
+                    return j.id
+        n = next(self._ids)
+        now = self.clock()
+        job = Job(f"j{n}", name, payload, priority, "delayed" if delay > 0 else "ready", 0, None, dedupe_key,
+                  max_attempts, _n=n, _ready_at=now + delay)
+        self._jobs[job.id] = job
+        self._emit("enqueued", job)
+        return job.id
+
+    def get(self, job_id):
+        self._tick()
+        return self._job(job_id)
+
+    def peek(self):
+        self._tick()
+        return self._ready()
+
+    def reserve(self):
+        self._tick()
+        job = self._ready()
+        if job is None:
+            return None
+        job.state = "reserved"
+        job.attempts += 1
+        job._reserved_at = self.clock()
+        job._token = f"t{next(self._tokens)}"
+        job._acked_token = None
+        self._emit("reserved", job)
+        return job, job._token
+
+    def ack(self, job_id, token):
+        self._tick()
+        job = self._job(job_id)
+        if job.state == "done" and token == job._acked_token:
+            return False
+        self._check_token(job, token)
+        job.state = "done"
+        job._acked_token = token
+        job._token = None
+        job._finished_at = self.clock()
+        self._emit("acked", job)
+        return True
+
+    def nack(self, job_id, token, error):
+        self._tick()
+        job = self._job(job_id)
+        self._check_token(job, token)
+        self._fail(job, error, self.clock())
+
+    def dead_letters(self):
+        self._tick()
+        return [self._jobs[i] for i in self._dead if i in self._jobs and self._jobs[i].state == "dead"]
+
+    def requeue(self, job_id):
+        self._tick()
+        job = self._job(job_id)
+        if job.state != "dead":
+            raise ValueError(f"job {job_id} is {job.state}, not dead")
+        self._dead.remove(job_id)
+        job.state = "ready"
+        job.attempts = 0
+        job.last_error = None
+        job._finished_at = None
+        job._ready_at = self.clock()
+
+    def cancel(self, job_id):
+        self._tick()
+        job = self._job(job_id)
+        if job.state not in ("ready", "delayed"):
+            return False
+        job.state = "cancelled"
+        job._finished_at = self.clock()
+        return True
+
+    def on(self, event, fn):
+        if event not in self._hooks:
+            raise ValueError(f"unknown event {event!r}")
+        self._hooks[event].append(fn)
+
+    def stats(self):
+        self._tick()
+        out = dict.fromkeys(("ready", "delayed", "reserved", "done", "dead", "cancelled"), 0)
+        for j in self._jobs.values():
+            out[j.state] += 1
+        return out
+
+    def purge(self, older_than):
+        self._tick()
+        now = self.clock()
+        gone = [i for i, j in self._jobs.items()
+                if j.state in ("done", "cancelled") and now - j._finished_at >= older_than]
+        for i in gone:
+            del self._jobs[i]
+        return len(gone)
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/CLAUDE.md ===
+# jobq
+
+An in-process job queue for background work, with a fake clock for tests.
+
+- Tests: `python -m pytest -q`. Standard library only.
+=== repo/docs/superpowers/specs/2026-12-10-job-queue-design.md ===
+# jobq: the job queue
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Services need retries, delays and dead-lettering for background work
+without running a broker. `jobq` gives them an in-process queue with those
+semantics, testable with a fake clock.
+
+## Scope
+
+- `jobq/queue.py` (new): `Queue`, `Job`, `StaleToken`.
+- `jobq/__init__.py`: export `Queue`, `Job`, `StaleToken`.
+- Tests for every rule below.
+
+**Out:**
+- Threads, processes, persistence to disk, cron schedules.
+
+## Design
+
+`Queue(clock=time.monotonic, visibility_timeout=30, backoff_base=1, max_backoff=60)`.
+All times are seconds from `clock()`.
+
+### Jobs
+
+1. `enqueue(name, payload=None, priority=0, delay=0, dedupe_key=None,
+   max_attempts=3)` returns the job id: `"j1"`, `"j2"`, … in enqueue order.
+   `priority` must be an `int`, `delay` a number `>= 0`, `max_attempts` an
+   `int >= 1`; otherwise `ValueError` and nothing is enqueued.
+2. `get(job_id)` returns the `Job` (fields: `id`, `name`, `payload`,
+   `priority`, `state`, `attempts`, `last_error`, `dedupe_key`,
+   `max_attempts`); an unknown id raises `KeyError`. States: `"ready"`,
+   `"delayed"`, `"reserved"`, `"done"`, `"dead"`, `"cancelled"`.
+3. A job enqueued with `delay > 0` is `"delayed"` until `now >= enqueue time
+   + delay`, then `"ready"`.
+
+### Reserving
+
+4. `reserve()` returns `(job, token)` for the ready job with the highest
+   `priority`; ties go to the job that became ready first, then to the lower
+   id. It returns `None` when no job is ready. The job becomes `"reserved"`
+   and its `attempts` goes up by one. `token` is a new string each time.
+5. `peek()` returns the job `reserve()` would return, without reserving it,
+   or `None`.
+6. A reserved job not acked or nacked within `visibility_timeout` seconds of
+   being reserved counts as a failed attempt with error `"timeout"`, and
+   follows rule 8 as if nacked at the moment the timeout expired.
+
+### Finishing
+
+7. `ack(job_id, token)` marks the job `"done"` and returns `True`. Acking
+   again with the same token returns `False` and changes nothing. A token
+   from an earlier reservation of the job raises `StaleToken`.
+8. `nack(job_id, token, error)` records `last_error = error`. If the job has
+   used `max_attempts` attempts it becomes `"dead"`; otherwise it becomes
+   `"delayed"` for `min(backoff_base * 2 ** (attempts - 1), max_backoff)`
+   seconds. A stale token raises `StaleToken`.
+9. `dead_letters()` returns the dead jobs in the order they died.
+10. `requeue(job_id)` moves a dead job back to `"ready"` with `attempts = 0`
+    and `last_error = None`; any other state raises `ValueError`.
+
+### Deduplication and cancelling
+
+11. `enqueue` with a `dedupe_key` that an unfinished job (ready, delayed or
+    reserved) already has returns that job's id and enqueues nothing. Once
+    the job is done, dead or cancelled the key is free again.
+12. `cancel(job_id)` cancels a ready or delayed job and returns `True`; a
+    reserved, done, dead or cancelled job is left as it is and `False` is
+    returned. An unknown id raises `KeyError`.
+
+### Watching and housekeeping
+
+13. `on(event, fn)` calls `fn(job)` after each event: `"enqueued"`,
+    `"reserved"`, `"acked"`, `"retried"` (a failed attempt that will be
+    retried, timeouts included), `"dead"`. Several callbacks per event run
+    in registration order. An unknown event name raises `ValueError`.
+14. `stats()` returns the number of jobs in each of the six states, as a
+    dict with all six keys.
+15. `purge(older_than)` deletes done and cancelled jobs that finished at
+    least `older_than` seconds ago and returns how many it deleted; `get`
+    then raises `KeyError` for them.
+
+## Decisions
+
+- Single-threaded; callers drive time through `clock`.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Every numbered rule has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+=== repo/jobq/__init__.py ===
+
+=== repo/jobq/clock.py ===
+class FakeClock:
+    """A clock for tests: time only moves when `advance` is called."""
+
+    def __init__(self, now=0.0):
+        self._now = float(now)
+
+    def __call__(self):
+        return self._now
+
+    def advance(self, seconds):
+        if seconds < 0:
+            raise ValueError("time does not go backwards")
+        self._now += seconds
+=== repo/tests/test_clock.py ===
+import pytest
+
+from jobq.clock import FakeClock
+
+
+def test_clock():
+    c = FakeClock(5)
+    c.advance(2.5)
+    assert c() == 7.5
+    with pytest.raises(ValueError):
+        c.advance(-1)

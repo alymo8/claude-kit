@@ -39,9 +39,15 @@ in progress, done (with PR or ADR).
 - **Status:** first slice shipped: parallel mode (#93, ADR 0065, v2.2.0;
   [spec](../superpowers/specs/2026-12-04-parallel-mode-design.md),
   [pilot note](learning/2026-12-04-parallel-mode-pilot.md)); the rest not
-  started. Decided 2026-12-05: pilot first. The first real `/parallel` run
-  in a project repo (closing parallel mode's row 7) comes before any goal
-  layer design
+  started. Decided 2026-12-05: pilot first. The pilot ran 2026-12-06: the
+  first real `/parallel` run in a private project repo (2 lanes, 6 merges,
+  5.9 merges per owner hour, lanes kept to their files) missed row 7 on
+  asks and red checks, fixed forward in #101
+  ([follow-up](../superpowers/followups/2026-12-04-parallel-mode-7.md)).
+  The harness bench (`bench/harness/RESULTS.md`, 2026-12-10) measured
+  single-spec `/ship` only: Agent Teams never start in headless runs, so
+  it says nothing about `/parallel`. Goal layer design is next (decided
+  2026-12-10)
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Goals above specs (`docs/goals/<goal>.md`), a product-level check suite,
   an orchestrator that turns a goal into a graph of specs and ships them,

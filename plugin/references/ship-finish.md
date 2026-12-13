@@ -1,6 +1,6 @@
 # /ship: steps 8 to 12
 
-Part of `commands/ship.md`, which reads this file when it reaches it. That command's Stop rules, Git lock retry and Frozen check apply here.
+Part of `references/ship-full.md` (`/ship --full`), which reads this file when it reaches it. That command's Stop rules, Git lock retry and Frozen check apply here.
 
 8. **Green CI.** `gh pr checks --watch --fail-fast`. On red, repeat the step-5 fix
    loop (its fix subagent, under step 4's fix-loop rule).

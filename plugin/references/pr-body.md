@@ -1,6 +1,6 @@
 # PR body for /ship and /ship-fast
 
-Read by `commands/ship.md` step 7 and `references/ship-fast-finish.md` step 7 when they write the PR body file.
+Read by `references/ship-full.md` step 7 and `references/ship-fast-finish.md` step 7 when they write the PR body file.
 
 ## Shared parts
 
@@ -11,7 +11,7 @@ Read by `commands/ship.md` step 7 and `references/ship-fast-finish.md` step 7 wh
 - **Merge danger:** two lines.
   - `**Door:** one-way | two-way`, with one line why. One-way when merging
     does something reverting the PR cannot undo, by the irreversible test of
-    `/ship` step 3a: it deletes, overwrites or migrates data not regenerable
+    `/ship --full` step 3a: it deletes, overwrites or migrates data not regenerable
     from the repo, rewrites published git history, or changes something
     outside the repository. Otherwise two-way.
   - `**Blast radius:** <one word>` (for example `none`, `docs`,

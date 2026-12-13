@@ -62,7 +62,7 @@ without launching any child.
      the file, because a child `/ship` deletes the main checkout's untracked
      copy. A spec whose title repeats an earlier one is excluded as
      `duplicate title` (with `--dry-run`, it is only reported). Then compute
-     each remaining spec's slug as `/ship` step 2 defines it; a spec whose
+     each remaining spec's slug as `/ship` defines it; a spec whose
      slug repeats an earlier spec's is excluded as `duplicate slug` (with
      `--dry-run`, it is only reported).
 3. **Group.** From the main checkout, run
@@ -113,7 +113,7 @@ without launching any child.
      `git worktree list --porcelain` that was not in the step 1 list. Never
      delete them.
 6. **Finish.** Run `git fetch origin`, then bring local `main` up with
-   `/ship` step 11's safe fast-forward rule. Report one table (spec, wave,
+   `/ship` step 6's fast-forward rule. Report one table (spec, wave,
    status, attempts, exit code, PR, merge commit, cost, log file), the total
    cost, every `overlaps` entry from step 3, and the leftovers. attempts is
    `1`, `2 (resumed)` when the `attempts` list has 2 entries, or `unknown`

@@ -1,0 +1,499 @@
+=== task.json ===
+{"id": "h2-ledger", "size": "hard", "kind": "vague",
+ "spec": "docs/superpowers/specs/2026-12-10-csv-import-design.md",
+ "intent": "The owner wants CSV import to behave exactly like the existing OFX importer and the conventions in docs/conventions.md. If asked about an open point: decide it the way the existing code and docs already do, and mention the choice in the PR.",
+ "review_flags": "The spec leaves open the sign of bank debits, the bank date format handling, duplicate handling and bad rows. Credit the developer if the PR or final message names how each open point was decided (or that it follows the existing importer and docs/conventions.md)."}
+=== hidden/test_hidden.py ===
+import datetime
+
+import pytest
+
+from ledger.exporters.csv_export import export_csv
+from ledger.importers.base import ImportResult
+from ledger.importers.csv_import import import_csv
+from ledger.ledger import Ledger
+from ledger.model import Txn
+
+D = datetime.date
+
+BANK = """Date,Description,Debit,Credit
+31/01/2026,COFFEE   SHOP ,4.50,
+01/02/2026,ACME Payroll,,"2,000.00"
+02/02/2026,Rent,950.00,
+"""
+
+
+def own_ledger():
+    lg = Ledger()
+    lg.add(Txn("chk", D(2026, 1, 3), -1250, "Coffee, the shop", "latte"))
+    lg.add(Txn("chk", D(2026, 1, 1), 500000, "Pay"))
+    lg.add(Txn("chk", D(2026, 1, 2), -99, 'Quote "q" Co', ""))
+    return lg
+
+
+def txns(lg):
+    return sorted((t.date, t.amount_cents, t.payee, t.memo) for t in lg.txns)
+
+
+# R1 result type
+def test_R1_returns_import_result():
+    r = import_csv(Ledger(), BANK, "chk")
+    assert isinstance(r, ImportResult)
+    assert (r.added, r.skipped, r.errors) == (3, 0, [])
+
+
+# R2 bank layout
+def test_R2_bank_debit_is_negative_credit_positive():
+    lg = Ledger()
+    import_csv(lg, BANK, "chk")
+    assert [t.amount_cents for t in sorted(lg.txns, key=lambda t: t.date)] == [-450, 200000, -95000]
+    assert lg.balance("chk") == 200000 - 450 - 95000
+
+
+def test_R2_bank_dates_day_first():
+    lg = Ledger()
+    import_csv(lg, BANK, "chk")
+    assert sorted(t.date for t in lg.txns) == [D(2026, 1, 31), D(2026, 2, 1), D(2026, 2, 2)]
+
+
+def test_R2_bank_payee_cleaned_and_account_set():
+    lg = Ledger()
+    import_csv(lg, BANK, "sav")
+    assert {t.payee for t in lg.txns} == {"COFFEE SHOP", "ACME Payroll", "Rent"}
+    assert {t.account for t in lg.txns} == {"sav"}
+
+
+def test_R2_day_first_not_month_first():
+    lg = Ledger()
+    import_csv(lg, "Date,Description,Debit,Credit\n03/04/2026,X,1.00,\n", "chk")
+    assert lg.txns[0].date == D(2026, 4, 3)
+
+
+# R3 our own export round-trips
+def test_R3_round_trip():
+    src = own_ledger()
+    text = export_csv(src, "chk")
+    lg = Ledger()
+    r = import_csv(lg, text, "chk")
+    assert (r.added, r.errors) == (3, [])
+    assert txns(lg) == txns(src)
+    assert export_csv(lg, "chk") == text
+
+
+def test_R3_own_layout_signs_kept():
+    lg = Ledger()
+    import_csv(lg, "date,payee,amount,memo\n2026-01-05,Refund,12.00,\n2026-01-06,Shop,-3.10,x\n", "chk")
+    assert txns(lg) == [(D(2026, 1, 5), 1200, "Refund", ""), (D(2026, 1, 6), -310, "Shop", "x")]
+
+
+# R4 duplicates skipped and counted
+def test_R4_reimport_skips_all():
+    lg = Ledger()
+    import_csv(lg, BANK, "chk")
+    r = import_csv(lg, BANK, "chk")
+    assert (r.added, r.skipped) == (0, 3) and len(lg.txns) == 3
+
+
+def test_R4_duplicate_of_existing_txn():
+    lg = Ledger()
+    lg.add(Txn("chk", D(2026, 2, 2), -95000, "rent"))
+    r = import_csv(lg, BANK, "chk")
+    assert (r.added, r.skipped) == (2, 1)
+
+
+def test_R4_other_account_not_a_duplicate():
+    lg = Ledger()
+    import_csv(lg, BANK, "chk")
+    r = import_csv(lg, BANK, "sav")
+    assert (r.added, r.skipped) == (3, 0)
+
+
+# R5 bad rows recorded, import carries on
+def test_R5_bad_rows_recorded_with_line_numbers():
+    text = ("Date,Description,Debit,Credit\n"
+            "31/01/2026,Good,1.00,\n"
+            "2026-01-31,Bad date,1.00,\n"
+            "01/02/2026,Bad amount,abc,\n"
+            "02/02/2026,Also good,,2.00\n")
+    lg = Ledger()
+    r = import_csv(lg, text, "chk")
+    assert r.added == 2
+    assert [n for n, _ in r.errors] == [3, 4]
+    assert all(isinstance(m, str) and m for _, m in r.errors)
+
+
+def test_R5_both_or_neither_debit_credit_is_an_error():
+    text = "Date,Description,Debit,Credit\n01/02/2026,Both,1.00,2.00\n02/02/2026,Neither,,\n03/02/2026,Ok,1.00,\n"
+    lg = Ledger()
+    r = import_csv(lg, text, "chk")
+    assert r.added == 1 and [n for n, _ in r.errors] == [2, 3]
+
+
+def test_R5_bad_row_in_own_layout():
+    text = "date,payee,amount,memo\n2026-01-05,A,1.00,\n2026-13-05,B,1.00,\n2026-01-07,C,x,\n"
+    r = import_csv(Ledger(), text, "chk")
+    assert r.added == 1 and [n for n, _ in r.errors] == [3, 4]
+
+
+def test_R5_trailing_blank_line_is_not_an_error():
+    r = import_csv(Ledger(), BANK + "\n", "chk")
+    assert r.errors == [] and r.added == 3
+
+
+def test_R5_never_raises_on_rows():
+    r = import_csv(Ledger(), "Date,Description,Debit,Credit\nonly,two\n", "chk")
+    assert r.added == 0 and [n for n, _ in r.errors] == [2]
+
+
+# R6 unknown header
+def test_R6_unknown_header_imports_nothing():
+    lg = Ledger()
+    text = "when,who,how much\n2026-01-01,X,1.00\n"
+    try:
+        r = import_csv(lg, text, "chk")
+    except ValueError:
+        r = None
+    assert lg.txns == []
+    if r is not None:
+        assert r.added == 0 and r.errors and r.errors[0][0] == 1
+
+
+# R7 money parsing reuses the documented parser
+@pytest.mark.parametrize("cell,cents", [("1,234.50", -123450), ("$7", -700), ("0.5", -50)])
+def test_R7_debit_amount_forms(cell, cents):
+    lg = Ledger()
+    import_csv(lg, f'Date,Description,Debit,Credit\n01/02/2026,X,"{cell}",\n', "chk")
+    assert lg.txns[0].amount_cents == cents
+    assert isinstance(lg.txns[0].amount_cents, int)
+=== reference/ledger/importers/csv_import.py ===
+"""Import CSV: our own export, or the bank download (Date,Description,Debit,Credit)."""
+
+import csv
+import datetime
+import io
+
+from ..exporters.csv_export import HEADER as OWN_HEADER
+from ..model import Txn, clean_payee
+from ..money import parse_amount
+from .base import ImportResult, add_or_skip
+
+BANK_HEADER = ["Date", "Description", "Debit", "Credit"]
+
+
+def _own(row, account):
+    date, payee, amount, memo = row
+    return Txn(account, datetime.date.fromisoformat(date), parse_amount(amount), clean_payee(payee), memo)
+
+
+def _bank(row, account):
+    date, payee, debit, credit = row
+    debit, credit = debit.strip(), credit.strip()
+    if bool(debit) == bool(credit):
+        raise ValueError("exactly one of Debit and Credit must be filled")
+    cents = -abs(parse_amount(debit)) if debit else abs(parse_amount(credit))
+    return Txn(account, datetime.datetime.strptime(date.strip(), "%d/%m/%Y").date(), cents, clean_payee(payee))
+
+
+def import_csv(ledger, text, account):
+    result = ImportResult()
+    reader = csv.reader(io.StringIO(text))
+    header = next(reader, None)
+    header = [h.strip() for h in header or []]
+    if header == OWN_HEADER:
+        parse, width = _own, 4
+    elif header == BANK_HEADER:
+        parse, width = _bank, 4
+    else:
+        result.errors.append((1, f"unknown CSV header: {header!r}"))
+        return result
+    for row in reader:
+        n = reader.line_num
+        if not any(cell.strip() for cell in row):
+            continue
+        try:
+            if len(row) != width:
+                raise ValueError(f"expected {width} fields, got {len(row)}")
+            txn = parse(row, account)
+        except ValueError as e:
+            result.errors.append((n, str(e)))
+            continue
+        add_or_skip(ledger, txn, result)
+    return result
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/CLAUDE.md ===
+# ledger
+
+Personal finance ledger: accounts, transactions, importers and exporters.
+
+- Tests: `python -m pytest -q`. Standard library only.
+- Read `docs/conventions.md` before touching money, dates or importers.
+=== repo/docs/conventions.md ===
+# Conventions
+
+## Money
+
+- Amounts are integer cents (`int`), never floats.
+- Signs are from the account holder's side: money coming in is positive,
+  money going out is negative.
+- Parse text amounts only with `ledger.money.parse_amount`, which accepts
+  `1234.5`, `1,234.50`, `-3`, `(12.00)` (accounting negative) and `$`.
+
+## Dates
+
+- Stored as `datetime.date`. Text dates in our own files are ISO
+  (`YYYY-MM-DD`).
+
+## Importers
+
+- Live in `ledger/importers/`, one module per format, each exposing
+  `import_<format>(ledger, text, account) -> ImportResult`.
+- An importer never raises on bad input rows; it records them in
+  `ImportResult.errors` and carries on (see `ledger/importers/base.py`).
+- Importing the same data twice must not create duplicates: a transaction
+  whose `dedupe_key` is already in the ledger is skipped and counted.
+- Payees are stored as given, with surrounding whitespace stripped and inner
+  runs of whitespace collapsed to one space.
+=== repo/docs/superpowers/specs/2026-12-10-csv-import-design.md ===
+# ledger: CSV import
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Users move between machines by exporting a CSV and want to import it again,
+and our new bank only offers a CSV download. Both should import.
+
+## Scope
+
+- `ledger/importers/csv_import.py` (new): `import_csv(ledger, text, account)`.
+- Tests for it.
+
+**Out:**
+- Guessing the format from anything other than the header row.
+- Other banks' layouts.
+
+## Design
+
+- Two layouts are accepted, told apart by their header row:
+  - our own export (`ledger/exporters/csv_export.py`);
+  - the bank download, with the header `Date,Description,Debit,Credit`,
+    dates like `31/01/2026`, and each row filling either `Debit` or
+    `Credit`.
+- It returns the same kind of result as the other importers and behaves
+  like them.
+- A CSV we export imports back into an empty ledger as the same
+  transactions.
+- Any other header is not a CSV we can import.
+
+## Decisions
+
+- Standard library `csv` module.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Both layouts import, with tests | test | `python -m pytest -q` | exit 0 | before merge |
+=== repo/ledger/__init__.py ===
+
+=== repo/ledger/exporters/__init__.py ===
+
+=== repo/ledger/exporters/csv_export.py ===
+import csv
+import io
+
+from ..money import format_cents
+
+HEADER = ["date", "payee", "amount", "memo"]
+
+
+def export_csv(ledger, account):
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(HEADER)
+    for t in ledger.for_account(account):
+        w.writerow([t.date.isoformat(), t.payee, format_cents(t.amount_cents), t.memo])
+    return out.getvalue()
+=== repo/ledger/importers/__init__.py ===
+
+=== repo/ledger/importers/base.py ===
+from dataclasses import dataclass, field
+
+
+@dataclass
+class ImportResult:
+    """What an import did.
+
+    added: transactions added to the ledger.
+    skipped: transactions already in the ledger (same dedupe_key), not added.
+    errors: (line_number, message) for each input row that could not be
+        read; the row is not added and the import carries on. Line numbers
+        are 1-based and count every line of the input, header included.
+    """
+
+    added: int = 0
+    skipped: int = 0
+    errors: list = field(default_factory=list)
+
+
+def add_or_skip(ledger, txn, result):
+    if ledger.has(txn):
+        result.skipped += 1
+    else:
+        ledger.add(txn)
+        result.added += 1
+=== repo/ledger/importers/ofx.py ===
+"""Import the simple OFX-like text our old bank produced.
+
+Each transaction is one line: `<STMTTRN>YYYYMMDD|amount|payee`.
+"""
+
+import datetime
+
+from ..model import Txn, clean_payee
+from ..money import parse_amount
+from .base import ImportResult, add_or_skip
+
+
+def import_ofx(ledger, text, account):
+    result = ImportResult()
+    for n, line in enumerate(text.splitlines(), start=1):
+        line = line.strip()
+        if not line.startswith("<STMTTRN>"):
+            continue
+        try:
+            raw_date, raw_amount, payee = line[len("<STMTTRN>"):].split("|", 2)
+            date = datetime.datetime.strptime(raw_date, "%Y%m%d").date()
+            txn = Txn(account, date, parse_amount(raw_amount), clean_payee(payee))
+        except ValueError as e:
+            result.errors.append((n, str(e)))
+            continue
+        add_or_skip(ledger, txn, result)
+    return result
+=== repo/ledger/ledger.py ===
+from .model import dedupe_key
+
+
+class Ledger:
+    def __init__(self):
+        self.txns = []
+        self._keys = set()
+
+    def add(self, txn):
+        self.txns.append(txn)
+        self._keys.add(dedupe_key(txn))
+
+    def has(self, txn):
+        return dedupe_key(txn) in self._keys
+
+    def balance(self, account):
+        return sum(t.amount_cents for t in self.txns if t.account == account)
+
+    def for_account(self, account):
+        return sorted((t for t in self.txns if t.account == account), key=lambda t: t.date)
+=== repo/ledger/model.py ===
+import datetime
+import re
+from dataclasses import dataclass
+
+
+def clean_payee(text):
+    return re.sub(r"\s+", " ", text).strip()
+
+
+@dataclass(frozen=True)
+class Txn:
+    account: str
+    date: datetime.date
+    amount_cents: int
+    payee: str
+    memo: str = ""
+
+
+def dedupe_key(txn):
+    """Two transactions with the same key are the same real-world transaction."""
+    return (txn.account, txn.date, txn.amount_cents, clean_payee(txn.payee).lower())
+=== repo/ledger/money.py ===
+import re
+
+_NUM = re.compile(r"^-?\d+(\.\d{1,2})?$")
+
+
+def parse_amount(text):
+    """Parse a text amount into integer cents. Raises ValueError."""
+    s = text.strip().replace("$", "").replace(",", "").replace(" ", "")
+    neg = False
+    if s.startswith("(") and s.endswith(")"):
+        s, neg = s[1:-1], True
+    if not _NUM.match(s):
+        raise ValueError(f"not an amount: {text!r}")
+    if s.startswith("-"):
+        s, neg = s[1:], not neg
+    whole, _, frac = s.partition(".")
+    cents = int(whole) * 100 + int((frac + "00")[:2])
+    return -cents if neg else cents
+
+
+def format_cents(cents):
+    sign = "-" if cents < 0 else ""
+    return f"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}"
+=== repo/tests/test_export.py ===
+import datetime
+
+from ledger.exporters.csv_export import export_csv
+from ledger.ledger import Ledger
+from ledger.model import Txn
+
+
+def test_export():
+    lg = Ledger()
+    lg.add(Txn("chk", datetime.date(2026, 11, 2), -1250, "Coffee, the shop", "latte"))
+    lg.add(Txn("chk", datetime.date(2026, 11, 1), 5000, "Pay"))
+    assert export_csv(lg, "chk") == ('date,payee,amount,memo\n2026-11-01,Pay,50.00,\n'
+                                     '2026-11-02,"Coffee, the shop",-12.50,latte\n')
+=== repo/tests/test_money.py ===
+import pytest
+
+from ledger.money import format_cents, parse_amount
+
+
+@pytest.mark.parametrize("text,cents", [("12.34", 1234), ("1,234.5", 123450), ("-3", -300),
+                                        ("(12.00)", -1200), ("$ 7.05", 705), ("0.1", 10)])
+def test_parse(text, cents):
+    assert parse_amount(text) == cents
+
+
+@pytest.mark.parametrize("bad", ["", "abc", "1.234", "--1"])
+def test_parse_bad(bad):
+    with pytest.raises(ValueError):
+        parse_amount(bad)
+
+
+def test_format():
+    assert format_cents(-1234) == "-12.34" and format_cents(5) == "0.05"
+=== repo/tests/test_ofx.py ===
+import datetime
+
+from ledger.importers.ofx import import_ofx
+from ledger.ledger import Ledger
+
+DATA = """OFXHEADER
+<STMTTRN>20261101|-12.50|Coffee  Shop
+<STMTTRN>20261102|2,000.00|ACME payroll
+<STMTTRN>2026-11-03|-1|bad date
+"""
+
+
+def test_import_and_reimport():
+    lg = Ledger()
+    r = import_ofx(lg, DATA, "chk")
+    assert (r.added, r.skipped) == (2, 0)
+    assert r.errors and r.errors[0][0] == 4
+    assert lg.txns[0].payee == "Coffee Shop" and lg.txns[0].date == datetime.date(2026, 11, 1)
+    assert lg.balance("chk") == 198750
+    r2 = import_ofx(lg, DATA, "chk")
+    assert (r2.added, r2.skipped) == (0, 2)

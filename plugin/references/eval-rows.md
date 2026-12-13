@@ -1,6 +1,6 @@
 # Eval rows for /ship
 
-Part of `commands/ship.md`, read from its step 5. Before every push `/ship`
+Part of `references/ship-full.md` (`/ship --full`), read from its step 5. Before every push `/ship`
 makes in steps 5 to 9 (step 5's first push, each CI-fix push, the pushes
 after the review and late-fix commits of steps 6 and 8, step 7's
 capture-learnings push, and step 9's `--force-with-lease` push after the

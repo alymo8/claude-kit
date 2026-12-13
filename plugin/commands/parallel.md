@@ -93,7 +93,7 @@ rules apply, with the handoff of `goal/<name>` written by the
    `git fetch origin`. Never check or stop for local `main`'s state: the
    goal branch is cut from `origin/main` (ADR 0013).
 3. **Goal branch.** Choose `<name>`: with a spec path, the spec's slug by
-   `/ship` step 2's rule; with goal text, its first five words, lowercased,
+   `/ship --full` step 2's rule; with goal text, its first five words, lowercased,
    ASCII letters and digits only, joined by `-`, at most 40 characters. If
    a run named `<name>` or `<name>-<n>` is live (a goal worktree or a
    branch-only run, step 10), stop with "a run of this goal is in progress:
@@ -129,15 +129,15 @@ rules apply, with the handoff of `goal/<name>` written by the
    repository root, so their records land in the goal worktree, not the
    main checkout.
    Always run `agent-kit:spec-gate` on it, even when the spec already has a
-   valid gate record: never reuse a record as `/ship` step 0's
+   valid gate record: never reuse a record as `/ship --full` step 0's
    `--verify-record` does, since invoking `/parallel` is not a spec
    approval. Do not write after-merge follow-up entries now:
-   `/ship` step 7 writes them in the release. Write and commit the spec and
+   `/ship --full` step 7 writes them in the release. Write and commit the spec and
    its gate record (`docs/superpowers/gates/`) in the goal worktree, never
    in the main checkout. A given spec or gate record missing from
    `origin/main` or differing from it is copied into the goal worktree and
    committed there; then remove its untracked copy from the main checkout
-   only if identical to the committed one, as `/ship` step 2 does. Then
+   only if identical to the committed one, as `/ship --full` step 2 does. Then
    always stop for the user's one-line approval of the gate's verdict and
    key decisions, asked in the reply's "Waiting on you" block like any
    other owner question: Facts are the verdict and key decisions; Options
@@ -150,8 +150,8 @@ rules apply, with the handoff of `goal/<name>` written by the
 5. **Plan.** Write the plan with `superpowers:writing-plans` to
    `docs/superpowers/plans/<today>-<name>.md`, then run
    `agent-kit:plan-gate`, both with the goal worktree as the repository
-   root. Handle `pass-with-decisions` as `/ship` step 3's
-   (3a) to (3e) in `${CLAUDE_PLUGIN_ROOT}/commands/ship.md`: approve the
+   root. Handle `pass-with-decisions` as `/ship --full` step 3's
+   (3a) to (3e) in `${CLAUDE_PLUGIN_ROOT}/references/ship-full.md`: approve the
    decisions yourself (ADR 0036); an irreversible one is a stop. There is
    no ledger yet, so (3d)'s `Ruling:` line goes in `RUN-LOG.md` Incidents
    as `- <time> Ruling: <record>, <n> decisions approved - rule proposed:
@@ -263,14 +263,14 @@ rules apply, with the handoff of `goal/<name>` written by the
       `<teammate>`, as in step 7 (in-process teammates do not survive a
       restart).
 
-    Apply a `checks:` answer as `/ship` step 8b does.
+    Apply a `checks:` answer as `/ship --full` step 8b does.
 11. **Release.** When every lane item is merged and `LANES.md`'s
     `## Expected red` is empty (`parallel-runs.md`, "Checks-first items"),
     shut down every teammate still running, run the full checks on the goal
     tip (after `docker info` when `Needs Docker: yes`, "Machine guards"),
     then run `/ship`
     steps 5 to 11: from
-    `${CLAUDE_PLUGIN_ROOT}/commands/ship.md` its Stop rules, Git lock retry,
+    `${CLAUDE_PLUGIN_ROOT}/references/ship-full.md` its Stop rules, Git lock retry,
     Frozen check and steps 5 to 7, and from
     `${CLAUDE_PLUGIN_ROOT}/references/ship-finish.md` steps 8 to 11, with
     the goal worktree as the feature worktree. There:
@@ -296,7 +296,7 @@ rules apply, with the handoff of `goal/<name>` written by the
       and removes `<repo-root>/.claude/agents/lane-worker.md` only when no
       other run remains: no goal worktree other than this run's and no
       branch-only run (step 10).
-12. **Report.** Start the final message with `/ship` step 12's status line,
+12. **Report.** Start the final message with `/ship --full` step 12's status line,
     then the results table: items merged, owner replies, owner active
     minutes and cost from
     `python "${CLAUDE_PLUGIN_ROOT}/scripts/token-report.py" --parallel --from <start> --to <merged>`,
@@ -305,4 +305,4 @@ rules apply, with the handoff of `goal/<name>` written by the
     and
     the incidents with the rule proposed for each; name the window in the
     results line. Then the rest of
-    `/ship` step 12's report.
+    `/ship --full` step 12's report.

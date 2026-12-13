@@ -101,7 +101,12 @@ EXEMPT_PHRASES = {
     "tests/test_vibe_plugin.py": '"conventions/README.md"',
 }
 SKIP_PREFIXES = ("docs/superpowers/", "docs/audit/", "vendor/")
-SKIP_FILES = {"tests/test_publish.py", "plugin/rules.md"}
+SKIP_FILES = {
+    "tests/test_publish.py",
+    "plugin/rules.md",
+    # A measured variant of plugin/rules.md, kept verbatim for the bench.
+    "bench/harness/variants/rules-lite.md",
+}
 
 
 def skipped(rel: str) -> bool:

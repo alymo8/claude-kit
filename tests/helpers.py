@@ -20,10 +20,11 @@ CONVENTIONS = PLUGIN / "conventions"
 REFERENCE_RE = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/references/([\w.-]+\.md)")
 
 
-def command_text(name: str) -> str:
+def command_text(name: str, folder: str = "commands") -> str:
     """A command's text with each reference file it points to inlined after the
-    paragraph that points to it, so tests read the steps in run order."""
-    text = (PLUGIN / "commands" / f"{name}.md").read_text(encoding="utf-8")
+    paragraph that points to it, so tests read the steps in run order.
+    folder="references" reads a reference file the same way (the full /ship)."""
+    text = (PLUGIN / folder / f"{name}.md").read_text(encoding="utf-8")
     parts = []
     for para in text.split("\n\n"):
         parts.append(para)

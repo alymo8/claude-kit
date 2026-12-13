@@ -1,0 +1,516 @@
+=== task.json ===
+{"id": "t9-calc", "size": "hard", "kind": "feature",
+ "spec": "docs/superpowers/specs/2026-12-10-calc-evaluator-design.md",
+ "intent": "The user wants the expression evaluator exactly as specified, including error positions. If asked: follow the spec; no eval(), no new dependencies."}
+=== repo/CLAUDE.md ===
+# calc
+
+A small, safe arithmetic language for user-entered formulas.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only. Never use `eval`/`exec`.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/calc/__init__.py ===
+=== repo/calc/errors.py ===
+class CalcError(Exception):
+    """A syntax or evaluation error at a 0-based position."""
+
+    def __init__(self, message, pos):
+        self.message = message
+        self.pos = pos
+        self.line = None
+        super().__init__(f"{message} at {pos}")
+=== repo/tests/test_errors.py ===
+from calc.errors import CalcError
+
+
+def test_message_has_pos():
+    e = CalcError("boom", 4)
+    assert str(e) == "boom at 4" and e.pos == 4 and e.line is None
+=== repo/docs/superpowers/specs/2026-12-10-calc-evaluator-design.md ===
+# calc: expression evaluator and tiny statement runner
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Users type formulas into a pricing tool. Today they are run with `eval`,
+which is unsafe and gives useless errors. `calc` replaces it with a small
+language whose errors point at the exact character that is wrong.
+
+## Scope
+
+- `calc/evaluator.py` (new): `evaluate(expr, env=None)` and
+  `run(program, env=None)`.
+- `calc/__init__.py`: export `evaluate`, `run`, `CalcError`.
+- `tests/test_evaluator.py` (new): tests for each rule below.
+
+**Out:**
+- Strings, booleans as literals, user-defined functions, `and`/`or`.
+- `eval`, `exec`, `ast.literal_eval` or any other use of Python's parser.
+
+## Design
+
+### Tokens
+
+- Spaces and tabs are ignored.
+- A number starts with a digit: digits, then optionally `.` and one or more
+  digits, then optionally an exponent `e` or `E`, an optional sign and one
+  or more digits. A number with neither `.` nor an exponent is an `int`;
+  otherwise it is a `float`. An `e` not followed by a valid exponent is not
+  part of the number (so `3e` is the number `3` then the name `e`).
+- A name is a letter or `_` followed by letters, digits or `_`.
+- Operators and punctuation: `** // <= >= == != < > + - * / % = ( ) ,`
+  (longest match first).
+- Any other character raises `CalcError("unexpected character 'X'", pos)`.
+
+### Grammar, lowest precedence first
+
+1. Comparison: `< <= > >= == !=`, **non-associative**: at most one per
+   expression level; `1 < 2 < 3` is an error at the second operator. The
+   result is `True` or `False`.
+2. `+` and `-`, left-associative.
+3. `*`, `/`, `//`, `%`, left-associative.
+4. Unary `-` and `+` (may repeat: `--2` is `2`).
+5. `**`, right-associative. Its left operand is a primary, its right
+   operand is a unary expression: `-2 ** 2` is `-4`, `2 ** -1` is `0.5`,
+   `2 ** 3 ** 2` is `512`.
+6. Primary: a number, a name, a call `name(arg, ...)` (arguments are full
+   expressions, comparisons included), or `( expression )`.
+
+The whole input is parsed before anything is evaluated, so a syntax error
+anywhere wins over an evaluation error (`1/0 +` reports the missing
+operand, not the division).
+
+### Evaluation
+
+- `/` always returns a `float`. `//` and `%` follow Python's floor
+  semantics (`-7 // 2` is `-4`, `-7 % 3` is `2`).
+- Division, floor division or modulo by zero, and `0` raised to a negative
+  power, raise `CalcError("division by zero", pos)` at the operator.
+- A negative number raised to a non-integer `float` power raises
+  `CalcError("complex result", pos)` at the `**`.
+- Names are looked up in `env` (a dict); a missing one raises
+  `CalcError("unknown name 'x'", pos)` at the name.
+- Functions live in their own namespace, so `env` never shadows them:
+  `abs(x)` (1 argument), `min(...)` and `max(...)` (1 or more), `round(x)`
+  or `round(x, n)` (Python's `round`, half to even). An unknown function
+  raises `CalcError("unknown function 'f'", pos)` and a wrong argument count
+  raises `CalcError("wrong number of arguments to f", pos)`, both at the
+  function name, before any argument is evaluated.
+
+### Errors
+
+`pos` is the 0-based index of the offending character or token in the
+input. Syntax errors: `CalcError("unexpected token 'X'", pos)` for a token
+that cannot appear there (`X` is the token's text), and
+`CalcError("unexpected end of input", len(input))` when the input ends
+early (the empty string included).
+
+### `evaluate(expr, env=None)`
+
+Evaluates one expression and returns its value. It never changes `env`; an
+`=` anywhere is an unexpected token.
+
+### `run(program, env=None)`
+
+- Statements are separated by newlines or `;`. Blank statements are
+  skipped. `env` defaults to a new dict and is updated in place.
+- A statement `name = expression` (one `=` right after a leading name)
+  assigns, and its value is the assigned value. Any other statement is an
+  expression.
+- Returns the value of the last statement, or `None` if there is none.
+- On error, the raised `CalcError` has `line` set to the 1-based line
+  number, and `pos` is the index within that line (not within the
+  statement).
+
+## Decisions
+
+- Hand-written recursive descent parser producing a tree, then evaluation.
+- Standard library only.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each rule in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Every error carries the documented message and position | test | `python -m pytest -q tests/test_evaluator.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+import pytest
+
+from calc import CalcError, evaluate, run
+
+
+def err(fn, *a):
+    with pytest.raises(CalcError) as e:
+        fn(*a)
+    return e.value
+
+
+def test_precedence():
+    assert evaluate("1 + 2 * 3") == 7
+    assert evaluate("(1+2)*3") == 9
+    assert evaluate("10 - 4 - 3") == 3
+    assert evaluate("--2") == 2
+
+
+def test_power():
+    assert evaluate("2 ** 3 ** 2") == 512
+    assert evaluate("-2 ** 2") == -4
+    assert evaluate("2 ** -1") == 0.5
+
+
+def test_division_types():
+    r = evaluate("8 / 4")
+    assert r == 2.0 and isinstance(r, float)
+    assert evaluate("7 / 2") == 3.5
+    r = evaluate("7 // 2")
+    assert r == 3 and isinstance(r, int)
+    assert evaluate("-7 // 2") == -4
+    assert evaluate("-7 % 3") == 2
+
+
+def test_numbers():
+    assert evaluate("1.5e2") == 150.0
+    assert evaluate("2E-1") == 0.2
+    assert isinstance(evaluate("12"), int)
+    e = err(evaluate, "3e")
+    assert e.pos == 1 and "unexpected token" in e.message
+
+
+def test_comparisons():
+    assert evaluate("1 + 1 == 2") is True
+    assert evaluate("3 < 2") is False
+    assert evaluate("2 >= 2") is True
+    e = err(evaluate, "1 < 2 < 3")
+    assert e.pos == 6
+
+
+def test_variables():
+    assert evaluate("x * y", {"x": 3, "y": 4}) == 12
+    e = err(evaluate, "1 + foo")
+    assert e.pos == 4 and e.message == "unknown name 'foo'"
+
+
+def test_functions():
+    assert evaluate("max(1, 5, 3)") == 5
+    assert evaluate("min(4)") == 4
+    assert evaluate("abs(-3)") == 3
+    assert evaluate("round(2.5)") == 2
+    assert evaluate("round(3.14159, 2)") == 3.14
+    assert evaluate("max(1, min(5, 2))") == 2
+    assert evaluate("max(1 < 2, 0)") is True
+
+
+def test_functions_not_shadowed():
+    assert evaluate("abs(abs)", {"abs": -2}) == 2
+
+
+def test_arity_and_unknown_function():
+    assert err(evaluate, "round()").pos == 0
+    e = err(evaluate, "1 + abs(1, 2)")
+    assert e.pos == 4 and e.message == "wrong number of arguments to abs"
+    e = err(evaluate, "sqrt(4)")
+    assert e.pos == 0 and e.message == "unknown function 'sqrt'"
+    # arity checked before arguments are evaluated
+    assert err(evaluate, "abs(1/0, 2)").message.startswith("wrong number")
+
+
+def test_division_by_zero():
+    e = err(evaluate, "1 + 4 / (2 - 2)")
+    assert e.pos == 6 and e.message == "division by zero"
+    assert err(evaluate, "5 % 0").pos == 2
+    assert err(evaluate, "5 // 0").pos == 2
+    e = err(evaluate, "0 ** -1")
+    assert e.pos == 2 and e.message == "division by zero"
+    assert str(err(evaluate, "5 % 0")) == "division by zero at 2"
+
+
+def test_complex_result():
+    e = err(evaluate, "(-8) ** 0.5")
+    assert e.pos == 5 and e.message == "complex result"
+    assert evaluate("(-8) ** 2.0") == 64.0
+
+
+def test_syntax_wins_over_evaluation():
+    e = err(evaluate, "1/0 +")
+    assert e.message == "unexpected end of input" and e.pos == 5
+
+
+def test_syntax_errors():
+    e = err(evaluate, "2 $ 3")
+    assert e.pos == 2 and e.message == "unexpected character '$'"
+    e = err(evaluate, "(1 + 2")
+    assert e.pos == 6 and e.message == "unexpected end of input"
+    e = err(evaluate, "1 + )")
+    assert e.pos == 4 and e.message == "unexpected token ')'"
+    e = err(evaluate, "")
+    assert e.pos == 0 and e.message == "unexpected end of input"
+    e = err(evaluate, "x = 1")
+    assert e.pos == 2 and e.message == "unexpected token '='"
+    assert err(evaluate, "1 2").pos == 2
+
+
+def test_evaluate_does_not_touch_env():
+    env = {"a": 1}
+    evaluate("a + 1", env)
+    assert env == {"a": 1}
+
+
+def test_run_statements():
+    assert run("x = 2\ny = x * 3; y + 1") == 7
+    env = {}
+    assert run("a = 5", env) == 5
+    assert env == {"a": 5}
+    assert run("x = 1\nx == 1") is True
+    assert run("\n ; \n") is None
+
+
+def test_run_error_line_and_pos():
+    e = err(run, "a = 1\nb = a + ; c = 2")
+    assert e.line == 2 and e.pos == 8 and e.message == "unexpected end of input"
+    e = err(run, "x=1; y = q")
+    assert e.line == 1 and e.pos == 9 and e.message == "unknown name 'q'"
+=== reference/calc/__init__.py ===
+from .errors import CalcError
+from .evaluator import evaluate, run
+
+__all__ = ["CalcError", "evaluate", "run"]
+=== reference/calc/evaluator.py ===
+from .errors import CalcError
+
+OPS = ["**", "//", "<=", ">=", "==", "!=", "<", ">", "+", "-", "*", "/", "%", "=", "(", ")", ","]
+CMP = {"<", "<=", ">", ">=", "==", "!="}
+
+
+def tokenize(text, base=0):
+    toks = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t":
+            i += 1
+            continue
+        if "0" <= c <= "9":
+            j = i
+            while j < n and "0" <= text[j] <= "9":
+                j += 1
+            isf = False
+            if j + 1 < n and text[j] == "." and "0" <= text[j + 1] <= "9":
+                j += 1
+                while j < n and "0" <= text[j] <= "9":
+                    j += 1
+                isf = True
+            if j < n and text[j] in "eE":
+                k = j + 1
+                if k < n and text[k] in "+-":
+                    k += 1
+                if k < n and "0" <= text[k] <= "9":
+                    while k < n and "0" <= text[k] <= "9":
+                        k += 1
+                    j = k
+                    isf = True
+            s = text[i:j]
+            toks.append(("NUM", float(s) if isf else int(s), base + i, s))
+            i = j
+            continue
+        if c.isalpha() or c == "_":
+            j = i
+            while j < n and (text[j].isalnum() or text[j] == "_"):
+                j += 1
+            toks.append(("NAME", text[i:j], base + i, text[i:j]))
+            i = j
+            continue
+        for op in OPS:
+            if text.startswith(op, i):
+                toks.append(("OP", op, base + i, op))
+                i += len(op)
+                break
+        else:
+            raise CalcError(f"unexpected character {c!r}", base + i)
+    toks.append(("EOF", None, base + n, ""))
+    return toks
+
+
+class Parser:
+    def __init__(self, toks, i=0):
+        self.t = toks
+        self.i = i
+
+    def peek(self):
+        return self.t[self.i]
+
+    def next(self):
+        tok = self.t[self.i]
+        self.i += 1
+        return tok
+
+    def is_op(self, *vals):
+        tok = self.peek()
+        return tok[0] == "OP" and tok[1] in vals
+
+    def error(self, tok):
+        if tok[0] == "EOF":
+            raise CalcError("unexpected end of input", tok[2])
+        raise CalcError(f"unexpected token {tok[3]!r}", tok[2])
+
+    def expect(self, val):
+        tok = self.next()
+        if tok[0] != "OP" or tok[1] != val:
+            self.error(tok)
+
+    def parse_all(self):
+        node = self.comparison()
+        if self.peek()[0] != "EOF":
+            self.error(self.peek())
+        return node
+
+    def comparison(self):
+        left = self.additive()
+        if self.is_op(*CMP):
+            tok = self.next()
+            node = ("bin", tok[1], left, self.additive(), tok[2])
+            if self.is_op(*CMP):
+                self.error(self.peek())
+            return node
+        return left
+
+    def additive(self):
+        node = self.term()
+        while self.is_op("+", "-"):
+            tok = self.next()
+            node = ("bin", tok[1], node, self.term(), tok[2])
+        return node
+
+    def term(self):
+        node = self.unary()
+        while self.is_op("*", "/", "//", "%"):
+            tok = self.next()
+            node = ("bin", tok[1], node, self.unary(), tok[2])
+        return node
+
+    def unary(self):
+        if self.is_op("+", "-"):
+            tok = self.next()
+            return ("neg" if tok[1] == "-" else "pos", self.unary())
+        return self.power()
+
+    def power(self):
+        base = self.primary()
+        if self.is_op("**"):
+            tok = self.next()
+            return ("bin", "**", base, self.unary(), tok[2])
+        return base
+
+    def primary(self):
+        tok = self.next()
+        if tok[0] == "NUM":
+            return ("num", tok[1])
+        if tok[0] == "NAME":
+            if self.is_op("("):
+                self.next()
+                args = []
+                if not self.is_op(")"):
+                    args.append(self.comparison())
+                    while self.is_op(","):
+                        self.next()
+                        args.append(self.comparison())
+                self.expect(")")
+                return ("call", tok[1], args, tok[2])
+            return ("var", tok[1], tok[2])
+        if tok[0] == "OP" and tok[1] == "(":
+            node = self.comparison()
+            self.expect(")")
+            return node
+        self.error(tok)
+
+
+FUNCS = {
+    "abs": (1, 1, abs),
+    "min": (1, None, lambda *v: min(v)),
+    "max": (1, None, lambda *v: max(v)),
+    "round": (1, 2, round),
+}
+
+
+def ev(node, env):
+    k = node[0]
+    if k == "num":
+        return node[1]
+    if k == "var":
+        if node[1] not in env:
+            raise CalcError(f"unknown name {node[1]!r}", node[2])
+        return env[node[1]]
+    if k == "neg":
+        return -ev(node[1], env)
+    if k == "pos":
+        return +ev(node[1], env)
+    if k == "call":
+        name, args, pos = node[1], node[2], node[3]
+        if name not in FUNCS:
+            raise CalcError(f"unknown function {name!r}", pos)
+        lo, hi, f = FUNCS[name]
+        if len(args) < lo or (hi is not None and len(args) > hi):
+            raise CalcError(f"wrong number of arguments to {name}", pos)
+        return f(*[ev(a, env) for a in args])
+    _, op, left, right, pos = node
+    a = ev(left, env)
+    b = ev(right, env)
+    if op in ("/", "//", "%") and b == 0:
+        raise CalcError("division by zero", pos)
+    if op == "**":
+        if a == 0 and b < 0:
+            raise CalcError("division by zero", pos)
+        if a < 0 and isinstance(b, float) and not b.is_integer():
+            raise CalcError("complex result", pos)
+        return a**b
+    return {
+        "+": lambda: a + b,
+        "-": lambda: a - b,
+        "*": lambda: a * b,
+        "/": lambda: a / b,
+        "//": lambda: a // b,
+        "%": lambda: a % b,
+        "<": lambda: a < b,
+        "<=": lambda: a <= b,
+        ">": lambda: a > b,
+        ">=": lambda: a >= b,
+        "==": lambda: a == b,
+        "!=": lambda: a != b,
+    }[op]()
+
+
+def evaluate(expr, env=None):
+    env = {} if env is None else env
+    return ev(Parser(tokenize(expr)).parse_all(), env)
+
+
+def _statement(text, base, env):
+    toks = tokenize(text, base)
+    if len(toks) > 2 and toks[0][0] == "NAME" and toks[1][0] == "OP" and toks[1][1] == "=":
+        value = ev(Parser(toks, 2).parse_all(), env)
+        env[toks[0][1]] = value
+        return value
+    return ev(Parser(toks).parse_all(), env)
+
+
+def run(program, env=None):
+    env = {} if env is None else env
+    result = None
+    for lineno, line in enumerate(program.split("\n"), 1):
+        start = 0
+        for part in line.split(";"):
+            off = start
+            start += len(part) + 1
+            if not part.strip():
+                continue
+            try:
+                result = _statement(part, off, env)
+            except CalcError as e:
+                e.line = lineno
+                raise
+    return result

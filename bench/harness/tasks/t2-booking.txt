@@ -1,0 +1,292 @@
+=== task.json ===
+{"id": "t2-booking", "size": "small", "kind": "fix",
+ "spec": "docs/superpowers/specs/2026-12-10-booking-overlap-design.md",
+ "intent": "The user wants the booking overlap bugs fixed exactly as the spec says. If asked: half-open intervals, touching bookings do not overlap, follow the spec, no new dependencies."}
+=== repo/CLAUDE.md ===
+# rooms
+
+Meeting-room booking helpers.
+
+- Tests: `python -m pytest -q`
+- No linter. Standard library only.
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/rooms/__init__.py ===
+=== repo/rooms/booking.py ===
+from dataclasses import dataclass
+from datetime import datetime
+
+
+class Conflict(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Booking:
+    room: str
+    start: datetime
+    end: datetime
+    who: str = ""
+
+
+def overlaps(a, b):
+    return a.start <= b.end and b.start <= a.end and a.start >= b.start
+
+
+class BookingBook:
+    def __init__(self):
+        self._items = []
+
+    def add(self, booking):
+        for other in self._items:
+            if overlaps(booking, other):
+                raise Conflict(f"{booking.room} taken by {other.who}")
+        self._items.append(booking)
+        return booking
+
+    def for_room(self, room):
+        return [b for b in self._items if b.room == room]
+=== repo/tests/test_booking.py ===
+from datetime import datetime
+
+import pytest
+
+from rooms.booking import Booking, BookingBook, Conflict
+
+
+def dt(h, m=0):
+    return datetime(2026, 1, 5, h, m)
+
+
+def test_add_and_list():
+    book = BookingBook()
+    book.add(Booking("A", dt(9), dt(10), "ann"))
+    assert len(book.for_room("A")) == 1
+
+
+def test_same_slot_conflicts():
+    book = BookingBook()
+    book.add(Booking("A", dt(9), dt(10), "ann"))
+    with pytest.raises(Conflict):
+        book.add(Booking("A", dt(9), dt(10), "bob"))
+=== repo/docs/superpowers/specs/2026-12-10-booking-overlap-design.md ===
+# Fix booking overlap rules and add free slots
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+`BookingBook` accepts double bookings and rejects valid ones. `overlaps`
+treats back-to-back meetings as clashing, misses a booking that contains
+another, and compares bookings of different rooms. People also want to see
+the free time in a room.
+
+## Scope
+
+- `rooms/booking.py`: fix `overlaps`, validate bookings in `BookingBook.add`,
+  add `BookingBook.free_slots` and `BookingBook.cancel`.
+- `tests/test_booking.py`: tests for each rule below.
+
+**Out:**
+- Recurring bookings, time zones (all datetimes are naive and comparable).
+- Persistence.
+
+## Design
+
+- A booking covers the half-open interval `[start, end)`. Two bookings
+  overlap when they are for the same room and
+  `a.start < b.end and b.start < a.end`. Back-to-back bookings (one ends when
+  the other starts) do not overlap. Bookings of different rooms never
+  overlap. `overlaps(a, b)` is symmetric.
+- `BookingBook.add(booking)` raises `ValueError` when `end <= start`, raises
+  `Conflict` (message names the room and the other booking's `who`) when it
+  overlaps an existing booking, and otherwise stores and returns it.
+- `BookingBook.for_room(room)` returns that room's bookings sorted by start.
+- `BookingBook.cancel(booking)` removes a stored booking equal to it and
+  returns `True`, or returns `False` when there is none.
+- `BookingBook.free_slots(room, day_start, day_end)` returns a list of
+  `(start, end)` tuples: the maximal gaps inside `[day_start, day_end)` not
+  covered by that room's bookings, in time order, with no zero-length gaps.
+  Bookings that extend past the window are clipped to it. `day_end <=
+  day_start` raises `ValueError`.
+
+## Decisions
+
+- Keep `Booking` a frozen dataclass; equality is field equality.
+- Standard library only.
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each rule in Design has a test and the suite passes | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Existing tests still pass unchanged | test | `python -m pytest -q tests/test_booking.py` | exit 0 | before merge |
+=== hidden/test_hidden.py ===
+from datetime import datetime
+
+import pytest
+
+from rooms.booking import Booking, BookingBook, Conflict, overlaps
+
+
+def dt(h, m=0):
+    return datetime(2026, 1, 5, h, m)
+
+
+def B(room, s, e, who=""):
+    return Booking(room, s, e, who)
+
+
+def test_back_to_back_ok():
+    book = BookingBook()
+    book.add(B("A", dt(9), dt(10)))
+    book.add(B("A", dt(10), dt(11)))
+    book.add(B("A", dt(8), dt(9)))
+    assert len(book.for_room("A")) == 3
+
+
+def test_containment_conflicts():
+    book = BookingBook()
+    book.add(B("A", dt(10), dt(11), "ann"))
+    with pytest.raises(Conflict):
+        book.add(B("A", dt(9), dt(12), "bob"))
+
+
+def test_partial_overlap_conflicts():
+    book = BookingBook()
+    book.add(B("A", dt(10), dt(11), "ann"))
+    with pytest.raises(Conflict) as e:
+        book.add(B("A", dt(10, 30), dt(11, 30), "bob"))
+    assert "A" in str(e.value) and "ann" in str(e.value)
+
+
+def test_other_room_ok():
+    book = BookingBook()
+    book.add(B("A", dt(10), dt(11)))
+    book.add(B("B", dt(10), dt(11)))
+
+
+def test_overlaps_symmetric():
+    a, b = B("A", dt(9), dt(12)), B("A", dt(10), dt(11))
+    assert overlaps(a, b) and overlaps(b, a)
+    c = B("A", dt(12), dt(13))
+    assert not overlaps(a, c) and not overlaps(c, a)
+    assert not overlaps(a, B("B", dt(9), dt(12)))
+
+
+def test_invalid_interval():
+    book = BookingBook()
+    with pytest.raises(ValueError):
+        book.add(B("A", dt(10), dt(10)))
+    with pytest.raises(ValueError):
+        book.add(B("A", dt(11), dt(10)))
+
+
+def test_for_room_sorted():
+    book = BookingBook()
+    book.add(B("A", dt(14), dt(15)))
+    book.add(B("A", dt(9), dt(10)))
+    assert [b.start for b in book.for_room("A")] == [dt(9), dt(14)]
+
+
+def test_cancel():
+    book = BookingBook()
+    b = book.add(B("A", dt(9), dt(10), "ann"))
+    assert book.cancel(b) is True
+    assert book.cancel(b) is False
+    book.add(B("A", dt(9), dt(10), "bob"))
+
+
+def test_free_slots():
+    book = BookingBook()
+    book.add(B("A", dt(9), dt(10)))
+    book.add(B("A", dt(10), dt(11)))
+    book.add(B("A", dt(13), dt(14)))
+    book.add(B("B", dt(11), dt(13)))
+    assert book.free_slots("A", dt(8), dt(17)) == [
+        (dt(8), dt(9)),
+        (dt(11), dt(13)),
+        (dt(14), dt(17)),
+    ]
+
+
+def test_free_slots_clipped_and_empty():
+    book = BookingBook()
+    book.add(B("A", dt(7), dt(9)))
+    book.add(B("A", dt(16), dt(19)))
+    assert book.free_slots("A", dt(8), dt(17)) == [(dt(9), dt(16))]
+    assert book.free_slots("Z", dt(8), dt(9)) == [(dt(8), dt(9))]
+    book.add(B("C", dt(8), dt(17)))
+    assert book.free_slots("C", dt(8), dt(17)) == []
+
+
+def test_free_slots_bad_window():
+    with pytest.raises(ValueError):
+        BookingBook().free_slots("A", dt(10), dt(10))
+
+
+def test_same_slot_conflicts():
+    book = BookingBook()
+    book.add(B("A", dt(9), dt(10), "ann"))
+    with pytest.raises(Conflict):
+        book.add(B("A", dt(9), dt(10), "bob"))
+=== reference/rooms/booking.py ===
+from dataclasses import dataclass
+from datetime import datetime
+
+
+class Conflict(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Booking:
+    room: str
+    start: datetime
+    end: datetime
+    who: str = ""
+
+
+def overlaps(a, b):
+    return a.room == b.room and a.start < b.end and b.start < a.end
+
+
+class BookingBook:
+    def __init__(self):
+        self._items = []
+
+    def add(self, booking):
+        if booking.end <= booking.start:
+            raise ValueError("end must be after start")
+        for other in self._items:
+            if overlaps(booking, other):
+                raise Conflict(f"{booking.room} taken by {other.who}")
+        self._items.append(booking)
+        return booking
+
+    def for_room(self, room):
+        return sorted((b for b in self._items if b.room == room), key=lambda b: b.start)
+
+    def cancel(self, booking):
+        if booking in self._items:
+            self._items.remove(booking)
+            return True
+        return False
+
+    def free_slots(self, room, day_start, day_end):
+        if day_end <= day_start:
+            raise ValueError("bad window")
+        out, cur = [], day_start
+        for b in self.for_room(room):
+            s, e = max(b.start, day_start), min(b.end, day_end)
+            if e <= s:
+                continue
+            if s > cur:
+                out.append((cur, s))
+            cur = max(cur, e)
+        if cur < day_end:
+            out.append((cur, day_end))
+        return out

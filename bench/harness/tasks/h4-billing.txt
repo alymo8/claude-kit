@@ -1,0 +1,415 @@
+=== task.json ===
+{"id": "h4-billing", "size": "hard", "kind": "bughunt",
+ "spec": "docs/superpowers/specs/2026-12-10-invoice-bugs-design.md",
+ "intent": "The owner wants the three reported invoice bugs fixed at their root cause so that no similar case is wrong, following docs/billing-rules.md. If asked: fix the cause, not the reported example; no new dependencies."}
+=== hidden/test_hidden.py ===
+import datetime as dt
+
+import pytest
+
+from billing.invoice import build_invoice
+from billing.models import Customer, Plan, Subscription, UsageEvent
+from billing.periods import month_of
+from billing.proration import active_days, subscription_charge
+from billing.usage import usage_charge
+
+UTC = dt.timezone.utc
+D = dt.date
+
+
+def at(*a):
+    return dt.datetime(*a, tzinfo=UTC)
+
+
+# R1 month in the customer's time zone
+def test_R1_report_berlin():
+    assert month_of(at(2026, 1, 31, 23, 30), "Europe/Berlin") == (2026, 2)
+
+
+@pytest.mark.parametrize("when,tz,expected", [
+    (at(2026, 3, 1, 5, 0), "America/Los_Angeles", (2026, 2)),
+    (at(2026, 4, 30, 15, 30), "Asia/Tokyo", (2026, 5)),
+    (at(2026, 4, 30, 14, 59), "Asia/Tokyo", (2026, 4)),
+    (at(2026, 12, 31, 23, 59), "Pacific/Auckland", (2027, 1)),
+    (at(2026, 1, 1, 0, 30), "America/New_York", (2025, 12)),
+    (at(2026, 10, 31, 23, 30), "Europe/Berlin", (2026, 11)),
+    (at(2026, 3, 31, 22, 30), "Europe/Berlin", (2026, 4)),
+    (at(2026, 3, 31, 21, 30), "Europe/Berlin", (2026, 3)),
+    (at(2026, 6, 30, 23, 0), "UTC", (2026, 6)),
+])
+def test_R1_month_of_any_zone(when, tz, expected):
+    assert month_of(when, tz) == expected
+
+
+def test_R1_invoice_uses_local_month():
+    plan = Plan("api", 0, "1")
+    c = Customer("c", "America/Los_Angeles")
+    sub = Subscription("c", plan, D(2026, 1, 1))
+    ev = [UsageEvent("c", at(2026, 3, 1, 5, 0), 7), UsageEvent("c", at(2026, 3, 1, 9, 0), 2)]
+    assert build_invoice(c, sub, ev, 2026, 2).lines[-1] == ("api usage: 7 units", 7)
+    assert build_invoice(c, sub, ev, 2026, 3).lines[-1] == ("api usage: 2 units", 2)
+
+
+# R2 proration counts start and end days
+PRO = Plan("pro", 3000)
+
+
+def test_R2_report_april():
+    sub = Subscription("c", PRO, D(2026, 4, 16))
+    assert active_days(sub, 2026, 4) == 15 and subscription_charge(sub, 2026, 4) == 1500
+
+
+@pytest.mark.parametrize("start,end,year,month,days", [
+    (D(2026, 4, 1), None, 2026, 4, 30),
+    (D(2026, 1, 1), D(2026, 4, 10), 2026, 4, 10),
+    (D(2026, 4, 10), D(2026, 4, 10), 2026, 4, 1),
+    (D(2026, 4, 10), D(2026, 4, 20), 2026, 4, 11),
+    (D(2026, 4, 30), None, 2026, 4, 1),
+    (D(2028, 2, 1), None, 2028, 2, 29),
+    (D(2028, 2, 15), None, 2028, 2, 15),
+    (D(2026, 1, 1), D(2026, 3, 31), 2026, 4, 0),
+    (D(2026, 5, 1), None, 2026, 4, 0),
+    (D(2026, 1, 1), D(2026, 4, 30), 2026, 4, 30),
+])
+def test_R2_active_days(start, end, year, month, days):
+    assert active_days(Subscription("c", PRO, start, end), year, month) == days
+
+
+def test_R2_end_day_charged():
+    sub = Subscription("c", PRO, D(2026, 1, 1), D(2026, 4, 15))
+    assert subscription_charge(sub, 2026, 4) == 1500
+
+
+def test_R2_single_day():
+    sub = Subscription("c", Plan("x", 3100), D(2026, 1, 31), D(2026, 1, 31))
+    assert subscription_charge(sub, 2026, 1) == 100
+
+
+# R3 rounding: exact decimals, half up, once per line
+def test_R3_report_usage():
+    plan = Plan("api", 0, "2.5")
+    c = Customer("c")
+    ev = [UsageEvent("c", at(2026, 5, d, 12), 1) for d in (1, 2, 3)]
+    assert usage_charge(ev, plan, c, 2026, 5) == (3, 8)
+
+
+@pytest.mark.parametrize("units_list,price,cents", [
+    ([1, 1, 1, 1, 1], "0.1", 1),
+    ([1], "0.5", 1),
+    ([3], "0.5", 2),
+    ([1, 2], "0.5", 2),
+    ([10] * 7, "0.15", 11),
+    ([1] * 3, "0.35", 1),
+    ([7], "2.5", 18),
+])
+def test_R3_usage_rounding(units_list, price, cents):
+    c = Customer("c")
+    ev = [UsageEvent("c", at(2026, 5, 1 + i, 12), u) for i, u in enumerate(units_list)]
+    assert usage_charge(ev, Plan("api", 0, price), c, 2026, 5)[1] == cents
+
+
+@pytest.mark.parametrize("monthly,start,end,cents", [
+    (997, D(2026, 4, 16), None, 499),
+    (995, D(2026, 4, 16), None, 498),
+    (1000, D(2026, 3, 31), None, 32),
+    (999, D(2026, 4, 1), D(2026, 4, 15), 500),
+    (101, D(2026, 6, 16), None, 51),
+])
+def test_R3_proration_rounding(monthly, start, end, cents):
+    sub = Subscription("c", Plan("p", monthly), start, end)
+    assert subscription_charge(sub, start.year, start.month) == cents
+
+
+def test_R3_large_amounts_exact():
+    sub = Subscription("c", Plan("p", 123456789), D(2026, 4, 16))
+    assert subscription_charge(sub, 2026, 4) == 61728395
+
+
+# R4 whole invoice
+def test_R4_invoice_all_rules():
+    plan = Plan("pro", 3000, "2.5")
+    c = Customer("c", "Europe/Berlin")
+    sub = Subscription("c", plan, D(2026, 4, 16))
+    ev = [UsageEvent("c", at(2026, 3, 31, 22, 30), 1),
+          UsageEvent("c", at(2026, 4, 30, 21, 59), 1),
+          UsageEvent("c", at(2026, 4, 30, 22, 0), 1),
+          UsageEvent("c", at(2026, 4, 12, 9, 0), 1)]
+    inv = build_invoice(c, sub, ev, 2026, 4)
+    assert inv.lines == [("pro subscription", 1500), ("pro usage: 3 units", 8)]
+    assert inv.total_cents == 1508
+=== reference/billing/periods.py ===
+import calendar
+import datetime
+from zoneinfo import ZoneInfo
+
+
+def month_of(at, tz):
+    """(year, month) an event at aware datetime `at` belongs to for a customer in `tz`."""
+    local = at.astimezone(ZoneInfo(tz))
+    return local.year, local.month
+
+
+def month_bounds(year, month):
+    """First and last date of a month."""
+    last = calendar.monthrange(year, month)[1]
+    return datetime.date(year, month, 1), datetime.date(year, month, last)
+
+
+def days_in_month(year, month):
+    return calendar.monthrange(year, month)[1]
+=== reference/billing/proration.py ===
+from decimal import Decimal
+
+from .money import to_cents
+from .periods import days_in_month, month_bounds
+
+
+def active_days(sub, year, month):
+    first, last = month_bounds(year, month)
+    start = max(sub.start, first)
+    end = min(sub.end or last, last)
+    if end < start:
+        return 0
+    return (end - start).days + 1
+
+
+def subscription_charge(sub, year, month):
+    days = active_days(sub, year, month)
+    return to_cents(Decimal(sub.plan.monthly_cents) * days / days_in_month(year, month))
+=== reference/billing/usage.py ===
+from decimal import Decimal
+
+from .money import to_cents
+from .periods import month_of
+
+
+def usage_charge(events, plan, customer, year, month):
+    """(units, cents) for the customer's events in the month."""
+    units = 0
+    for e in events:
+        if e.customer_id != customer.id or month_of(e.at, customer.tz) != (year, month):
+            continue
+        units += e.units
+    return units, to_cents(units * Decimal(plan.unit_price_cents))
+=== repo/.gitignore ===
+__pycache__/
+.pytest_cache/
+=== repo/CLAUDE.md ===
+# billing
+
+Monthly invoices: subscriptions (prorated) plus metered usage.
+
+- Tests: `python -m pytest -q`. Standard library only (`zoneinfo` for time zones).
+- Billing rules: `docs/billing-rules.md`.
+=== repo/billing/__init__.py ===
+
+=== repo/billing/invoice.py ===
+from dataclasses import dataclass, field
+
+from .proration import active_days, subscription_charge
+from .usage import usage_charge
+
+
+@dataclass
+class Invoice:
+    customer_id: str
+    year: int
+    month: int
+    lines: list = field(default_factory=list)  # (description, cents)
+
+    @property
+    def total_cents(self):
+        return sum(c for _, c in self.lines)
+
+
+def build_invoice(customer, sub, events, year, month):
+    inv = Invoice(customer.id, year, month)
+    if active_days(sub, year, month):
+        inv.lines.append((f"{sub.plan.code} subscription", subscription_charge(sub, year, month)))
+    units, cents = usage_charge(events, sub.plan, customer, year, month)
+    if units:
+        inv.lines.append((f"{sub.plan.code} usage: {units} units", cents))
+    return inv
+=== repo/billing/models.py ===
+import datetime
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Customer:
+    id: str
+    tz: str = "UTC"
+
+
+@dataclass(frozen=True)
+class Plan:
+    code: str
+    monthly_cents: int
+    unit_price_cents: str = "0"
+
+
+@dataclass(frozen=True)
+class Subscription:
+    customer_id: str
+    plan: Plan
+    start: datetime.date
+    end: datetime.date = None  # last active day, inclusive; None = open
+
+
+@dataclass(frozen=True)
+class UsageEvent:
+    customer_id: str
+    at: datetime.datetime  # aware, UTC
+    units: int
+=== repo/billing/money.py ===
+from decimal import ROUND_HALF_UP, Decimal
+
+
+def to_cents(amount):
+    """Round a Decimal amount of cents half up to an int number of cents."""
+    return int(Decimal(amount).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+=== repo/billing/periods.py ===
+import calendar
+import datetime
+
+
+def month_of(at, tz):
+    """(year, month) an event at aware datetime `at` belongs to for a customer in `tz`."""
+    return at.year, at.month
+
+
+def month_bounds(year, month):
+    """First and last date of a month."""
+    last = calendar.monthrange(year, month)[1]
+    return datetime.date(year, month, 1), datetime.date(year, month, last)
+
+
+def days_in_month(year, month):
+    return calendar.monthrange(year, month)[1]
+=== repo/billing/proration.py ===
+from .periods import days_in_month, month_bounds
+
+
+def active_days(sub, year, month):
+    first, last = month_bounds(year, month)
+    start = max(sub.start, first)
+    end = min(sub.end or last, last)
+    if end < start:
+        return 0
+    return (end - start).days if sub.start > first or sub.end else days_in_month(year, month)
+
+
+def subscription_charge(sub, year, month):
+    days = active_days(sub, year, month)
+    return round(sub.plan.monthly_cents * days / days_in_month(year, month))
+=== repo/billing/usage.py ===
+from .periods import month_of
+
+
+def usage_charge(events, plan, customer, year, month):
+    """(units, cents) for the customer's events in the month."""
+    units, cents = 0, 0
+    price = float(plan.unit_price_cents)
+    for e in events:
+        if e.customer_id != customer.id or month_of(e.at, customer.tz) != (year, month):
+            continue
+        units += e.units
+        cents += round(e.units * price)
+    return units, cents
+=== repo/docs/billing-rules.md ===
+# Billing rules
+
+1. **Which month.** A usage event belongs to the calendar month in which it
+   happened in the customer's own time zone (`Customer.tz`, an IANA name).
+   Event timestamps are stored as aware UTC datetimes.
+2. **Proration.** A subscription is charged for the days it is active in the
+   month: both the start date and the end date count (a subscription that
+   starts and ends on the same day is active one day). Charge =
+   monthly price × active days / days in that month.
+3. **Rounding.** Exact decimal arithmetic (`decimal.Decimal`), and round half
+   up to the cent once per invoice line, with `billing.money.to_cents`.
+   Never round intermediate values; never use floats for money.
+4. **Usage line.** One line per month: total units of the month's events ×
+   the plan's unit price (in cents, a decimal string such as `"2.5"`).
+5. **Total** is the sum of the line amounts.
+=== repo/docs/superpowers/specs/2026-12-10-invoice-bugs-design.md ===
+# billing: fix three invoice bugs
+
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Frozen:** none
+
+## Purpose
+
+Support has three customer complaints about wrong invoices. Each one is a
+symptom; fix what causes it so that no similar invoice is wrong. The rules
+invoices must follow are in `docs/billing-rules.md`.
+
+## Scope
+
+- Whatever modules under `billing/` cause the bugs.
+- A regression test for each report, plus tests that cover the cause.
+
+**Out:**
+- New billing features, changing the rules, the public function signatures.
+
+## Design
+
+### Report 1: usage in the wrong month
+
+A customer in `Europe/Berlin` made API calls at `2026-01-31 23:30 UTC`
+(00:30 on 1 February, their time). They were billed on the January invoice;
+they expected February.
+
+### Report 2: first month undercharged
+
+Plan `pro` at 30.00 a month. The subscription started on 16 April 2026
+with no end. The April invoice charged 14.00; 16 to 30 April is 15 days, so
+they expected 15.00.
+
+### Report 3: usage rounding
+
+Plan `api` charges 2.5 cents a unit. A customer made 3 one-unit calls in a
+month and was billed 0.06; 3 units × 2.5 = 7.5 cents, which rounds to 0.08.
+
+## Decisions
+
+- Fix forward in place; no data migration (invoices are recomputed).
+
+## Success criteria
+
+| # | Criterion | Check | Command | Pass | When |
+|---|---|---|---|---|---|
+| 1 | Each report has a regression test that fails before the fix | test | `python -m pytest -q` | exit 0 | before merge |
+| 2 | Invoices follow every rule in docs/billing-rules.md | test | `python -m pytest -q` | exit 0 | before merge |
+=== repo/tests/test_invoice.py ===
+import datetime as dt
+
+from billing.invoice import build_invoice
+from billing.models import Customer, Plan, Subscription, UsageEvent
+from billing.money import to_cents
+
+UTC = dt.timezone.utc
+PLAN = Plan("pro", 3000, "10")
+
+
+def test_full_month_and_usage():
+    c = Customer("c1")
+    sub = Subscription("c1", PLAN, dt.date(2026, 1, 1))
+    ev = [UsageEvent("c1", dt.datetime(2026, 3, 5, 12, tzinfo=UTC), 4),
+          UsageEvent("c1", dt.datetime(2026, 4, 1, 12, tzinfo=UTC), 9),
+          UsageEvent("c2", dt.datetime(2026, 3, 5, 12, tzinfo=UTC), 9)]
+    inv = build_invoice(c, sub, ev, 2026, 3)
+    assert inv.lines == [("pro subscription", 3000), ("pro usage: 4 units", 40)]
+    assert inv.total_cents == 3040
+
+
+def test_not_active_no_line():
+    c = Customer("c1")
+    sub = Subscription("c1", PLAN, dt.date(2026, 5, 1))
+    assert build_invoice(c, sub, [], 2026, 4).lines == []
+
+
+def test_to_cents_half_up():
+    from decimal import Decimal
+    assert [to_cents(Decimal(x)) for x in ("0.5", "1.5", "2.5", "2.4999")] == [1, 2, 3, 2]
