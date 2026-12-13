@@ -1,11 +1,10 @@
-"""The coordinator playbook, its rule, its lite copy and its ADR (rows 2, 5)."""
+"""The coordinator playbook: children ship their own specs; rule, lite copy, ADR."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-import pytest
 from helpers import PLUGIN, REPO, RULES, load_module
 
 PLAYBOOK = PLUGIN / "references" / "coordinating.md"
@@ -23,10 +22,9 @@ SECTIONS = [
     "## Needs-you briefs",
     "## Staying reachable",
     "## Done, archive and verify",
-    "## Integration branch",
-    "## Release",
+    "## Grandchildren",
 ]
-FULL_ONLY = ("integrate.py", "/ship-many", "/parallel", "<plugin root>/scripts/")
+FULL_ONLY = ("ship-child.py", "/parallel", "<plugin root>")
 LITE_SKILLS = {
     "audit",
     "capture-learnings",
@@ -57,76 +55,55 @@ def flat(body: str) -> str:
     return " ".join(body.split())
 
 
-playbook_first = pytest.mark.xfail(
-    not PLAYBOOK.exists(),
-    reason="checks first: Task 3 writes the playbook",
-    strict=True,
-)
-rules_first = pytest.mark.xfail(
-    POINTER not in read(RULES),
-    reason="checks first: Task 3 adds the rule bullet",
-    strict=True,
-)
-lite_first = pytest.mark.xfail(
-    not LITE_PLAYBOOK.exists(),
-    reason="checks first: Task 4 ships the playbook in lite",
-    strict=True,
-)
-adr_first = pytest.mark.xfail(
-    not list(DECISIONS.glob(ADR_GLOB)),
-    reason="checks first: Task 5 writes the ADR",
-    strict=True,
-)
-
-
-@playbook_first
-def test_playbook_has_its_eight_sections_in_order():
+def test_playbook_has_its_sections_in_order():
     lines = read(PLAYBOOK).split("\n")
     assert [line for line in lines if line.startswith("## ")] == SECTIONS
 
 
-@playbook_first
-def test_footer_carries_the_report_format_questions_done_and_grandchildren():
+def test_footer_makes_the_child_ship_and_report():
     footer = flat(section(read(PLAYBOOK), "## Child brief footer"))
     for part in (
-        'get_session {"session_id": "self"}',
+        "/ship <spec>",
         "permission_mode",
-        "SendMessage",
-        "send_message",
+        "get_session",
         "<coordinator id>",
+        "Coordinator: <coordinator id>",
+        "never ask the user",
+        "squash-merge on main",
         "Status: <state> - <one-line summary>",
-        "working, needs-user, blocked, done",
-        "Branch:",
+        "done, stopped, needs-user",
+        "Branch: feat/<slug>",
+        "PR: <url or none>",
         "Question:",
         "Options: A)",
         "Recommend:",
         "Blocked meanwhile:",
-        "recommended reversible answer",
         "end the turn at once",
         "Docker hygiene",
-        "no PR opened",
-        "Grandchildren",
-        "git merge --no-ff",
-        "never run Release",
+        ".claude/ship-stop/<slug>.md",
+        "Leave local main as it is",
+        "it continues your branch",
+        "set_remote_control",
     ):
         assert part in footer, part
+    assert "no PR opened" not in footer
+    assert "integration" not in footer
 
 
-@playbook_first
 def test_status_table_has_its_columns_and_overrides():
     table = flat(section(read(PLAYBOOK), "## Status table"))
     for part in (
-        "| Session | Task | State | Branch | Next |",
+        "| Session | Spec | Wave | State | PR | Next |",
         'list_sessions {"linked": true}',
         "[title](#local_<id>)",
         "waiting: prompt in its window",
         "`failed`",
         "archived and clean",
+        "status files",
     ):
         assert part in table, part
 
 
-@playbook_first
 def test_needs_you_template_and_the_prompt_line():
     briefs = section(read(PLAYBOOK), "## Needs-you briefs")
     for part in (
@@ -141,7 +118,6 @@ def test_needs_you_template_and_the_prompt_line():
         assert part in briefs, part
 
 
-@playbook_first
 def test_staying_reachable_checks_on_every_wake_without_polling():
     reach = flat(section(read(PLAYBOOK), "## Staying reachable"))
     for part in (
@@ -153,58 +129,37 @@ def test_staying_reachable_checks_on_every_wake_without_polling():
         assert part in reach, part
 
 
-@playbook_first
 def test_done_steps_run_in_order_and_end_with_verify():
     done = flat(section(read(PLAYBOOK), "## Done, archive and verify"))
     order = (
-        "status --porcelain",
-        "Merge the child's branch",
+        "state,mergeCommit,headRefOid",
+        "`MERGED`",
+        "git ls-remote --heads origin feat/<slug>",
+        "the PR's `headRefOid`",
         "archive_session",
-        "git worktree remove",
-        "integrate.py verify-clean --branch",
-        "git ls-remote --heads origin",
-        "archived, clean",
+        "merged, archived, clean",
     )
     positions = [done.find(part) for part in order]
     assert -1 not in positions, list(zip(order, positions, strict=True))
     assert positions == sorted(positions)
     assert "standing yes" in done
+    assert "Never delete a stopped child's worktree or branch" in done
 
 
-@playbook_first
-def test_integration_branch_and_release():
+def test_no_integration_branch_or_release():
     text = read(PLAYBOOK)
-    branch = flat(section(text, "## Integration branch"))
-    for part in (
-        "first child's `done`",
-        "`integration/<batch>`",
-        "`.worktrees/integration-<batch>`",
-        "integrate.py merge --name <batch>",
-        'git merge --no-ff -m "integrate: <branch>"',
-    ):
-        assert part in branch, part
-    release = flat(section(text, "## Release"))
-    for part in (
-        "git merge origin/main",
-        "never rebase",
-        "Auto-fix",
-        "agent-kit:review",
-        "`code-review`",
-        "agent-kit:capture-learnings",
-        "ready for you to merge and deploy",
-        "superpowers:finishing-a-development-branch",
-    ):
-        assert part in release, part
+    assert "integration/" not in text
+    assert "integrate.py" not in text
+    assert "## Release" not in text
 
 
-@playbook_first
 def test_kit_scripts_and_commands_are_full_only():
     full = read(PLAYBOOK)
     lite = build_lite.apply_markers(full, "plugin/references/coordinating.md")
-    assert "integrate.py" in full
+    assert "/parallel" in full
     for part in FULL_ONLY:
         assert part not in lite, part
-    for part in ("git merge --no-ff", "git ls-remote --heads origin"):
+    for part in ("archive_session", "git ls-remote --heads origin"):
         assert part in lite, part
     kit = sorted(
         p.name
@@ -217,7 +172,6 @@ def test_kit_scripts_and_commands_are_full_only():
     assert build_lite.check_text(rel, lite, kit, LITE_SKILLS, LITE_COMMANDS) == []
 
 
-@rules_first
 def test_rule_bullet_names_the_playbook_outside_full_only():
     rules = build_lite.apply_markers(read(RULES), "plugin/rules.md")
     body = section(rules, HEADING)
@@ -232,13 +186,12 @@ def test_rule_bullet_names_the_playbook_outside_full_only():
         "idle",
         "archive",
         "verify",
-        "integration branch",
+        "/ship",
         "without asking",
     ):
         assert part in bullet, part
 
 
-@lite_first
 def test_lite_carries_the_playbook_and_the_bullet():
     assert POINTER in section(read(LITE_RULES), HEADING)
     text = read(LITE_PLAYBOOK)
@@ -248,7 +201,6 @@ def test_lite_carries_the_playbook_and_the_bullet():
     assert "**Needs you**" in text
 
 
-@lite_first
 def test_build_ships_a_reference_named_only_in_the_rules(tmp_path):
     root = tmp_path / "kit"
     refs = root / "plugin" / "references"
@@ -261,7 +213,6 @@ def test_build_ships_a_reference_named_only_in_the_rules(tmp_path):
     assert (tmp_path / "out" / "references" / "only-in-rules.md").is_file()
 
 
-@adr_first
 def test_adr_amends_0066_and_has_an_index_row():
     found = sorted(DECISIONS.glob(ADR_GLOB))
     assert len(found) == 1, found

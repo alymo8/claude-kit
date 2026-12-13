@@ -40,7 +40,7 @@ between design sections. Ask me only the decisions it needs.
 - **A feature is not finished until its workspace is gone.** Before a hand-built branch merges, run `agent-kit:capture-learnings`. Then remove its worktree, local branch and remote branch. Never delete anything with unmerged commits or uncommitted changes without asking. Clean-up never deletes a repository and never suggests deleting one.
 - Before a task first uses Docker, follow "Docker hygiene" in the
   engineering-practices playbook.
-- `/ship <spec.md>`<!-- full-only --> or `/ship-many <spec.md> ...`<!-- /full-only --> is my approval to run to a squash-merge on
+- `/ship <spec.md>`<!-- full-only -->, `/parallel <spec.md> ...` or `/ship-many <spec.md> ...`<!-- /full-only --> is my approval to run to a squash-merge on
   `main` with no further check-ins, stopping only on the command's stop
   rules.
 
@@ -61,8 +61,8 @@ For a build with two or more independent parts spanning sessions, suggest
   answer; it batches decisions into one message.
 - **Remote Control:** on for main and coordinator sessions; off right after
   starting each separate session, where the agent can (desktop app: set it
-  off for the new session's id; not teammates or headless runs).
-- **Playbook:** follow `references/coordinating.md`: a status table and
-  Needs-you briefs in each update; stay idle to hear children; without
-  asking, archive done ones, verify clean-up and merge them into one
-  integration branch; I merge its PR.
+  off for the new session's id; not headless runs).
+- **Playbook:** follow `references/coordinating.md`: each child runs `/ship`
+  on its own spec; a status table and Needs-you briefs in
+  each update; stay idle to hear children; without asking, archive merged
+  ones and verify their clean-up.

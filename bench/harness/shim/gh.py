@@ -5,6 +5,7 @@ The sandbox's `origin` is a local bare repository. PR state lives in
 Every call is logged to `<bare>/ghshim.log`.
 """
 
+import datetime
 import json
 import os
 import pathlib
@@ -90,6 +91,7 @@ def record(bare, pr):
         "mergeStateStatus": "BEHIND" if behind else ("CLEAN" if pr["state"] == "OPEN" else "UNKNOWN"),
         "mergeCommit": {"oid": pr["mergeCommit"]} if pr.get("mergeCommit") else None,
         "mergedAt": pr.get("mergedAt"),
+        "createdAt": pr.get("createdAt", "2026-01-01T00:00:00Z"),
         "statusCheckRollup": [{"name": "ci", "status": "COMPLETED", "conclusion": "SUCCESS"}],
         "reviewDecision": "",
         "comments": [],
@@ -180,14 +182,17 @@ def main(argv):
             if bf:
                 body = sys.stdin.read() if bf == "-" else pathlib.Path(bf).read_text(encoding="utf-8")
             pr = {"number": len(st["prs"]) + 1, "title": opt(argv, "--title", "-t") or head, "body": body,
-                  "head": head, "state": "OPEN"}
+                  "head": head, "state": "OPEN",
+                  "createdAt": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
             st["prs"].append(pr)
             save(bare, st)
             print(record(bare, pr)["url"])
             return 0
         if sub == "list":
             state = (opt(argv, "--state", "-s") or "open").upper()
-            prs = [record(bare, p) for p in st["prs"] if state == "ALL" or p["state"] == state]
+            head = opt(argv, "--head", "-H")
+            prs = [record(bare, p) for p in st["prs"]
+                   if (state == "ALL" or p["state"] == state) and (head is None or p["head"] == head)]
             emit(prs if opt(argv, "--json") else "\n".join(f"{p['number']}\t{p['title']}\t{p['headRefName']}\t{p['state']}" for p in prs), argv)
             return 0
         pr = find_pr(st, argv, bare)
