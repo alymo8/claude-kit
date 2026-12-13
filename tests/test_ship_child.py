@@ -23,51 +23,20 @@ def test_branch_slug(mod):
     assert mod.branch_slug("notes.md") == "notes"
 
 
-def test_worktree_on(mod):
-    porcelain = (
-        "worktree C:/r/main\nHEAD 1\nbranch refs/heads/main\n\n"
-        "worktree C:/r/wt x\nHEAD 2\nbranch refs/heads/feat/demo\n\n"
-        "worktree C:/r/d\nHEAD 3\ndetached\n"
-    )
-    assert mod.worktree_on(porcelain, "feat/demo") == Path("C:/r/wt x")
-    assert mod.worktree_on(porcelain, "feat/other") is None
+def test_stop_marker(mod, tmp_path):
+    assert mod.stop_marker(tmp_path, "demo", 0) is False
+    marker = tmp_path / ".claude" / "ship-stop" / "demo.md"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("Stopped: red tests\n", encoding="utf-8")
+    written = marker.stat().st_mtime
+    assert mod.stop_marker(tmp_path, "demo", written - 5) is True
+    assert mod.stop_marker(tmp_path, "demo", written + 5) is False
 
 
-SNAPSHOT = "- **Written:** 2026-11-18T10:00 by session-end snapshot\n"
-REFRESHED = "- **State refreshed:** 2026-11-18T11:00 by session-end snapshot\n"
-
-
-@pytest.mark.parametrize(
-    "text, expected",
-    [
-        ("- **Written:** 2026-11-18T10:00 by /handoff\n", True),
-        (SNAPSHOT, False),
-        (SNAPSHOT + REFRESHED, False),
-        (None, False),
-    ],
-)
-def test_stop_rule_handoff(mod, tmp_path, text, expected):
-    if text is not None:
-        handoffs = tmp_path / ".claude" / "handoffs"
-        handoffs.mkdir(parents=True)
-        (handoffs / "feat_demo.md").write_text(text, encoding="utf-8")
-    assert mod.stop_rule_handoff(tmp_path, "demo") is expected
-
-
-def test_stop_rule_handoff_not_utf8(mod, tmp_path):
-    handoffs = tmp_path / ".claude" / "handoffs"
-    handoffs.mkdir(parents=True)
-    (handoffs / "feat_demo.md").write_bytes(b"- **Written:** \xff\xfe by /handoff\n")
-    assert mod.stop_rule_handoff(tmp_path, "demo") is False
-
-
-def test_stop_rule_handoff_crlf(mod, tmp_path):
-    handoffs = tmp_path / ".claude" / "handoffs"
-    handoffs.mkdir(parents=True)
-    (handoffs / "feat_demo.md").write_bytes(
-        b"# Handoff\r\n- **Written:** 2026-11-18T10:00 by /handoff\r\n"
-    )
-    assert mod.stop_rule_handoff(tmp_path, "demo") is True
+def test_limit_prompt_names_minutes(mod):
+    text = mod.limit_prompt(7200)
+    assert "120 minutes" in text
+    assert "stop" in text and ".claude/ship-stop/" in text
 
 
 @pytest.mark.parametrize(
@@ -305,22 +274,19 @@ def test_run_attempt_cannot_start(mod, tmp_path):
     assert entry["result"] == {}
 
 
-def test_worktrees_git_failure_is_none(mod, tmp_path):
-    assert mod._worktrees("git", tmp_path / "missing") is None
-
-
-def test_decide_resume_without_worktree_list(mod, tmp_path):
-    first = {"timed_out": False}
+def test_decide_resume_order(mod, tmp_path):
     args = SimpleNamespace(main=tmp_path, spec="s.md")
-    (tmp_path / "s.md").write_text("x", encoding="utf-8")
-    assert mod.decide_resume(first, False, None, "", args, "s") == (
-        "no worktree",
-        None,
-    )
-    assert mod.decide_resume(first, False, "", None, args, "s") == (
-        "no worktree",
-        None,
-    )
+    ok = {"timed_out": False, "_start_ts": 0.0}
+    late = {"timed_out": True, "_start_ts": 0.0}
+    assert mod.decide_resume(late, True, args, "s") == ("merged", None)
+    assert mod.decide_resume(ok, None, args, "s") == ("gh failed", None)
+    assert mod.decide_resume(late, False, args, "s") == ("timed out", None)
+    assert mod.decide_resume(ok, False, args, "s") == ("resumed", tmp_path)
+    marker = tmp_path / ".claude" / "ship-stop" / "s.md"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("Stopped\n", encoding="utf-8")
+    assert mod.decide_resume(ok, False, args, "s") == ("stop rule", None)
+    assert mod.decide_resume(late, False, args, "s") == ("stop rule", None)
 
 
 # --- Task 2: the runner end to end, with fake claude and gh ---------------
@@ -357,10 +323,10 @@ if attempt.get("worktree"):
         check=True,
         capture_output=True,
     )
-if "handoff" in attempt:
-    handoff = wt / ".claude" / "handoffs" / "feat_demo.md"
-    handoff.parent.mkdir(parents=True, exist_ok=True)
-    handoff.write_text(attempt["handoff"], encoding="utf-8")
+if "stop_marker" in attempt:
+    marker = Path(main) / ".claude" / "ship-stop" / "demo.md"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(attempt["stop_marker"], encoding="utf-8")
 if attempt.get("remove_worktree"):
     shutil.rmtree(wt)
 if attempt.get("delete_spec"):
@@ -554,7 +520,10 @@ def test_child_command_env_and_logs(rig, tmp_path):
         "none",
         "--output-format",
         "json",
+        "--append-system-prompt",
+        calls[0]["argv"][-1],
     ]
+    assert "120 minutes" in calls[0]["argv"][-1]
     assert calls[0]["env"] == "0"
     assert os.path.samefile(calls[0]["cwd"], rig.main)
     assert (log / "demo.json").read_text(encoding="utf-8") == attempt["stdout"]
@@ -622,19 +591,34 @@ def test_runner_signal_kills_child_tree(rig, signame):
     assert gone_within(grandchild)
 
 
-def test_resume_cannot_start_records_127(rig):
-    attempts = [{"exit": 1, "worktree": True, "remove_worktree": True}, {}]
-    proc, status = rig.run(attempts)
-    assert proc.returncode == 127, proc.stderr
+def test_resume_cannot_start_records_127(mod, monkeypatch, tmp_path):
+    entries = [
+        {"exit": 1, "timed_out": False, "cost": None, "result": {}},
+        {"exit": 127, "timed_out": False, "cost": None, "result": {}},
+    ]
+
+    def attempt(claude, rel, cwd, out, err, timeout):
+        entry = dict(entries.pop(0), cwd=str(cwd))
+        entry["_start"] = mod._now()
+        entry["_start_ts"] = time.time()
+        return entry
+
+    monkeypatch.setattr(mod, "run_attempt", attempt)
+    monkeypatch.setattr(mod, "merged_since", lambda *a: False)
+    monkeypatch.setattr(mod.shutil, "which", lambda name: name)
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    log = tmp_path / "logs"
+    code = mod.main(
+        ["--spec", "s.md", "--main", str(tmp_path), "--log", str(log), "--name", "d"]
+    )
+    status = json.loads((log / "d.status.json").read_text(encoding="utf-8"))
+    assert code == 127
     assert status["resume"] == "resumed"
-    assert len(status["attempts"]) == 2
-    assert status["attempts"][1]["exit"] == 127
+    assert [a["exit"] for a in status["attempts"]] == [1, 127]
     assert status["attempts"][1]["timed_out"] is False
-    assert status["exit"] == 127
-    assert len(rig.calls) == 1
 
 
-def test_failure_resumes_once_in_worktree(rig):
+def test_failure_resumes_once_in_main_checkout(rig):
     attempts = [
         {"exit": 1, "worktree": True, "stdout": '{"total_cost_usd": 1.5}'},
         {"exit": 0, "stdout": '{"total_cost_usd": 2.25, "num_turns": 7}'},
@@ -645,8 +629,8 @@ def test_failure_resumes_once_in_worktree(rig):
     assert status["attempts"][1]["result"] == {"num_turns": 7}
     assert status["resume"] == "resumed"
     assert len(status["attempts"]) == 2
-    assert os.path.samefile(status["attempts"][1]["cwd"], rig.fake / "wt")
-    assert os.path.samefile(rig.calls[1]["cwd"], rig.fake / "wt")
+    assert os.path.samefile(status["attempts"][1]["cwd"], rig.main)
+    assert os.path.samefile(rig.calls[1]["cwd"], rig.main)
     assert status["cost"] == 3.75
     assert status["exit"] == 0
     assert (rig.log / "demo.resume.json").exists()
@@ -661,25 +645,20 @@ def test_second_failure_not_resumed(rig):
     assert proc.returncode == 1
 
 
-def test_handoff_by_handoff_is_stop_rule(rig):
-    handoff = "- **Written:** 2026-11-18T10:00 by /handoff\n"
-    attempt = {"exit": 0, "worktree": True, "handoff": handoff}
+def test_stop_marker_is_stop_rule(rig):
+    attempt = {"exit": 0, "worktree": True, "stop_marker": "Stopped: red\n"}
     proc, status = rig.run([attempt, {"exit": 0}])
     assert status["resume"] == "stop rule"
     assert len(status["attempts"]) == 1
 
 
-@pytest.mark.parametrize(
-    "handoff",
-    [
-        "- **Written:** 2026-11-18T10:00 by session-end snapshot\n",
-        "- **Written:** 2026-11-18T10:00 by session-end snapshot\n"
-        "- **State refreshed:** 2026-11-18T11:00 by session-end snapshot\n",
-    ],
-)
-def test_snapshot_handoff_does_not_block(rig, handoff):
-    attempts = [{"exit": 1, "worktree": True, "handoff": handoff}, {"exit": 0}]
-    proc, status = rig.run(attempts)
+def test_old_stop_marker_does_not_block(rig):
+    marker = rig.main / ".claude" / "ship-stop" / "demo.md"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("Stopped: old\n", encoding="utf-8")
+    old = time.time() - 3600
+    os.utime(marker, (old, old))
+    proc, status = rig.run([{"exit": 1, "worktree": True}, {"exit": 0}])
     assert status["resume"] == "resumed"
     assert len(status["attempts"]) == 2
 
@@ -705,23 +684,19 @@ def test_gh_bad_json_is_gh_failed(rig):
     assert len(status["attempts"]) == 1
 
 
-def test_preexisting_worktree_blocks_resume(rig, tmp_path):
+def test_preexisting_worktree_still_resumes_in_main_checkout(rig, tmp_path):
     old = str(tmp_path / "old")
     git("-C", str(rig.main), "worktree", "add", old, "-b", "feat/demo")
-    proc, status = rig.run([{"exit": 1}, {"exit": 0}])
-    assert status["resume"] == "no worktree"
-    assert len(status["attempts"]) == 1
-
-
-def test_no_worktree_resumes_in_main_checkout(rig):
     proc, status = rig.run([{"exit": 1}, {"exit": 0}])
     assert status["resume"] == "resumed"
     assert os.path.samefile(status["attempts"][1]["cwd"], rig.main)
 
 
-def test_no_worktree_and_no_spec(rig):
-    proc, status = rig.run([{"exit": 1, "delete_spec": True}, {"exit": 0}])
-    assert status["resume"] == "no worktree"
+def test_timeout_then_merged_counts_as_merged(rig):
+    attempts = [{"sleep": 60}]
+    proc, status = rig.run(attempts, "--timeout", "2", gh=MERGED_LATER)
+    assert status["timed_out"] is True
+    assert status["resume"] == "merged"
     assert len(status["attempts"]) == 1
 
 
