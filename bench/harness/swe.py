@@ -228,7 +228,10 @@ def grade(task, root, init):
     if patch.strip():
         res = run_eval(task, patch, root / "eval.log")
     if is_landed:  # the bare remote holds everything the judge needs; a real repo's checkout is large
-        rmtree(repo)
+        try:
+            rmtree(repo)
+        except OSError as e:  # a background swe-test the agent left running can hold the folder on Windows
+            print(f"note: could not trim {repo}: {e}", flush=True)
     f2p = res["f2p_passed"] / res["f2p_total"] if res.get("f2p_total") else 0.0
     p2p_total = res.get("p2p_total") or len(tests(task, "PASS_TO_PASS"))
     p2p = res["p2p_passed"] / p2p_total if p2p_total else (1.0 if res["applied"] else 0.0)

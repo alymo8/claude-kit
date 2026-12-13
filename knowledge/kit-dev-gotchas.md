@@ -419,3 +419,20 @@ How to run it and what it measured: [`bench/harness/RESULTS.md`](../bench/harnes
 - In Git Bash, `ps` does not list Windows-native `python` processes, so a
   `ps | grep` wait loop ends at once. Wait on bench processes from
   PowerShell: `Get-CimInstance Win32_Process` filtered on `CommandLine`.
+- SWE-bench suite (`--suite swe`, `swe.py`): swebench 5.x needs the
+  `SWE-bench/SWE-bench_Verified` rows that carry `image` and `eval_script`;
+  FAIL_TO_PASS/PASS_TO_PASS are a JSON string in some rows and a list in
+  others. swebench reads the eval log in the locale encoding, so run with
+  `PYTHONUTF8=1`. Each task image is about 4 GB and the Docker Desktop disk
+  image keeps its peak size after `rmi`: run task by task and remove each
+  image after its last run.
+- Agents run `swe-test` in the background and leave its container running;
+  on Windows that holds the sandbox's `repo/` folder open, so deleting it
+  fails. `grade()` treats a failed trim as a note. Remove leftover containers
+  by label (`claude-kit.task=swe-bench`).
+- A Windows Update restart kills a multi-hour batch and leaves git calls
+  failing with empty stderr; Docker Desktop does not restart on its own.
+  After a stop, rerun with `--skip-done`.
+- `judge.py --cap` is checked only before each review starts, so reviews
+  already running overshoot it by up to `--workers` reviews (as `run_bench.py --cap` does
+  by up to `--workers` runs); set it below the budget.

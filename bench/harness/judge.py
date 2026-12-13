@@ -95,12 +95,20 @@ def ask(prompt, log):
     r = claude(["-p", "--model", MODEL, "--plugin-dir", str(vdir), "--output-format", "json",
                 "--strict-mcp-config", "--permission-mode", "default", "--tools", ""],
                scratch, dict(os.environ), log, timeout=600, stdin_text=prompt)
-    text = (r["result"] or {}).get("result") or ""
+    return parse((r["result"] or {}).get("result") or ""), usage_of(r["result"])["cost"]
+
+
+def parse(text):
+    """The judge's JSON answer; on a malformed one (a stray escape in `notes`), its numeric and boolean fields."""
     m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
     try:
-        return json.loads(m.group(0)) if m else None, usage_of(r["result"])["cost"]
+        return json.loads(m.group(0))
     except ValueError:
-        return None, usage_of(r["result"])["cost"]
+        out = {k: int(v) for k, v in re.findall(r'"(correctness|design|tests)"\s*:\s*(\d)', m.group(0))}
+        out.update({k: v == "true" for k, v in re.findall(r'"(flagged)"\s*:\s*(true|false)', m.group(0))})
+        return out or None
 
 
 def context(task):
@@ -187,6 +195,7 @@ def main():
     ap.add_argument("--samples", type=int, default=2)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--suite", choices=["synthetic", "swe"], default="synthetic")
+    ap.add_argument("--cap", type=float, default=float("inf"), help="stop starting reviews past this spend ($)")
     a = ap.parse_args()
     if a.suite == "swe":
         import swe
@@ -201,9 +210,14 @@ def main():
     todo = [r for r in recs if (r["variant"], r["task"], r["rep"]) not in done]
     print(f"{len(todo)} runs to review", flush=True)
 
+    spent = [0.0]
+
     def one(rec):
+        if spent[0] >= a.cap:
+            return
         rv = review(rec, T[rec["task"]], a.samples)
         with LOCK:
+            spent[0] += rv["judge_cost"]
             with open(out, "a", encoding="utf-8") as f:
                 f.write(json.dumps(rv) + "\n")
         print(f"{rec['variant']:10} {rec['task']:14} r{rec['rep']} review={rv['review']:.2f} "
