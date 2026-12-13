@@ -19,6 +19,7 @@ import statistics
 import threading
 
 from run_bench import MODEL, WORK, claude, git, tasks, usage_of
+from variants import dirname
 
 LOCK = threading.Lock()
 EXCLUDE = ["docs", "knowledge", "CLAUDE.md", "AGENTS.md", ".claude", ".worktrees"]
@@ -122,7 +123,7 @@ def context(task):
 
 
 def diff_of(rec):
-    root = WORK / "runs" / rec["variant"].replace("+", "_") / rec["task"] / f"r{rec['rep']}"
+    root = WORK / "runs" / dirname(rec["variant"]) / rec["task"] / f"r{rec['rep']}"
     ref = rec.get("graded_ref")
     if not ref:
         return root, ""

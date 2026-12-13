@@ -30,6 +30,16 @@ Vibe runs a copy of the plugin, so to try an edit in Vibe rerun
   username into tracked files; refer to them generically ("a project repo") and
   use `%USERPROFILE%` or `<repo-root>` in paths. Grep the diff for them before
   committing.
+- Run `python bench/harness/check.py quick` before merging a change that
+  edits what an agent loads during `/ship`: `plugin/rules.md` or any file
+  under `plugin/commands/`, `plugin/skills/`, `plugin/references/`,
+  `plugin/conventions/` or `plugin/hooks/`. Put its verdict line in the
+  PR body.
+- Run `python bench/harness/check.py full` before a major version bump of
+  the plugin. When a check misses narrowly, run the command its report
+  names.
+- Other changes (tests, docs outside `plugin/`, `lite/` builds, scripts)
+  need neither.
 - When a new behaviour should recur (say, at the end of each session), first
   fold it into an existing flow step, such as `/ship`'s clean-up; propose
   session-end automation only as an alternative.

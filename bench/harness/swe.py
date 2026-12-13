@@ -28,6 +28,7 @@ import time
 import uuid
 
 from run_bench import WORK, git, rmtree
+from variants import dirname
 
 HERE = pathlib.Path(__file__).parent
 LABEL = "claude-kit.task=swe-bench"
@@ -338,7 +339,7 @@ def quarantine():
         (bad if hit else keep).append(line)
     for line in bad:
         r = json.loads(line)
-        root = WORK / "runs" / r["variant"].replace("+", "_") / r["task"] / f"r{r['rep']}"
+        root = WORK / "runs" / dirname(r["variant"]) / r["task"] / f"r{r['rep']}"
         if root.exists():
             root.rename(root.with_name(f"{root.name}-outage-{uuid.uuid4().hex[:6]}"))
         print("quarantined", r["variant"], r["task"], r["rep"], flush=True)

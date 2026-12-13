@@ -297,7 +297,12 @@ python bench/harness/judge.py --samples 2           # blind review (hard round)
 python bench/harness/swe.py check                   # SWE-bench: gold/base grading check per task
 python bench/harness/run_bench.py run --suite swe --variants base,shipped,nokit --tasks all --reps 1 --workers 2 --cap 360 --skip-done
 python bench/harness/judge.py --suite swe --samples 1 --cap 36
+python bench/harness/check.py quick                 # this branch against origin/main, ~$20 (ADR 0072)
+python bench/harness/check.py full                  # quick plus 6 SWE-bench bugs, ~$100 more, Docker
 ```
+
+`check.py` writes `check-<YYYYMMDD-HHMM>/report.md` under the bench folder
+and prints one verdict line last: `PASS`, `FAIL` or `INCOMPLETE`.
 
 `python bench/harness/pack.py <task-dir> <bundle.txt>` packs a task folder
 (`task.json`, `repo/`, `reference/`, `hidden/`) into a bundle.
