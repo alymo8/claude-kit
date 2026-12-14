@@ -1,6 +1,6 @@
 # ADR 0071: `/ship` defaults to a lean flow and the workspace rules are cut to their essentials
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074 ([ADR 0074](0074-opt-in-spec-review.md): spec and plan gates outside `/ship` become opt-in)
 - **Date:** 2026-12-10
 
 ## Context

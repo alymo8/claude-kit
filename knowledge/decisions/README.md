@@ -76,6 +76,7 @@ the next number; superseded ones are never deleted.
 | [0068](0068-parallel-many-goals.md) | `/parallel` runs several goals per repository | superseded by 0073 | 2026-12-06 |
 | [0069](0069-coordinator-playbook.md) | Coordinators brief on time, archive done children and integrate them into one branch | accepted; amended by 0073 | 2026-12-06 |
 | [0070](0070-parallel-run-measures.md) | Parallel runs measure only the run, merge checks-first items as expected red, and guard the machine | accepted; amended by 0073 | 2026-12-09 |
-| [0071](0071-lean-ship-default.md) | `/ship` defaults to a lean flow (`--full` keeps the gated pipeline) and the workspace rules are cut to their essentials | accepted | 2026-12-10 |
+| [0071](0071-lean-ship-default.md) | `/ship` defaults to a lean flow (`--full` keeps the gated pipeline) and the workspace rules are cut to their essentials | accepted; amended by 0074 | 2026-12-10 |
 | [0072](0072-bench-check-levels.md) | A two-level harness check, quick and full, run by hand | accepted | 2026-12-13 |
 | [0073](0073-parallel-on-lean-ship.md) | `/parallel` coordinates child `/ship` sessions that each merge their own spec; Agent Teams lanes retired | accepted | 2026-12-13 |
+| [0074](0074-opt-in-spec-review.md) | Specs are linted every time; the AI spec gate runs on request or for risky specs, and the plan gate only in `/ship --full` | accepted | 2026-12-15 |
