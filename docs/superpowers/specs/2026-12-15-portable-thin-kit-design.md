@@ -28,27 +28,44 @@ Agent Skills (`<name>/SKILL.md` folders).
 
 1. **Portable core** in `plugin/`. The path stays, because marketplace
    installs depend on it.
-   - `plugin/rules.md`: at most about 15 lines. Work in a worktree from
-     `origin/main`; ask before scope, architecture, data or irreversible
-     choices, and make the engineering choices yourself; check the result
-     before saying it is done; never delete unmerged or uncommitted work;
-     a feature is done when it is merged and its worktree and branches are
-     gone; keep private names out of public repos.
+   - `plugin/rules.md`: at most about 20 lines:
+     - Work in a worktree from `origin/main`.
+     - Ask before scope, architecture, data or irreversible choices; make
+       the engineering choices yourself.
+     - Check the result before saying it is done.
+     - Write the tests that define done first, and never weaken them to
+       make them pass.
+     - Never delete unmerged or uncommitted work.
+     - Clean-up never deletes a repository.
+     - A feature is done when it is merged and its worktree and branches are
+       gone.
+     - Record lasting decisions as ADRs in `knowledge/decisions/`.
+     - Docker: label what a task creates, never run a `docker … prune`
+       without that task's label filter, and never remove what existed
+       before the task.
+     - Keep private names out of public repos.
    - `plugin/skills/` holds exactly these core skills, each a plain
      `SKILL.md`. None names a Claude tool, `${CLAUDE_PLUGIN_ROOT}` or another
      skill by a vendor prefix. Scripts are found relative to the skill's own
      folder.
-     - `ship`: today's lean flow (worktree, test-first build, one
+     - `ship`: takes either plain text (`ship "fix the login redirect"`)
+       or a brief file. It runs today's lean flow (worktree, test-first build, one
        fresh-context review, PR, green CI, squash-merge, verify on `main`,
        clean up, report), in at most about 60 lines. `--pr-only` stops at a
        green PR for the user to merge, which replaces `/ship-fast`'s finish.
        The report ends with any non-obvious gotcha, added to the repo's
        `AGENTS.md` or `knowledge/` in the same PR. This replaces
-       `capture-learnings`. Stop rules and the resume marker stay.
+       `capture-learnings`. Each check the brief marks as after-merge
+       becomes a GitHub issue opened by `ship`, which replaces the
+       follow-up ledger. Stop rules and the resume marker stay. A plain-text
+       run has no file to resume from: it resumes from its branch and PR.
      - `spec`: a short interview (only the decisions the change needs),
-       then a spec under `docs/superpowers/specs/` that `ship` can take.
-       It replaces `/ship-fast`'s spec half and the Superpowers
-       brainstorming dependency.
+       then a brief of about 10–30 lines under `docs/superpowers/specs/`:
+       goal, in and out of scope, the files it touches, how we know it is
+       done (after-merge checks marked as such). No required format, no
+       lint and no gate. A brief is optional for a small change and needed
+       for `parallel`. This skill replaces `/ship-fast`'s spec half and the
+       Superpowers brainstorming dependency.
      - `parallel`: one goal or several specs. It plans waves of specs that
        touch disjoint files (`parallel-plan.py`, kept), starts one child
        `ship` per spec, hears them and reports a status table. Coordinator
@@ -61,8 +78,19 @@ Agent Skills (`<name>/SKILL.md` folders).
        `parallel --headless`.
      - `handoff`: writes the per-branch handoff file.
 2. **Extras** (`plugin/extras/`): `audit` (with `audit-deep`), `present`,
-   `pr-review-respond`, `graphify-setup`, `supabase-cli`, `docker-compact`.
-   They are portable skills, not installed by default. `install.py --extra
+   `pr-review-respond`, `graphify-setup`, `supabase-cli`, `docker-compact`,
+   and these:
+   - `new-project`: merges `/new-project` and `/adopt-conventions`, with
+     `templates/` and `scaffold.py`. It covers the skeleton, CI per stack,
+     the secret scan, the PR template, pre-push hooks and the
+     ADR/knowledge folders.
+   - `spec-html`: `render-spec.py` and `open-spec.py`.
+   - `archive-session` (Vibe).
+   - `statusline` (Claude).
+   - `token-report`.
+
+   They are portable skills where their subject allows, not installed by
+   default. `install.py --extra
    <name>` installs one.
 3. **Hooks, Claude only**: keep `worktree_audit` (leftover worktrees at
    session start) and handoff inject/snapshot. `run.py` keeps running them
@@ -78,7 +106,7 @@ Agent Skills (`<name>/SKILL.md` folders).
    `/ship-fast` (folded into `spec` plus `ship --pr-only`), `/ship-many`
    (now `parallel --headless`), `conventions/`, follow-ups (command, script,
    hook, `docs/superpowers/followups/`), spec-lint, frozen-check,
-   `references/agent-tools.md`, `evals/`, the statusline, the kit-map,
+   `references/agent-tools.md`, `evals/`, the kit-map,
    rules, lean-context, context-nudge, precompact and spec-edit hooks,
    `lite/` and `scripts/build-lite.py` (the main plugin is now the lite
    one), and the vendored Superpowers (`vendor/`, `vendor-superpowers.py`).
@@ -88,6 +116,12 @@ Agent Skills (`<name>/SKILL.md` folders).
    Status lines gain "superseded by 0074"). Also a README rewrite (what the
    kit is, install per agent, the four skills, extras), this repo's
    `AGENTS.md` dev notes updated, and the version bumped to 4.0.0.
+7. **Open follow-ups**: each of the 10 entries in
+   `docs/superpowers/followups/` is closed with a one-line reason in the
+   PR body, or moved to a GitHub issue when its check still matters.
+8. **Rollback point**: before the merge, `main` as it stands is tagged
+   `v3.1.1` and the tag is pushed. The README says how to install from it
+   and how to restore one piece (`git checkout v3.1.1 -- <path>`).
 
 ### Non-goals
 
@@ -113,6 +147,12 @@ Agent Skills (`<name>/SKILL.md` folders).
 - `parallel` is kept and made portable.
 - `worktree_audit` and handoff hooks are kept.
 - `check.py full` runs before merge.
+- Specs become optional short briefs; `ship` also takes plain text.
+- `/new-project` and `/adopt-conventions` become one extra; `spec-html`,
+  `archive-session`, `statusline` and `token-report` become extras.
+- After-merge checks become GitHub issues, replacing the ledger.
+- The Docker, repository, test-first and ADR rules stay as one line each.
+- `v3.1.1` is tagged before merge.
 
 ## Engineering choices (mine)
 
@@ -134,13 +174,16 @@ Agent Skills (`<name>/SKILL.md` folders).
 ## Success criteria
 
 1. `pytest` and `ruff` are green. Tests cover: the four core skills exist
-   and name no Claude tool or `CLAUDE_PLUGIN_ROOT`; `rules.md` is at most 15
-   lines; installer per agent (temporary skills dir); `run-child.py`
+   and name no Claude tool or `CLAUDE_PLUGIN_ROOT`; `rules.md` is at most 20
+   lines and holds the Docker, repository and test-first rules; `ship`
+   accepts plain text; installer per agent (temporary skills dir); `run-child.py`
    per-agent command lines; the kept hooks.
-2. `plugin/` holds at most about 10k words of Markdown, extras included,
-   down from 52k.
+2. The core (`rules.md` plus the four core skills) holds at most about 5k
+   words, and `plugin/` as a whole at most about 15k with extras, down
+   from 52k.
 3. `python bench/harness/check.py full` on this branch against `main`
    passes: quality within 2 points, cost and time no worse than +20%. Its
    verdict line goes in the PR body.
-4. A live `ship` of a toy spec runs to merge in Claude Code and to a green
+4. The `v3.1.1` tag exists on `origin` before the merge.
+5. A live `ship` of a toy brief runs to merge in Claude Code and to a green
    PR (`--pr-only`) in one other installed agent (Codex, Pi or Vibe).
