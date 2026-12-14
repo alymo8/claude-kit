@@ -32,9 +32,14 @@ between design sections. Ask me only the decisions it needs.
 - Specs and plans are Markdown under `docs/superpowers/specs/` and
   `docs/superpowers/plans/`. After writing one, give me the `.md` path; do
   not open or render it unless I ask.
-- Run `agent-kit-lite:spec-gate` on a spec before asking me to review it, and
-  `agent-kit-lite:plan-gate` on a plan before offering to execute it; my review
-  is each gate's verdict and key decisions.
+- Lint every spec before giving me its pathagainst `../../references/spec-lint-checks.md`
+  and fix what it reports. I review the spec myself, from its key
+  decisions.
+- Run `agent-kit-lite:spec-gate` only when I ask, or when the spec changes
+  shared code (hooks, shared scripts, a library others use), data, a
+  security boundary or anything hard to reverse; then give me its verdict.
+  Plans need no gate: `/ship` treats the spec as the plan
+  (`agent-kit-lite:plan-gate` runs only in `/ship --full` or when I ask).
 
 ## Features
 

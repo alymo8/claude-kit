@@ -1,6 +1,6 @@
 ---
 name: spec-gate
-description: Use when a design spec has just been written or revised, before asking the user to review it, or when /ship finds no valid gate record. Lints the spec, runs up to 3 discovery rounds of a fresh-context reviewer subagent, then up to 2 verification rounds of its fixes, fixes what it finds, and writes a gate record under docs/superpowers/gates/. The user then confirms a short verdict instead of reading the spec.
+description: Use when the user asks for a spec review or gate, when a new spec changes shared code, hooks, data, a security boundary or anything hard to reverse, or when /ship --full finds no valid gate record. Lints the spec, runs up to 3 discovery rounds of a fresh-context reviewer subagent, then up to 2 verification rounds of its fixes, fixes what it finds, and writes a gate record under docs/superpowers/gates/. The user then confirms a short verdict instead of reading the spec.
 argument-hint: "[path-to-spec.md]"
 ---
 

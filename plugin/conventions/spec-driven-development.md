@@ -73,7 +73,10 @@ A good spec answers, in roughly this order:
 
 ## Spec gate
 
-Every spec passes the kit's spec gate (`agent-kit:spec-gate`) before review.
+Every spec is linted before review. The full spec gate (`agent-kit:spec-gate`)
+runs when the user asks for it, when a spec changes shared code, hooks, data,
+a security boundary or anything hard to reverse, and in `/ship --full`
+([ADR 0074](https://github.com/alymo8/claude-kit/blob/main/knowledge/decisions/0074-opt-in-spec-review.md)).
 The gate lints the spec <!-- full-only -->with `plugin/scripts/spec-lint.py`<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) against its lint checklist -->, then runs up to
 three discovery rounds of a fresh-context reviewer that tries to plan the
 work from the spec alone. A finding is `[blocking]` only in one of six
@@ -107,8 +110,8 @@ stale, `/ship` runs the gate itself, and stops if the gate fails.
 
 ## Plan gate
 
-Every plan passes the kit's plan gate (`agent-kit:plan-gate`) before it is
-executed.
+The plan gate (`agent-kit:plan-gate`) runs in `/ship --full` and when the
+user asks for it; lean `/ship` treats the spec as the plan.
 The gate lints the plan <!-- full-only -->with `plugin/scripts/spec-lint.py` (plan rules apply to files in a `plans` folder)<!-- /full-only --><!-- lite-only (agent-kit-lite only; agent-kit ignores this block) against its lint checklist (plan rules apply to files in a `plans` folder) -->,
 then runs up to three discovery
 rounds of a fresh-context reviewer that maps every spec item to a task, tries
