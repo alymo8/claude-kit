@@ -16,7 +16,9 @@ brief leaves a question open, take the simplest answer that keeps the change
 reversible, note it for the PR under **Questions**, and go on.
 
 `<slug>`: the brief's file name without `.md`, a leading `YYYY-MM-DD-` and a
-trailing `-design`; for plain text, 2–5 words of the task in kebab case.
+trailing `-design`; for plain text, the task's first five words other than
+`a`, `an`, `the`, lowercased, in kebab case (`fix the login redirect bug` →
+`fix-login-redirect-bug`).
 `<title>`: the brief's first `# ` heading, or one line that names the task.
 
 **Stop** only when the tests stay red after 3 fix attempts, a review finding
@@ -50,18 +52,23 @@ Report or `Stopped:` line.
    agent has them, else a separate pass that rereads both from disk. Ask for
    bugs, mismatches with the brief and missing tests, each rated Critical,
    Important or Minor. Fix every Critical and Important finding you can
-   confirm, run the suite, commit. Minor ones go in the PR body.
+   confirm, run the suite, commit. Minor ones go in the PR body. If you hit
+   a non-obvious gotcha, add one line for it to the repo's `AGENTS.md` or
+   `knowledge/` now, so it lands with the change.
 4. **PR.** `git push -u origin feat/<slug>`, then `gh pr create` titled
    `<title>`. Body: what changed, how it was verified, **Questions**,
-   findings left. `gh pr checks --watch`; on red, fix, push, repeat. With
+   findings left; with `--pr-only`, also the checks the brief marks as after
+   merge. `gh pr checks --watch`; on red, fix, push, repeat. With
    `--pr-only`, go to step 7 once CI is green.
 5. **Merge.** `git fetch origin`; if `origin/main` is not an ancestor of
    `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
-   wait for green CI again. Then `gh pr merge --squash --delete-branch` and
-   confirm `MERGED` with `gh pr view --json state`.
-6. **Verify and clean up.** In a detached temporary worktree of
-   `origin/main` outside the repo, run the suite, then remove it. Remove the
-   feature worktree, `git worktree prune`, delete `feat/<slug>` locally and
+   wait for green CI again. Then, from the main checkout (`gh pr merge` can
+   fail inside a worktree, and Windows cannot remove the worktree you stand
+   in), `gh pr merge --squash --delete-branch` and confirm `MERGED` with
+   `gh pr view --json state`.
+6. **Verify and clean up.** `git fetch origin`. In a detached temporary
+   worktree of `origin/main` outside the repo, run the suite, then remove
+   it. Remove the feature worktree, `git worktree prune`, delete `feat/<slug>` locally and
    on `origin`, delete the stop marker if present, and fast-forward local
    `main` if it is checked out and clean. Clean up anything else the task
    created (containers, images, volumes: only those it labelled). For each
@@ -70,6 +77,4 @@ Report or `Stopped:` line.
 7. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
    answered yourself, the findings left, the suite result, and any issue
-   opened. If you hit a non-obvious gotcha, add one line for it to the
-   repo's `AGENTS.md` or `knowledge/` in the PR (before the merge) and name
-   it here.
+   opened, and name any gotcha you recorded.

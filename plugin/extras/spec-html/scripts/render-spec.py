@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Render spec Markdown files to co-located, self-contained HTML.
 
-Shared across all repos under Desktop/Github. Run it from inside a repo:
+Run it from inside a repo:
 
-    python ../plugin/scripts/render-spec.py <file.md>  # render one file
-    python ../plugin/scripts/render-spec.py # render all specs in docs/superpowers/specs
+    python <skill>/scripts/render-spec.py <file.md>  # render one file
+    python <skill>/scripts/render-spec.py  # render all specs in docs/superpowers/specs
 
 Each <name>.md produces a <name>.html next to it. The HTML is standalone
 (inline CSS, no external requests), mobile-first, and RTL-aware so Arabic

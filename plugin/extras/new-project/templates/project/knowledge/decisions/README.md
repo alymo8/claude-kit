@@ -33,7 +33,7 @@ with status `rejected`, so its reason survives; check the log before reopening o
 - internal details that are easy to reverse (names, file layout inside a
   module, private helpers);
 - bug fixes and dependency version bumps;
-- throwaway or `/ship-fast` POC repos, unless the POC is kept.
+- throwaway POC repos, unless the POC is kept.
 
 A decision that matches a NOT REQUIRED item needs no ADR, even if it also
 matches a MUST or SHOULD trigger.

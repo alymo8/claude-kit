@@ -138,7 +138,7 @@ The skills keep the rules and leave out the reasons; the reasons are here.
   command ignores its timeout (one child ran about 7 hours), so the 2-hour
   limit lives in `run-child.py`, which kills the whole process tree.
 - **Why a resume skips a child that wrote a stop marker:** lean `/ship`
-  writes `.claude/ship-stop/<slug>.md` in the main checkout only when a
+  writes `.agent-kit/ship-stop/<slug>.md` in the main checkout only when a
   stop rule fires; `run-child.py` counts it only when modified after the
   attempt started, so a marker left by an earlier run does not block, and
   only when the attempt ended on its own: a live child once wrote the marker
@@ -208,9 +208,6 @@ The skills keep the rules and leave out the reasons; the reasons are here.
   `Not logged in`: ask the user to run `claude` once with that
   `CLAUDE_CONFIG_DIR` and log in, then give each headless run
   `--allowedTools` (a skill that writes a record needs `Write` and `Bash`).
-- Removing (or renaming) a command also means deleting its generated
-  wrapper `plugin/agent-skills/<name>/`; `python plugin/scripts/agent-skills.py
-  --check` fails until the two match.
 - A tool call's output is not in `chunks/` while the turn runs: the live
   turn appends to `journal/<n>.jsonl` inside the session's
   `~/.vibe/logs/session/unified/<id>/` folder, and `chunks/*.json` is

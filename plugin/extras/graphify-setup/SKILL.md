@@ -6,11 +6,8 @@ description: Use when the user asks to set up, add or try Graphify, or wants a c
 # Graphify setup
 
 Sets up Graphify (PyPI package `graphifyy`, CLI `graphify`) in the current
-git repository the private way, in one pass: the tool is installed only on
-the user's yes, the code is parsed locally with no LLM (`--code-only` with
-`GRAPHIFY_BACKEND=none`), the agent hint is project-scoped, and nothing new
-shows up in the repository's git status. Run every command from the
-repository root.
+git repository, locally and privately, in one pass. Run every command from
+the repository root.
 
 ## Rules
 

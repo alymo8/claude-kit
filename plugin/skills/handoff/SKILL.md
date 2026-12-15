@@ -13,7 +13,7 @@ next session, shape Task, Next and Open questions around it.
    `knowledge/`, a locked decision in an ADR under `knowledge/decisions/`,
    a change of plan in the brief. Write those now; the handoff links to them.
 2. Get the path and the generated State section with this skill's script:
-   `python scripts/handoff.py path` and `python scripts/handoff.py state`.
+   `python <this skill's folder>/scripts/handoff.py path` and `... state`.
 3. Write the file at that path with these sections, in order:
 
    ```markdown

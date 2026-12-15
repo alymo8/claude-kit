@@ -167,6 +167,16 @@ def test_claude_marketplace_copy_links_nothing_and_imports_its_rules(tmp_path):
     assert f"@{(copy / 'rules.md').as_posix()}" in memory
 
 
+def test_claude_marketplace_prefers_the_stable_clone_rules(tmp_path):
+    config, _ = marketplace(tmp_path)
+    clone = config / "plugins" / "marketplaces" / "agent-kit" / "plugin"
+    clone.mkdir(parents=True)
+    (clone / "rules.md").write_text("# rules\n", encoding="utf-8")
+    assert run(tmp_path).returncode == 0
+    memory = (config / "CLAUDE.md").read_text("utf-8")
+    assert f"@{(clone / 'rules.md').as_posix()}" in memory
+
+
 def test_claude_marketplace_removes_own_link(tmp_path):
     run(tmp_path)
     marketplace(tmp_path)

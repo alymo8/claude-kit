@@ -509,7 +509,10 @@ def install_claude(home: Path, skills_dir: Path) -> int:
         return 1
     if copy is not None:
         print(f"{LINK_NAME} is installed from the marketplace ({copy}); not linking.")
-        rules = copy / "rules.md"
+        # The marketplace clone keeps its path across plugin updates; the
+        # versioned cache copy does not.
+        clone = config / "plugins" / "marketplaces" / LINK_NAME / "plugin" / "rules.md"
+        rules = clone if clone.exists() else copy / "rules.md"
     else:
         try:
             if install_link(skills_dir) is None:

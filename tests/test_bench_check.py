@@ -46,8 +46,8 @@ def test_ref_variant_builds_plugin_at_ref_unedited(tmp_path):
     # git archive applies the checkout's line-ending setting; compare the text.
     got = (a / "rules.md").read_bytes().replace(b"\r\n", b"\n")
     assert got == _at_head("rules.md")
-    ship = (b / "commands" / "ship.md").read_bytes().replace(b"\r\n", b"\n")
-    assert ship == _at_head("commands/ship.md")
+    ship = (b / "skills" / "ship" / "SKILL.md").read_bytes().replace(b"\r\n", b"\n")
+    assert ship == _at_head("skills/ship/SKILL.md")
 
 
 def test_unknown_ref_fails(tmp_path):
