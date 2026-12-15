@@ -285,6 +285,31 @@ def test_quick_end_to_end_with_stubbed_runs(tmp_path, monkeypatch, capsys):
     assert CAND in text and BASE in text and last in text
 
 
+def test_quick_tasks_and_workers_reach_run_bench(tmp_path, monkeypatch):
+    import json
+
+    def fake_git(*a, check=True):
+        return "" if a[0] != "rev-parse" else (CAND if "HEAD" in a[-1] else BASE)
+
+    calls = []
+
+    def fake_stage(script, args, suite_dir):
+        calls.append(args)
+        if script == "run_bench.py":
+            names = args[args.index("--variants") + 1].split(",")
+            with open(suite_dir / "results.jsonl", "w", encoding="utf-8") as f:
+                for v in names:
+                    f.write(json.dumps(row(v, "t1-slugify", cost=1.0)) + "\n")
+
+    monkeypatch.setenv("HARNESS_BENCH_DIR", str(tmp_path))
+    monkeypatch.setattr(check, "git", fake_git)
+    monkeypatch.setattr(check, "stage", fake_stage)
+    assert check.main(["quick", "--tasks", "t1-slugify", "--workers", "6"]) == 0
+    run = calls[0]
+    assert run[run.index("--tasks") + 1] == "t1-slugify"
+    assert run[run.index("--workers") + 1] == "6"
+
+
 def test_no_rerun_hint_when_a_failed_rule_misses_widely():
     rows = rows_for(SIX, cc=4.0, ct=740)
     r = check.suite_result("synthetic", rows, C, B, SIX)
