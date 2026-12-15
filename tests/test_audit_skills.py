@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from helpers import PLUGIN, load_module
 
-SKILLS = PLUGIN / "skills"
-AUDIT = SKILLS / "audit"
-DEEP = SKILLS / "audit-deep"
-CHECKER_REL = "../../scripts/check-findings.py"
+EXTRAS = PLUGIN / "extras"
+AUDIT = EXTRAS / "audit"
+DEEP = EXTRAS / "audit-deep"
+CHECKER_REL = "scripts/check-findings.py"
+DEEP_CHECKER_REL = "../audit/scripts/check-findings.py"
 
-cf = load_module(PLUGIN / "scripts" / "check-findings.py", "check_findings_s")
+cf = load_module(
+    PLUGIN / "extras" / "audit" / "scripts" / "check-findings.py", "check_findings_s"
+)
 
 
 def frontmatter(path):
@@ -57,11 +60,10 @@ def test_audit_skill_uses_rules_and_names_its_output():
     assert "docs/audit/audit.md" in body
     assert "## What is missing" in body
     assert "## Fix first" in body
-    assert "$ARGUMENTS" in body
 
 
 def test_no_hand_made_conventions_file():
-    for path in SKILLS.glob("audit*/**/*.md"):
+    for path in EXTRAS.glob("audit*/**/*.md"):
         assert "CLAUDE.md.local" not in read(path), path
 
 
@@ -99,8 +101,8 @@ def test_deep_references_resolve():
     body = read(DEEP / "SKILL.md")
     assert "../audit/rules.md" in body
     assert (DEEP / "../audit/rules.md").resolve().is_file()
-    assert CHECKER_REL in body
-    assert (DEEP / CHECKER_REL).resolve().is_file()
+    assert DEEP_CHECKER_REL in body
+    assert (DEEP / DEEP_CHECKER_REL).resolve().is_file()
 
 
 def test_every_phase_file_exists_and_is_referenced():
@@ -148,7 +150,7 @@ def test_report_phase_may_read_its_own_instructions():
 
 
 DUPES = AUDIT / "duplicates.md"
-CATALOG_REL = "../../scripts/function-catalog.py"
+CATALOG_REL = "scripts/function-catalog.py"
 COUNTS_LINE = (
     "<n> functions catalogued; <u> of <t> compare units dispatched; "
     "groups: <h> HIGH, <m> MEDIUM, <l> LOW"
@@ -244,7 +246,9 @@ def test_user_mode_names_script_report_and_checker():
         "Never read `.claude/settings.json`, `.claude/settings.local.json` "
         "or `.claude.json` in full"
     ) in text
-    assert (PLUGIN / "scripts" / "user-config-inventory.py").is_file()
+    assert (
+        PLUGIN / "extras" / "audit" / "scripts" / "user-config-inventory.py"
+    ).is_file()
 
 
 def test_user_mode_self_check_searches_report_for_env_values():

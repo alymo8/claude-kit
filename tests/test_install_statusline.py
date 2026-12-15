@@ -5,9 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "install-statusline.py"
+SCRIPT = PLUGIN / "extras" / "statusline" / "scripts" / "install-statusline.py"
 
 
 def test_adds_statusline_and_preserves_everything_else(tmp_path: Path):
@@ -27,7 +28,7 @@ def test_adds_statusline_and_preserves_everything_else(tmp_path: Path):
     assert data["statusLine"]["type"] == "command"
     command = data["statusLine"]["command"]
     assert command.startswith('python "')
-    assert command.endswith('/agent-kit/scripts/statusline.py"')
+    assert command.endswith('/statusline/scripts/statusline.py"')
     assert "\\" not in command
     assert "عربي" in settings.read_text(encoding="utf-8")  # ensure_ascii=False
 
@@ -70,7 +71,10 @@ def test_stable_copy_added_when_none_set(tmp_path: Path):
     assert mod.install(settings, tmp_path / "skills", stable=cfg) == "added"
     assert command_of(settings) == mod.stable_command(cfg)
     copy = cfg / "claude-kit" / "statusline.py"
-    assert copy.read_bytes() == (PLUGIN / "scripts" / "statusline.py").read_bytes()
+    assert (
+        copy.read_bytes()
+        == (PLUGIN / "extras" / "statusline" / "scripts" / "statusline.py").read_bytes()
+    )
 
 
 def test_stable_copy_leaves_unrelated_line(tmp_path: Path):
@@ -104,7 +108,22 @@ def test_rerun_refreshes_stable_copy(tmp_path: Path):
     copy = cfg / "claude-kit" / "statusline.py"
     copy.write_bytes(b"")
     assert mod.install(settings, tmp_path / "skills", stable=cfg) == "refreshed"
-    assert copy.read_bytes() == (PLUGIN / "scripts" / "statusline.py").read_bytes()
+    assert (
+        copy.read_bytes()
+        == (PLUGIN / "extras" / "statusline" / "scripts" / "statusline.py").read_bytes()
+    )
+
+
+@pytest.mark.parametrize("old_link", ["claude-kit", "agent-kit"])
+def test_legacy_link_path_migrates(tmp_path: Path, old_link: str):
+    skills = tmp_path / "skills"
+    old = (skills / old_link / "scripts" / "statusline.py").as_posix()
+    settings = tmp_path / "settings.json"
+    line = {"type": "command", "command": f'python "{old}"'}
+    settings.write_text(json.dumps({"statusLine": line}), encoding="utf-8")
+    mod = load_module(SCRIPT, "install_statusline")
+    assert mod.install(settings, skills) == "migrated"
+    assert command_of(settings) == mod.link_command(skills)
 
 
 def test_legacy_statusline_with_backslashes_migrates(tmp_path: Path):
@@ -124,7 +143,9 @@ def test_stable_line_survives_cache_version_change(tmp_path: Path):
     scripts = version / "scripts"
     scripts.mkdir(parents=True)
     for name in ("install-statusline.py", "statusline.py"):
-        shutil.copy2(PLUGIN / "scripts" / name, scripts / name)
+        shutil.copy2(
+            PLUGIN / "extras" / "statusline" / "scripts" / name, scripts / name
+        )
     cfg = tmp_path / "c f g"
     settings = cfg / "settings.json"
     result = run_script(

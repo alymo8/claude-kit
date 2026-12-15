@@ -13,6 +13,7 @@
 !/.gitignore
 !/.gitattributes
 !/CLAUDE.md
+!/AGENTS.md
 !/README.md
 !/LICENSE
 !/pyproject.toml
@@ -21,10 +22,7 @@
 !/knowledge/
 !/docs/
 !/tests/
-!/vendor/
 !/.github/
-!/scripts/
-!/lite/
 !/bench/
 
 # ...and never track secrets or local state, even inside the whitelisted dirs
@@ -33,11 +31,9 @@
 .env.*
 *.local
 __pycache__/
+.agent-kit/
 .pytest_cache/
 .ruff_cache/
-
-# claude plugin eval's default results folder, for eval runs made by hand
-plugin/evals/results/
 
 # Rendered spec/plan views are local only (see CLAUDE.md)
 docs/superpowers/**/*.html

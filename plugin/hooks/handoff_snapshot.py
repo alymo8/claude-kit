@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SessionEnd hook: refresh the branch's handoff file with the current git State.
 
-Creates ``.claude/handoffs/<branch>.md`` (with the last few user prompts) when
+Creates ``.agent-kit/handoffs/<branch>.md`` (with the last few user prompts) when
 none exists; otherwise replaces only its State section and State refreshed line,
 keeping Written so the handoff ages by its hand-written body. Outside a git repo
 it does nothing. Always exits 0 (ADR 0007).
@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "scripts"))
+sys.path.insert(0, str(HERE.parent / "skills" / "handoff" / "scripts"))
 
 import _transcript  # noqa: E402
 import handoff  # noqa: E402

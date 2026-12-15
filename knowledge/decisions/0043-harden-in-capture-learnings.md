@@ -1,6 +1,6 @@
 # ADR 0043: Harden step in capture-learnings
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-11-10
 
 ## Context

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "user-config-inventory.py"
+SCRIPT = PLUGIN / "extras" / "audit" / "scripts" / "user-config-inventory.py"
 inv = load_module(SCRIPT, "user_config_inventory")
 
 TOP_KEYS = (

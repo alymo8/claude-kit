@@ -1,6 +1,6 @@
 # ADR 0060: /ship review gets full repo rules, no generated files, approved plan decisions, and a delta bug check
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-11-30
 
 ## Context

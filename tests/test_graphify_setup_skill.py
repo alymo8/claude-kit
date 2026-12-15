@@ -6,7 +6,7 @@ import re
 
 from helpers import PLUGIN
 
-SKILL = PLUGIN / "skills" / "graphify-setup" / "SKILL.md"
+SKILL = PLUGIN / "extras" / "graphify-setup" / "SKILL.md"
 GLOBAL_INSTALL = re.compile(r"graphify install(?! --project)")
 
 

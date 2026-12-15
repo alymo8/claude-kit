@@ -6,9 +6,9 @@ import re
 
 from helpers import PLUGIN, load_module, run_script
 
-PRESENT = PLUGIN / "skills" / "present"
+PRESENT = PLUGIN / "extras" / "present"
 TEMPLATE = PRESENT / "template.html"
-SCRIPT = PLUGIN / "scripts" / "check-deck.py"
+SCRIPT = PLUGIN / "extras" / "present" / "scripts" / "check-deck.py"
 
 
 def frontmatter(text):

@@ -5,13 +5,13 @@
 
 ## Purpose
 
-Fixture for the /ship-many dry-run check.
+Fixture for the parallel-plan.py check.
 
 ## Scope
 
 **In:**
 
-- `plugin/scripts/parallel-plan.py`: x.
+- `plugin/skills/parallel/scripts/parallel-plan.py`: x.
 
 **Out:**
 

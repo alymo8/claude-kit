@@ -1,6 +1,6 @@
 # ADR 0027: ADR triggers: MUST, SHOULD, NOT REQUIRED
 
-- **Status:** accepted; amended by 0032 ([ADR 0032](0032-kit-map-inject.md): the decision-log fallback comes from the dispatch prompt), 0036 ([ADR 0036](0036-ship-auto-approves-plan-decisions.md): under `/ship`, MUST-trigger plan decisions get their ADR written by `/ship`)
+- **Status:** superseded by 0074 (was: accepted; amended by 0032 ([ADR 0032](0032-kit-map-inject.md): the decision-log fallback comes from the dispatch prompt), 0036 ([ADR 0036](0036-ship-auto-approves-plan-decisions.md): under `/ship`, MUST-trigger plan decisions get their ADR written by `/ship`))
 - **Date:** 2026-10-10
 
 ## Context

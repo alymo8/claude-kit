@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 from helpers import PLUGIN, REPO, broken_links, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "scaffold.py"
+SCRIPT = PLUGIN / "extras" / "new-project" / "scripts" / "scaffold.py"
 EXPECTED = [
+    "AGENTS.md",
     "CLAUDE.md",
     "README.md",
     ".gitignore",
@@ -26,7 +27,6 @@ EXPECTED = [
     "knowledge/archive/.gitkeep",
     "docs/superpowers/README.md",
     "docs/superpowers/specs/.gitkeep",
-    "docs/superpowers/plans/.gitkeep",
 ]
 
 
@@ -62,7 +62,8 @@ def test_new_project_has_every_file_and_one_commit(tmp_path, stack, marker):
     assert git("rev-list", "--count", "HEAD", cwd=dest) == "1"
     assert git("status", "--porcelain", cwd=dest) == ""
     assert marker in (dest / ".github/workflows/ci.yml").read_text("utf-8")
-    assert marker in (dest / "CLAUDE.md").read_text("utf-8")
+    assert marker in (dest / "AGENTS.md").read_text("utf-8")
+    assert (dest / "CLAUDE.md").read_text("utf-8") == "@AGENTS.md\n"
     assert "demo" in (dest / "README.md").read_text("utf-8")
     assert f"created: {len(EXPECTED)} files" in result.stdout
 
@@ -122,61 +123,28 @@ def test_default_parent_of_real_checkout():
     mod = load_module(SCRIPT, "scaffold_default_parent")
     assert mod.build_parser().get_default("parent") is None
     common = git("rev-parse", "--git-common-dir", cwd=REPO)
-    assert mod.default_parent(PLUGIN) == (REPO / common).resolve().parent
+    main = (REPO / common).resolve().parent
+    assert mod.default_parent(PLUGIN) == main.parent
 
 
 def copy_plugin(tmp_path: Path) -> Path:
-    """Copy the plugin as Claude Code's cache would; return the copy's scaffold.py."""
-    dest = tmp_path / "cache" / "agent-kit" / "1.0.0"
-    shutil.copytree(PLUGIN, dest, ignore=shutil.ignore_patterns("__pycache__"))
+    """Copy the new-project extra outside any repo; return the copy's scaffold.py."""
+    dest = tmp_path / "skills" / "new-project"
+    shutil.copytree(
+        PLUGIN / "extras" / "new-project",
+        dest,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     return dest / "scripts" / "scaffold.py"
 
 
-def fake_kit(path: Path) -> Path:
-    """A committed git repo that passes for a kit checkout."""
-    (path / "plugin").mkdir(parents=True)
-    (path / "plugin" / "rules.md").write_text("# rules\n", encoding="utf-8")
-    (path / ".claude-plugin").mkdir()
-    (path / ".claude-plugin" / "marketplace.json").write_text(
-        '{"name": "agent-kit"}\n', encoding="utf-8"
-    )
-    git("init", "-q", "-b", "main", cwd=path)
-    git("add", "-A", cwd=path)
-    ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
-    git(*ident, "commit", "-q", "-m", "init", cwd=path)
-    return path
-
-
-def test_default_parent_from_copy_outside_kit_is_cwd(tmp_path):
+def test_default_parent_outside_git_is_cwd(tmp_path):
     script = copy_plugin(tmp_path)
     work = tmp_path / "work"
     work.mkdir()
     result = run_script(script, "--name", "demo", "--stack", "python", cwd=work)
     assert result.returncode == 0, result.stderr
     assert (work / "demo" / "CLAUDE.md").is_file()
-
-
-def test_default_parent_in_child_repo_is_kit_root(tmp_path):
-    script = copy_plugin(tmp_path)
-    kit = fake_kit(tmp_path / "kit")
-    child = kit / "child"
-    child.mkdir()
-    git("init", "-q", "-b", "main", cwd=child)
-    result = run_script(script, "--name", "demo", "--stack", "python", cwd=child)
-    assert result.returncode == 0, result.stderr
-    assert (kit / "demo").is_dir()
-    assert not (child / "demo").exists()
-
-
-def test_default_parent_in_kit_worktree_is_main_checkout(tmp_path):
-    script = copy_plugin(tmp_path)
-    kit = fake_kit(tmp_path / "kit")
-    wt = (kit / ".claude" / "worktrees" / "wt").resolve()
-    git("worktree", "add", "-q", str(wt), cwd=kit)
-    result = run_script(script, "--name", "demo", "--stack", "python", cwd=wt)
-    assert result.returncode == 0, result.stderr
-    assert (kit / "demo").is_dir()
-    assert not (wt / "demo").exists()
 
 
 def test_default_parent_in_foreign_repo_subfolder_is_sibling(tmp_path):
@@ -207,7 +175,6 @@ def test_default_parent_in_foreign_worktree_is_main_checkouts_parent(tmp_path):
 
 def test_default_parent_repo_at_root_exits_2(tmp_path, monkeypatch, capsys):
     mod = load_module(SCRIPT, "scaffold_root_repo")
-    monkeypatch.setattr(mod, "PLUGIN_ROOT", tmp_path / "cache" / "plugin")
     monkeypatch.setattr(mod, "main_checkout", lambda path: Path(path.anchor))
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -257,14 +224,12 @@ def test_adopt_creates_only_missing_files_and_never_commits(repo):
     assert (repo / ".github/workflows/ci.yml").exists()
     assert (repo / "knowledge/decisions/0000-template.md").exists()
     assert not (repo / "docs/superpowers/specs/.gitkeep").exists()
-    assert (repo / "docs/superpowers/plans/.gitkeep").exists()
+    assert (repo / "AGENTS.md").exists()
     assert git("rev-list", "--count", "HEAD", cwd=repo) == "1"
     assert "skipped (already present):" in result.stdout
     assert "CLAUDE.md" in result.stdout.split("skipped (already present):")[1]
     assert "docs/superpowers/**/*.html" in result.stdout
     assert "existing" in (repo / "README.md").read_text("utf-8")
-    index = (repo / "docs/superpowers/README.md").read_text("utf-8")
-    assert "[X](specs/2026-01-01-x-design.md)" in index, "index regenerated on adopt"
 
 
 def test_adopt_outside_git_is_refused(tmp_path):
@@ -293,7 +258,6 @@ def test_adopt_keeps_a_hand_written_index(repo):
     assert (
         git("status", "--porcelain", "--", "docs/superpowers/README.md", cwd=repo) == ""
     )
-    assert "left as-is" in result.stdout
 
 
 def test_scaffolded_files_use_lf_newlines(tmp_path):
@@ -318,7 +282,7 @@ def test_git_binary_missing_removes_freshly_created_directory(tmp_path, monkeypa
     assert not (tmp_path / "demo").exists()
 
 
-def test_new_project_ignores_handoffs_and_points_at_session_hygiene(tmp_path):
+def test_new_project_ignores_agent_kit_state(tmp_path):
     result = run_script(
         SCRIPT,
         "--name",
@@ -330,15 +294,14 @@ def test_new_project_ignores_handoffs_and_points_at_session_hygiene(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     gitignore = (tmp_path / "demo" / ".gitignore").read_text("utf-8")
-    assert ".claude/handoffs/" in gitignore
-    claude_md = (tmp_path / "demo" / "CLAUDE.md").read_text("utf-8")
-    assert "lean-context" in claude_md and "/handoff" in claude_md
+    assert ".agent-kit/" in gitignore
+    assert ".claude/handoffs/" not in gitignore
 
 
-def test_adopt_reminder_mentions_handoffs(repo):
+def test_adopt_reminder_mentions_agent_kit_state(repo):
     result = run_script(SCRIPT, "--adopt", "--stack", "node", "--dest", str(repo))
     assert result.returncode == 0, result.stderr
-    assert ".claude/handoffs/" in result.stdout
+    assert ".agent-kit/" in result.stdout
 
 
 README_CHECK = "check .github/workflows/README.md: its required check names"
@@ -350,6 +313,7 @@ def test_new_project_points_at_required_checks(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "mark build-test and gitleaks as required checks" in result.stdout
+    assert "fill in AGENTS.md" in result.stdout
 
 
 def test_adopt_with_own_ci_warns_about_check_names(repo):

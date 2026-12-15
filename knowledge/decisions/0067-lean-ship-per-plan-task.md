@@ -1,6 +1,6 @@
 # ADR 0067: Lean `/ship` measured per plan task, with split plan gating and a coordinating main session
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-12-05
 
 ## Context

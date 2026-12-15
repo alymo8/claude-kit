@@ -1,8 +1,8 @@
 import re
 
-from helpers import PLUGIN, load_module
+from helpers import PLUGIN
 
-TEMPLATES = PLUGIN / "templates"
+TEMPLATES = PLUGIN / "extras" / "new-project" / "templates"
 PROJECT = TEMPLATES / "project"
 PLACEHOLDER_RE = re.compile(r"\{\{[a-z_]+\}\}")
 ALLOWED = {
@@ -13,6 +13,7 @@ ALLOWED = {
     "{{stack_gitignore}}",
 }
 EXPECTED = [
+    "AGENTS.md",
     "CLAUDE.md",
     "README.md",
     ".gitignore",
@@ -29,7 +30,6 @@ EXPECTED = [
     "knowledge/archive/.gitkeep",
     "docs/superpowers/README.md",
     "docs/superpowers/specs/.gitkeep",
-    "docs/superpowers/plans/.gitkeep",
 ]
 
 
@@ -54,13 +54,8 @@ def test_only_allowed_placeholders_are_used():
     assert used <= ALLOWED, used - ALLOWED
 
 
-def test_empty_index_template_matches_generator_output(tmp_path):
-    docs = tmp_path / "docs" / "superpowers"
-    (docs / "specs").mkdir(parents=True)
-    (docs / "plans").mkdir()
-    generated = load_module(PLUGIN / "scripts" / "spec-index.py", "si").render(docs)
-    template = (PROJECT / "docs" / "superpowers" / "README.md").read_text("utf-8")
-    assert template == generated
+def test_claude_md_imports_agents_md():
+    assert (PROJECT / "CLAUDE.md").read_text("utf-8") == "@AGENTS.md\n"
 
 
 def test_claude_review_is_disabled_by_default():
@@ -111,7 +106,6 @@ def test_kit_secret_scan_matches_template():
     assert KIT_SECRET_SCAN.read_bytes() == SECRET_SCAN.read_bytes()
 
 
-CONVENTION = PLUGIN / "conventions" / "decision-log.md"
 DECISIONS_README = PROJECT / "knowledge" / "decisions" / "README.md"
 
 
@@ -122,14 +116,11 @@ def _section(text, heading="## When to write one"):
     return heading + (rest if end == -1 else rest[: end + 1])
 
 
-def test_adr_triggers_match_convention():
-    convention = CONVENTION.read_text(encoding="utf-8")
+def test_adr_template_has_triggers_before_index():
     template = DECISIONS_README.read_text(encoding="utf-8")
-    section = _section(convention)
-    assert section == _section(template)
+    section = _section(template)
     for marker in ("**MUST**", "**SHOULD**", "**NOT REQUIRED:**"):
         assert marker in section
-    assert "significant and meant to stick" not in convention
     assert "\n## Index\n" in template
     assert template.index("## When to write one") < template.index("## Index")
     assert template.index("## Index") < template.index("| # | Title |")

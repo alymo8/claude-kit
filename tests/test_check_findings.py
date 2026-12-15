@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 from helpers import PLUGIN, load_module
 
-cf = load_module(PLUGIN / "scripts" / "check-findings.py", "check_findings")
+cf = load_module(
+    PLUGIN / "extras" / "audit" / "scripts" / "check-findings.py", "check_findings"
+)
 
 SRC = "import os\n\n\ndef run(cmd):\n    os.system(cmd)  # noqa\n    return True\n"
 

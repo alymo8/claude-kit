@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from helpers import PLUGIN
 
-TEXT = (PLUGIN / "commands" / "docker-compact.md").read_text(encoding="utf-8")
+TEXT = (PLUGIN / "extras" / "docker-compact" / "SKILL.md").read_text(encoding="utf-8")
 FLAT = " ".join(TEXT.split())
 
 
@@ -15,8 +15,10 @@ def test_frontmatter_user_only():
 
 
 def test_runs_status_script_and_path_flag():
-    assert '"${CLAUDE_PLUGIN_ROOT}/scripts/docker-disk.py"' in TEXT
-    assert "<plugin root>/scripts/docker-disk.py" in TEXT
+    assert '"<skill>/scripts/docker-disk.py"' in TEXT
+    assert (
+        PLUGIN / "extras" / "docker-compact" / "scripts" / "docker-disk.py"
+    ).is_file()
     assert "--path" in TEXT and "skipped" in TEXT
 
 

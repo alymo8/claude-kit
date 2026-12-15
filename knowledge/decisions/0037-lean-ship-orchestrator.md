@@ -1,6 +1,6 @@
 # ADR 0037: /ship's main session coordinates; subagents write the plan and the code
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-10-20
 
 Amended by [ADR 0067](0067-lean-ship-per-plan-task.md): cost is measured per plan task (baseline 1.31M, target 0.92M), plan writing and plan gating run as separate subagents, and red suites and red CI go to a fix subagent.

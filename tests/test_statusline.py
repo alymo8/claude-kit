@@ -3,7 +3,7 @@ import re
 
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "statusline.py"
+SCRIPT = PLUGIN / "extras" / "statusline" / "scripts" / "statusline.py"
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 SAMPLE = {

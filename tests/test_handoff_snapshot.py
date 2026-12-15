@@ -95,7 +95,7 @@ def test_hook_writes_handoff_with_recent_prompts(repo, transcript):
     )
     result = run_script(HOOK, stdin=event, cwd=repo)
     assert result.returncode == 0, result.stderr
-    text = (repo / ".claude" / "handoffs" / "main.md").read_text(encoding="utf-8")
+    text = (repo / ".agent-kit" / "handoffs" / "main.md").read_text(encoding="utf-8")
     assert "## State" in text
     assert "- last prompt" in text
     assert "meta line" not in text
@@ -107,17 +107,17 @@ def test_hook_is_silent_outside_git(tmp_path, transcript):
     event = json.dumps({"cwd": str(plain), "transcript_path": str(transcript)})
     result = run_script(HOOK, stdin=event, cwd=plain)
     assert result.returncode == 0
-    assert not (plain / ".claude").exists()
+    assert not (plain / ".agent-kit").exists()
 
 
 def test_hook_survives_malformed_stdin(repo):
     result = run_script(HOOK, stdin="{not json", cwd=repo)
     assert result.returncode == 0
-    assert not (repo / ".claude").exists()
+    assert not (repo / ".agent-kit").exists()
 
 
 def test_hook_survives_missing_transcript(repo):
     event = json.dumps({"cwd": str(repo), "transcript_path": str(repo / "none")})
     result = run_script(HOOK, stdin=event, cwd=repo)
     assert result.returncode == 0
-    assert (repo / ".claude" / "handoffs" / "main.md").exists()
+    assert (repo / ".agent-kit" / "handoffs" / "main.md").exists()

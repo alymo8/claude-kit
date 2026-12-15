@@ -10,7 +10,10 @@ from pathlib import Path
 import pytest
 from helpers import PLUGIN, load_module
 
-MOD = load_module(PLUGIN / "scripts" / "archive-session.py", "archive_session")
+MOD = load_module(
+    PLUGIN / "extras" / "archive-session" / "scripts" / "archive-session.py",
+    "archive_session",
+)
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+\+00:00$")
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from helpers import PLUGIN
 
-TEXT = (PLUGIN / "commands" / "archive-session.md").read_text(encoding="utf-8")
+TEXT = (PLUGIN / "extras" / "archive-session" / "SKILL.md").read_text(encoding="utf-8")
 FLAT = " ".join(TEXT.replace("`", "").split())
 
 
@@ -22,7 +22,10 @@ def test_runs_the_script_for_each_step():
         'archive-session.py" status --token TOKEN',
     ):
         assert needle in FLAT, needle
-    assert '"${CLAUDE_PLUGIN_ROOT}/scripts/archive-session.py"' in TEXT
+    assert '"<skill>/scripts/archive-session.py"' in TEXT
+    assert (
+        PLUGIN / "extras" / "archive-session" / "scripts" / "archive-session.py"
+    ).is_file()
 
 
 def test_token_two_pass_and_no_user_wait():

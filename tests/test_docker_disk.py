@@ -22,7 +22,10 @@ DOCKER = (
 
 @pytest.fixture
 def mod():
-    return load_module(PLUGIN / "scripts" / "docker-disk.py", "docker_disk")
+    return load_module(
+        PLUGIN / "extras" / "docker-compact" / "scripts" / "docker-disk.py",
+        "docker_disk",
+    )
 
 
 def fake_run(monkeypatch, mod, responses, calls=None):

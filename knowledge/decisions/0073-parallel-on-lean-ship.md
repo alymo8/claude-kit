@@ -1,6 +1,6 @@
 # ADR 0073: `/parallel` coordinates child `/ship` sessions that each merge their own spec
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-12-13
 
 ## Context

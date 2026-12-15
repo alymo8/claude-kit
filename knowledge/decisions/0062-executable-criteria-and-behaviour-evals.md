@@ -1,6 +1,6 @@
 # ADR 0062: Success criteria are executable checks, written first, with behaviour evals for prompt changes
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-12-03
 
 ## Context

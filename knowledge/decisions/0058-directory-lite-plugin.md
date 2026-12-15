@@ -1,6 +1,6 @@
 # ADR 0058: A Markdown-only agent-kit-lite plugin, generated from plugin/, is what the directory lists
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-11-28
 
 ## Context

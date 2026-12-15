@@ -355,3 +355,14 @@ def test_stop_skips_later_runs_but_still_judges(tmp_path, monkeypatch):
     monkeypatch.setattr(check, "preflight_docker", lambda work: None)
     assert check.main(["full"]) == 1
     assert calls == [("run_bench.py", "synthetic"), ("judge.py", "synthetic")]
+
+
+def test_v4_plugin_rules_reach_the_bench_prompt(tmp_path):
+    (tmp_path / "hooks").mkdir()
+    (tmp_path / "rules.md").write_text("# Rules\n- one\n", encoding="utf-8")
+    (tmp_path / "hooks" / "hooks.json").write_text("{}", encoding="utf-8")
+    assert run_bench.installed_rules(tmp_path) == "# Rules\n- one"
+    (tmp_path / "hooks" / "hooks.json").write_text(
+        '{"x": "workspace_rules_inject.py"}', encoding="utf-8"
+    )
+    assert run_bench.installed_rules(tmp_path) == ""

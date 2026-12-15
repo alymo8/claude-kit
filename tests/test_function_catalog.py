@@ -9,7 +9,7 @@ from pathlib import Path
 
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "function-catalog.py"
+SCRIPT = PLUGIN / "extras" / "audit" / "scripts" / "function-catalog.py"
 FIXTURES = Path(__file__).parent / "fixtures" / "function_catalog"
 
 EXPECTED = [

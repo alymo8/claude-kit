@@ -1,6 +1,6 @@
 # ADR 0061: /ship runs without mid-run waits
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-12-01
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0008: Session handoff files are gitignored, per branch, per work tree
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-09-18
 
 ## Context

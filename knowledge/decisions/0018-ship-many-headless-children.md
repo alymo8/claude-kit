@@ -1,6 +1,6 @@
 # ADR 0018: `/ship-many` runs independent specs as headless `/ship` children
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-10-01
 
 ## Context

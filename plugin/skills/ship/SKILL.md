@@ -1,0 +1,75 @@
+---
+name: ship
+description: "Use when the user asks to ship a change: a task in plain words or a brief file. Lands it on main without further check-ins: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
+argument-hint: "[--pr-only] <task text | brief.md>"
+disable-model-invocation: true
+---
+
+# ship
+
+Ship what the user named: a brief file (a `*.md` path) or a task in plain
+words. With no argument, take the newest `*.md` under
+`docs/superpowers/specs/`. Text after a brief path is a coordinator's note.
+Asking for `ship` is the user's approval for every step below, the merge
+included (with `--pr-only`, up to a green PR): do not ask anything. Where the
+brief leaves a question open, take the simplest answer that keeps the change
+reversible, note it for the PR under **Questions**, and go on.
+
+`<slug>`: the brief's file name without `.md`, a leading `YYYY-MM-DD-` and a
+trailing `-design`; for plain text, 2–5 words of the task in kebab case.
+`<title>`: the brief's first `# ` heading, or one line that names the task.
+
+**Stop** only when the tests stay red after 3 fix attempts, a review finding
+needs a product decision the brief does not settle, or the merge is refused.
+Then write `.agent-kit/ship-stop/<slug>.md` in the main checkout (the reason,
+what you tried, the branch, the PR; add `.agent-kit/` to `.git/info/exclude`
+if missing), reply `Stopped: <reason>`, and end. A later `ship` of the same
+task continues from there. Never write that marker to record progress.
+
+When the prompt has a `Coordinator:` line, a coordinator started this run:
+never ask the user (a question you would stop on goes to the coordinator as
+its note says), skip the fast-forward of local `main`, and end with the
+Report or `Stopped:` line.
+
+1. **Worktree.** `git fetch origin`. If a merged PR from `feat/<slug>` has
+   `<title>` (`gh pr list --head feat/<slug> --state merged`), go to step 6.
+   Earlier work resumes: use an existing worktree on `feat/<slug>`, else
+   `git worktree add .worktrees/<slug> feat/<slug>` when the branch exists
+   locally or on `origin`, else
+   `git worktree add .worktrees/<slug> -b feat/<slug> origin/main`. On a
+   resume, read the brief and `git log origin/main..HEAD` and continue from
+   the first step not done. Commit the brief to the branch if it is not
+   there. Run the project's test suite (its `AGENTS.md` or `CLAUDE.md` says
+   how): green before you change anything on a new branch; on a resumed one,
+   red tests are the work to finish.
+2. **Build.** For each piece of the change: write the failing test that
+   defines done, make it pass, run the full suite, commit. Never weaken or
+   delete a test to make it pass.
+3. **Review.** Get one fresh review of `git diff origin/main...HEAD` against
+   the brief or task: a subagent with no memory of this session if your
+   agent has them, else a separate pass that rereads both from disk. Ask for
+   bugs, mismatches with the brief and missing tests, each rated Critical,
+   Important or Minor. Fix every Critical and Important finding you can
+   confirm, run the suite, commit. Minor ones go in the PR body.
+4. **PR.** `git push -u origin feat/<slug>`, then `gh pr create` titled
+   `<title>`. Body: what changed, how it was verified, **Questions**,
+   findings left. `gh pr checks --watch`; on red, fix, push, repeat. With
+   `--pr-only`, go to step 7 once CI is green.
+5. **Merge.** `git fetch origin`; if `origin/main` is not an ancestor of
+   `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
+   wait for green CI again. Then `gh pr merge --squash --delete-branch` and
+   confirm `MERGED` with `gh pr view --json state`.
+6. **Verify and clean up.** In a detached temporary worktree of
+   `origin/main` outside the repo, run the suite, then remove it. Remove the
+   feature worktree, `git worktree prune`, delete `feat/<slug>` locally and
+   on `origin`, delete the stop marker if present, and fast-forward local
+   `main` if it is checked out and clean. Clean up anything else the task
+   created (containers, images, volumes: only those it labelled). For each
+   check the brief marks as after merge, open a GitHub issue that names the
+   check and when it is due.
+7. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
+   `Done: PR #<PR> is green` with `--pr-only`), then the questions you
+   answered yourself, the findings left, the suite result, and any issue
+   opened. If you hit a non-obvious gotcha, add one line for it to the
+   repo's `AGENTS.md` or `knowledge/` in the PR (before the merge) and name
+   it here.

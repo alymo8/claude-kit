@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from helpers import PLUGIN
 
-SKILL = PLUGIN / "skills" / "pr-review-respond" / "SKILL.md"
+SKILL = PLUGIN / "extras" / "pr-review-respond" / "SKILL.md"
 
 
 def frontmatter(text):
@@ -32,7 +32,6 @@ def test_body_names_the_steps_and_tools():
     text = body()
     for needle in (
         "review-threads.py",
-        "superpowers:receiving-code-review",
         "AskUserQuestion",
         "clarify",
         "Never resolve",

@@ -1,0 +1,16 @@
+# Secrets and local state: never commit
+.env
+.env.*
+*.local
+
+# Local reading views of specs/plans (rendered on demand by /spec-html)
+docs/superpowers/**/*.html
+
+# Claude Code worktrees
+.claude/worktrees/
+
+# agent-kit local state (handoffs, stop markers): never committed
+.agent-kit/
+
+# Stack
+{{stack_gitignore}}

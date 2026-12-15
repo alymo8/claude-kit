@@ -1,6 +1,6 @@
 # ADR 0015: A spec gate replaces the user's full read of a spec
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-09-30
 
 ## Context

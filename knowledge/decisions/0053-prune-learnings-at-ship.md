@@ -1,6 +1,6 @@
 # ADR 0053: Prune learnings at ship
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-11-23
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR 0020: Gates end with a verification round; blocking is a fixed set of classes
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-10-02
 
 Amended by [ADR 0067](0067-lean-ship-per-plan-task.md): the plan gate's 3 discovery + 2 verification round limits can be lowered by its caller; `/ship` runs it at 2 + 1.

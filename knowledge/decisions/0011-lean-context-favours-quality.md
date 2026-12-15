@@ -1,6 +1,6 @@
 # ADR 0011: Lean context favours quality over tokens when reading code
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-09-25
 - **Refines:** the 2026-09-18 session-hygiene design
   (`docs/superpowers/specs/2026-09-18-session-hygiene-design.md`, lean-context

@@ -1,6 +1,6 @@
 # ADR 0023: `/ship-fast` hands over a running POC; cleanup waits for the user
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-10-07
 
 ## Context
