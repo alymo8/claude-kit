@@ -391,3 +391,18 @@ def test_v4_plugin_rules_reach_the_bench_prompt(tmp_path):
         '{"x": "workspace_rules_inject.py"}', encoding="utf-8"
     )
     assert run_bench.installed_rules(tmp_path) == ""
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        "Failed to authenticate: this login reached its time limit",
+        "Not logged in · Please run /login",
+    ],
+)
+def test_a_failed_login_is_an_outage_not_a_result(msg):
+    attempt = {
+        "timed_out": False,
+        "result": {"session_id": "s", "is_error": True, "result": msg},
+    }
+    assert run_bench._outage(attempt)

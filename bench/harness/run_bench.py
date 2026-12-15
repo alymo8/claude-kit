@@ -316,7 +316,7 @@ def _limited(a):
 
 
 _OUTAGE = ("API Error", "Connection error", "ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "fetch failed",
-           "Request timed out", "Unable to connect")
+           "Request timed out", "Unable to connect", "Failed to authenticate", "Not logged in")
 
 
 def _outage(a):
