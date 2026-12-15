@@ -1,6 +1,6 @@
 # ADR 0064: after merge checks get a committed follow-up ledger and one keep, fix forward or simplify decision
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-12-04
 
 ## Context

@@ -1,6 +1,7 @@
 """A two-level harness check: a candidate kit against a baseline, one verdict line.
 
 python check.py quick [--candidate HEAD] [--baseline origin/main] [--reps 1] [--cap 40]
+                      [--tasks t1-slugify,t11-semver] [--workers 6]
 python check.py full  [--candidate HEAD] [--baseline origin/main] [--reps 2] [--cap 140]
 
 quick runs the 6 hard synthetic tasks on both arms; full adds 6 SWE-bench instances (Docker).
@@ -236,6 +237,8 @@ def parse(argv):
         p.add_argument("--baseline", default="origin/main")
         p.add_argument("--reps", type=int, default=reps)
         p.add_argument("--cap", type=float, default=cap)
+        p.add_argument("--tasks", help="comma-separated synthetic task ids (default: the 6 hard ones)")
+        p.add_argument("--workers", type=int, default=2)
     return ap.parse_args(argv)
 
 
@@ -251,7 +254,8 @@ def main(argv=None):
     names = (f"cand@{cand[:12]}", f"base@{base[:12]}")
     work = bench_dir() / f"check-{datetime.datetime.now():%Y%m%d-%H%M%S}"
     work.mkdir(parents=True)
-    suites = [("synthetic", SYNTHETIC, a.reps if a.level == "quick" else 1)]
+    synthetic = a.tasks.split(",") if a.tasks else SYNTHETIC
+    suites = [("synthetic", synthetic, a.reps if a.level == "quick" else 1)]
     if a.level == "full":
         preflight_docker(work)
         suites.append(("swe", SWE, a.reps))
@@ -266,7 +270,7 @@ def main(argv=None):
         cap = run_cap(a.cap, spent(work))
         if not stopped and cap > 0:
             args = ["run", "--variants", ",".join(names), "--tasks", ",".join(task_ids),
-                    "--reps", str(reps), "--workers", "2", "--cap", f"{cap:.2f}"]
+                    "--reps", str(reps), "--workers", str(a.workers), "--cap", f"{cap:.2f}"]
             stage("run_bench.py", args + (["--suite", "swe"] if suite == "swe" else []), d)
             stopped = any((d / f).exists() for f in INVALID)
         elif not stopped:

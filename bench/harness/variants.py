@@ -163,7 +163,9 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or VARIANTS:
         d = build(out, name)
-        ship = d / "commands" / "ship.md"
+        ship = d / "skills" / "ship" / "SKILL.md"
+        if not ship.exists():
+            ship = d / "commands" / "ship.md"
         rules = d / "rules.md"
         print(f"{name:12} md-words={words(d):6} ship.md={len(ship.read_text(encoding='utf-8').split()) if ship.exists() else 0:5} "
               f"rules.md={len(rules.read_text(encoding='utf-8').split()) if rules.exists() else 0:5}")

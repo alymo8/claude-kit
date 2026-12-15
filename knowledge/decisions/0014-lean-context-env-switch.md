@@ -1,6 +1,6 @@
 # ADR 0014: Lean context is switched by an env var, on by default
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-09-29
 
 ## Context

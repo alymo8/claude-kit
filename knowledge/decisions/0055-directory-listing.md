@@ -1,6 +1,6 @@
 # ADR 0055: The kit targets Anthropic's plugin directory, and /new-project defaults to a sibling folder
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-11-24
 - **See:** [ADR 0058](0058-directory-lite-plugin.md) (the directory is submitted the generated lite plugin; this ADR still holds for plugin/)
 

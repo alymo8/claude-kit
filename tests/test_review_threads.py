@@ -8,7 +8,7 @@ import json
 import pytest
 from helpers import PLUGIN, REPO, load_module
 
-SCRIPT = PLUGIN / "scripts" / "review-threads.py"
+SCRIPT = PLUGIN / "extras" / "pr-review-respond" / "scripts" / "review-threads.py"
 FIXTURE = REPO / "tests" / "fixtures" / "review_threads" / "pr.json"
 
 rt = load_module(SCRIPT, "review_threads")

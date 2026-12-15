@@ -3,7 +3,7 @@ import time
 
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "open-spec.py"
+SCRIPT = PLUGIN / "extras" / "spec-html" / "scripts" / "open-spec.py"
 
 
 def make_repo(tmp_path):

@@ -46,8 +46,8 @@ def test_ref_variant_builds_plugin_at_ref_unedited(tmp_path):
     # git archive applies the checkout's line-ending setting; compare the text.
     got = (a / "rules.md").read_bytes().replace(b"\r\n", b"\n")
     assert got == _at_head("rules.md")
-    ship = (b / "commands" / "ship.md").read_bytes().replace(b"\r\n", b"\n")
-    assert ship == _at_head("commands/ship.md")
+    ship = (b / "skills" / "ship" / "SKILL.md").read_bytes().replace(b"\r\n", b"\n")
+    assert ship == _at_head("skills/ship/SKILL.md")
 
 
 def test_unknown_ref_fails(tmp_path):
@@ -285,6 +285,31 @@ def test_quick_end_to_end_with_stubbed_runs(tmp_path, monkeypatch, capsys):
     assert CAND in text and BASE in text and last in text
 
 
+def test_quick_tasks_and_workers_reach_run_bench(tmp_path, monkeypatch):
+    import json
+
+    def fake_git(*a, check=True):
+        return "" if a[0] != "rev-parse" else (CAND if "HEAD" in a[-1] else BASE)
+
+    calls = []
+
+    def fake_stage(script, args, suite_dir):
+        calls.append(args)
+        if script == "run_bench.py":
+            names = args[args.index("--variants") + 1].split(",")
+            with open(suite_dir / "results.jsonl", "w", encoding="utf-8") as f:
+                for v in names:
+                    f.write(json.dumps(row(v, "t1-slugify", cost=1.0)) + "\n")
+
+    monkeypatch.setenv("HARNESS_BENCH_DIR", str(tmp_path))
+    monkeypatch.setattr(check, "git", fake_git)
+    monkeypatch.setattr(check, "stage", fake_stage)
+    assert check.main(["quick", "--tasks", "t1-slugify", "--workers", "6"]) == 0
+    run = calls[0]
+    assert run[run.index("--tasks") + 1] == "t1-slugify"
+    assert run[run.index("--workers") + 1] == "6"
+
+
 def test_no_rerun_hint_when_a_failed_rule_misses_widely():
     rows = rows_for(SIX, cc=4.0, ct=740)
     r = check.suite_result("synthetic", rows, C, B, SIX)
@@ -355,3 +380,29 @@ def test_stop_skips_later_runs_but_still_judges(tmp_path, monkeypatch):
     monkeypatch.setattr(check, "preflight_docker", lambda work: None)
     assert check.main(["full"]) == 1
     assert calls == [("run_bench.py", "synthetic"), ("judge.py", "synthetic")]
+
+
+def test_v4_plugin_rules_reach_the_bench_prompt(tmp_path):
+    (tmp_path / "hooks").mkdir()
+    (tmp_path / "rules.md").write_text("# Rules\n- one\n", encoding="utf-8")
+    (tmp_path / "hooks" / "hooks.json").write_text("{}", encoding="utf-8")
+    assert run_bench.installed_rules(tmp_path) == "# Rules\n- one"
+    (tmp_path / "hooks" / "hooks.json").write_text(
+        '{"x": "workspace_rules_inject.py"}', encoding="utf-8"
+    )
+    assert run_bench.installed_rules(tmp_path) == ""
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        "Failed to authenticate: this login reached its time limit",
+        "Not logged in · Please run /login",
+    ],
+)
+def test_a_failed_login_is_an_outage_not_a_result(msg):
+    attempt = {
+        "timed_out": False,
+        "result": {"session_id": "s", "is_error": True, "result": msg},
+    }
+    assert run_bench._outage(attempt)

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "scripts"))
+sys.path.insert(0, str(HERE.parent / "skills" / "handoff" / "scripts"))
 
 import handoff  # noqa: E402
 
@@ -48,7 +48,7 @@ def render(cwd: Path, now: datetime) -> str:
     top = handoff.work_tree(cwd)
     if top is None:
         return ""
-    folder = top / ".claude" / "handoffs"
+    folder = top / ".agent-kit" / "handoffs"
     if not folder.is_dir():
         return ""
     limit = timedelta(days=MAX_AGE_DAYS)

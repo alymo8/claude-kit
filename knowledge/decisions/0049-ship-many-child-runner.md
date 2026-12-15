@@ -1,6 +1,6 @@
 # ADR 0049: `/ship-many` children run through a runner with a time limit, one resume and keep-awake
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-11-18
 
 ## Context

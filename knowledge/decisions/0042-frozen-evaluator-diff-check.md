@@ -1,6 +1,6 @@
 # ADR 0042: Frozen evaluator as a diff check and a stop rule
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-11-10
 
 ## Context

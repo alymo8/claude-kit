@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "token-report.py"
+SCRIPT = PLUGIN / "extras" / "token-report" / "scripts" / "token-report.py"
 FROM = "2026-12-05T10:00:00Z"
 TO = "2026-12-05T10:30:00Z"
 EARLY = "2000-01-01T00:00:00Z"

@@ -1,6 +1,6 @@
 # ADR 0003: Specs and plans live under `docs/superpowers/`
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-09-14
 
 ## Context

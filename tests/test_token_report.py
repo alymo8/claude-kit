@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "token-report.py"
+SCRIPT = PLUGIN / "extras" / "token-report" / "scripts" / "token-report.py"
 
 
 def assistant(ctx: int, tool: dict | None = None) -> str:

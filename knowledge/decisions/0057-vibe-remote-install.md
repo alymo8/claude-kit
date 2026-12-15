@@ -1,6 +1,6 @@
 # ADR 0057: Vibe users install the kit with a one-line remote bootstrap
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-11-25
 
 ## Context

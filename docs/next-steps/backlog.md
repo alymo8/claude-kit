@@ -4,6 +4,11 @@ Ordered next steps for the kit. Each entry links the note it came from.
 Pick the top open entry as the next spec. Status: idea, not started,
 in progress, done (with PR or ADR).
 
+v4 ([ADR 0074](../../knowledge/decisions/0074-portable-thin-kit.md)) removed
+the gates, the follow-up ledger and the playbooks several entries below build
+on; read those entries as history, and restore a piece from `v3.1.1` only
+when a measured need appears.
+
 ## 1. Executable checks and behaviour evals (spec #2)
 
 - **Status:** done (#86, ADR 0062, v1.6.0); criterion 9 checked after merge
@@ -43,7 +48,7 @@ in progress, done (with PR or ADR).
   first real `/parallel` run in a private project repo (2 lanes, 6 merges,
   5.9 merges per owner hour, lanes kept to their files) missed row 7 on
   asks and red checks, fixed forward in #101
-  ([follow-up](../superpowers/followups/2026-12-04-parallel-mode-7.md)).
+  (follow-up, ledger removed in v4).
   The harness bench (`bench/harness/RESULTS.md`, 2026-12-10) measured
   single-spec `/ship` only: Agent Teams never start in headless runs, so
   it says nothing about `/parallel`. Goal layer design is next (decided
@@ -86,7 +91,7 @@ in progress, done (with PR or ADR).
 
 - **Status:** done (#93, ADR 0065, v2.2.0); coordinator rule ADR 0066;
   row 7 checked after the first `/parallel` run
-  ([follow-up](../superpowers/followups/2026-12-04-parallel-mode-7.md)).
+  (follow-up, ledger removed in v4).
   Reworked in v3.1.0 (ADR 0073): `/parallel` now runs child `/ship`
   sessions on lean `/ship`, each to its own squash-merge on `main`, in
   waves of file-disjoint specs; the lanes below are retired
@@ -102,7 +107,7 @@ in progress, done (with PR or ADR).
 ## 9. Bring lean `/ship` under its cost targets
 
 - **Status:** done (ADR 0067, v2.3.0); rows 9 and 10 checked after merge
-- **From:** [lean `/ship` follow-up](../superpowers/followups/2026-10-20-lean-ship-orchestrator-1.md)
+- **From:** lean `/ship` follow-up, ledger removed in v4
   (ADR 0037)
 - The lean orchestrator missed its criterion: median `/ship` total 5.6M
   cost-weighted tokens against a target of at most 70% of the 4.5M

@@ -1,43 +1,33 @@
 #!/usr/bin/env python3
-"""Install agent-kit as a Claude Code skills-dir plugin, on any OS.
+"""Install agent-kit for a coding agent, on any OS.
 
-Usage: install.py [--agent {claude,vibe,codex,cursor}] [--home DIR]
-                  [--skills-dir DIR] [--settings FILE] [--python CMD]
+Usage: install.py [--agent {claude,codex,cursor,pi,vibe}] [--home DIR]
+                  [--skills-dir DIR] [--extra NAME ...] [--python CMD]
 
-First checks that the command the hooks run (default "python") is Python
-3.11+, and exits 1 with nothing changed if not. For Vibe, Codex and Cursor it
-first refuses a python path holding ", $, a backtick or %, which no hook shell
-quoting protects. Warns when git, gh or the
-superpowers plugin is missing. Then, for Claude Code, in three steps:
+Checks that the command the hooks run (default "python") is Python 3.11+ and
+exits 1 with nothing changed if not; warns when git or gh is missing. Then:
 
-1. Removes the old link (<skills-dir>/<LEGACY_LINK>) when it points at a kit
-   plugin folder; anything else at that path is left alone.
-2. Adds the kit's status line when none is configured, or moves one that
-   still runs through the old link. When the plugin is installed from the
-   marketplace (recorded in <config>/plugins/installed_plugins.json, <config>
-   being $CLAUDE_CONFIG_DIR or <home>/.claude), the line runs a stable copy
-   of the script kept in the kit's state folder under <config>.
-3. Links <skills-dir>/agent-kit to this plugin folder (a junction on Windows,
-   a symlink elsewhere), so Claude Code loads the kit from the git checkout
-   (ADR 0005, amended by ADR 0033), unless a marketplace copy is installed:
-   then it links nothing, so only one copy loads.
+- claude: links <skills-dir>/agent-kit to this plugin folder (a junction on
+  Windows, a symlink elsewhere; default <home>/.claude/skills) so Claude Code
+  loads the kit from the git checkout, unless a marketplace copy is installed
+  (then it links nothing). Removes the old claude-kit link. Writes a managed
+  block importing the kit's rules.md into <config>/CLAUDE.md (<config> being
+  $CLAUDE_CONFIG_DIR or <home>/.claude).
+- codex, cursor, pi, vibe: links each core skill folder (plugin/skills/*)
+  into the agent's skills folder (<home>/.agents/skills; for pi
+  <home>/.pi/agent/skills) and writes the rules into a managed block of the
+  agent's global AGENTS.md (cursor has none: the rules are printed to paste
+  into its user rules). Codex and Cursor get plugin/hooks/run.py merged into
+  <home>/.<agent>/hooks.json, Vibe into <home>/.vibe/hooks.toml; Pi gets no
+  hooks. For vibe it also removes the Vibe plugin copies an older kit built
+  under <home>/.vibe/plugins (only folders holding the kit's build marker).
 
-Idempotent; refuses to overwrite anything else at the link path.
+--extra NAME (repeatable) also links plugin/extras/NAME into the skills
+folder (for claude, <home>/.claude/skills); `--extra list` prints the names.
+audit-deep brings audit with it.
 
-With --agent codex or cursor it instead links every kit skill folder
-(plugin/skills, plugin/agent-skills, vendor/superpowers/skills) into
-<home>/.agents/skills and merges plugin/hooks/run.py into the agent's user
-hook file (for Codex also a fallback line into its AGENTS.md), replacing the
-blocks an older kit version wrote.
-
-With --agent vibe it builds the agent-kit and superpowers Vibe plugins into
-<home>/.vibe/plugins (plugin/vibe_plugin.py), removes the kit's old block from
-<home>/.vibe/hooks.toml and, when Codex and Cursor do not use them, the old
-kit skill links in <skills-dir>, and keeps the fallback line in
-<home>/.vibe/AGENTS.md pointing at the copy's hook runner.
-
-Keep this file parseable by Python 3.8, so an old interpreter still reaches
-the version error.
+Idempotent; never overwrites what it did not write. Keep this file parseable
+by Python 3.8, so an old interpreter still reaches the version error.
 """
 
 from __future__ import annotations
@@ -51,9 +41,12 @@ import sys
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent
-KIT = PLUGIN.parent
+CORE = PLUGIN / "skills"
+EXTRAS = PLUGIN / "extras"
+RULES = PLUGIN / "rules.md"
 RUNNER = PLUGIN / "hooks" / "run.py"
-AGENTS = ("claude", "vibe", "codex", "cursor")
+AGENTS = ("claude", "codex", "cursor", "pi", "vibe")
+HOOKED = ("codex", "cursor", "vibe")
 LINK_NAME = "agent-kit"
 LEGACY_LINK = "claude-kit"
 PLUGIN_ID = "agent-kit@agent-kit"
@@ -61,20 +54,18 @@ TOML_BEGIN = "# >>> agent-kit hooks (managed by plugin/install.py) >>>"
 TOML_END = "# <<< agent-kit hooks <<<"
 MD_BEGIN = "<!-- agent-kit:begin (managed by plugin/install.py) -->"
 MD_END = "<!-- agent-kit:end -->"
-LEGACY_TOML_BEGIN = TOML_BEGIN.replace(LINK_NAME, LEGACY_LINK)
-LEGACY_TOML_END = TOML_END.replace(LINK_NAME, LEGACY_LINK)
-LEGACY_MD_BEGIN = MD_BEGIN.replace(LINK_NAME, LEGACY_LINK)
-LEGACY_MD_END = MD_END.replace(LINK_NAME, LEGACY_LINK)
+VIBE_MARKER = ".agent-kit-build"
+EXTRA_NEEDS = {"audit-deep": ["audit"]}
 NEXT_STEP = {
-    "vibe": "Next: start a new Vibe session (or run /reload-plugins).",
+    "claude": "Next: start a new Claude Code session (or run /reload-plugins).",
     "codex": "Next: in Codex, run /hooks and trust the agent-kit hooks.",
-    "cursor": (
-        "Next: start a new Cursor agent chat. If the kit map does not reach the "
-        "model, paste this into Cursor's user rules:"
-    ),
+    "cursor": "Next: paste the rules above into Cursor's user rules.",
+    "pi": "Next: start a new Pi session.",
+    "vibe": "Next: start a new Vibe session.",
 }
+
+
 MIN_VERSION = (3, 11)
-SUPERPOWERS = "superpowers@claude-plugins-official"
 OS_NAMES = {"win32": "Windows", "darwin": "macOS", "linux": "Linux"}
 # Where Homebrew keeps the unversioned python -> python3 links (Apple silicon,
 # then Intel).
@@ -273,54 +264,6 @@ def install_link(skills_dir: Path) -> str | None:
     return "installed"
 
 
-def install_statusline(
-    settings: Path, skills_dir: Path, config: Path | None = None
-) -> None:
-    script = PLUGIN / "scripts" / "install-statusline.py"
-    command = [sys.executable, str(script), "--settings", str(settings)]
-    command += ["--skills-dir", str(skills_dir)]
-    if config is not None:
-        command += ["--stable-copy", "--config-dir", str(config)]
-    try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"WARNING: could not run install-statusline.py: {exc}")
-        return
-    if done.stdout.strip():
-        print(done.stdout.strip())
-    if done.returncode != 0:
-        if done.stderr.strip():
-            print(done.stderr.strip())
-        print(
-            "WARNING: status line not configured (install-statusline.py "
-            f"exited {done.returncode}); see the message above."
-        )
-
-
-def superpowers_enabled(settings: Path) -> bool:
-    try:
-        data = json.loads(settings.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    plugins = data.get("enabledPlugins") if isinstance(data, dict) else None
-    return isinstance(plugins, dict) and plugins.get(SUPERPOWERS) is True
-
-
-def skill_roots(kit: Path = KIT) -> list[Path]:
-    plugin = kit / "plugin"
-    vendor = kit / "vendor" / "superpowers" / "skills"
-    return [plugin / "skills", plugin / "agent-skills", vendor]
-
-
-def skill_sources(kit: Path = KIT) -> list[Path]:
-    """Every folder holding a SKILL.md under the three kit roots."""
-    found = []
-    for root in skill_roots(kit):
-        if root.is_dir():
-            found += sorted(d for d in root.iterdir() if (d / "SKILL.md").is_file())
-    return found
-
-
 SAFE = "_./:\\-"
 REFUSED = ('"', "$", "`", "%")
 
@@ -348,14 +291,6 @@ def hook_command(python: str, agent: str, event: str, runner: Path = RUNNER) -> 
     return f'{exe} "{Path(runner).as_posix()}" --agent {agent} --event {event}'
 
 
-def fallback_line(python: str, agent: str, runner: Path = RUNNER) -> str:
-    command = hook_command(python, agent, "SessionStart", runner=runner)
-    return (
-        'If your context has no "Kit map (agent-kit)" text, run '
-        f"`{command}` and follow what it prints."
-    )
-
-
 def link_target(link: Path) -> str | None:
     """The link's target ('\\\\?\\' stripped), or None if it is not a link."""
     try:
@@ -367,52 +302,11 @@ def link_target(link: Path) -> str | None:
     return target
 
 
-def under_kit_roots(target: str, link: Path) -> bool:
-    if not os.path.isabs(target):
-        target = os.path.join(str(link.parent), target)
-    norm = os.path.normcase(os.path.abspath(target))
-    for root in skill_roots():
-        if norm.startswith(os.path.normcase(str(root)) + os.sep):
-            return True
-    return False
-
-
 def same_dir(link: Path, folder: Path) -> bool:
     try:
         return os.path.samefile(link, folder)
     except OSError:
         return False
-
-
-def link_skills(skills_dir: Path, sources: list[Path]) -> None:
-    skills_dir.mkdir(parents=True, exist_ok=True)
-    for folder in sources:
-        name = folder.name
-        link = skills_dir / name
-        if not os.path.lexists(link):
-            make_link(link, folder)
-            print(f"Linked {name}")
-            continue
-        target = link_target(link)
-        if target is not None and same_dir(link, folder):
-            continue
-        if target is not None and under_kit_roots(target, link):
-            remove_link(link)
-            make_link(link, folder)
-            print(f"Relinked {name}")
-            continue
-        print(
-            f"Skipped {name}: {link} exists and is not a link into this kit"
-            " checkout (remove it by hand if it points into an old checkout)"
-        )
-    for link in sorted(skills_dir.iterdir()):
-        target = link_target(link)
-        if target is None or os.path.exists(link):
-            continue
-        if not under_kit_roots(target, link):
-            continue
-        remove_link(link)
-        print(f"Removed {link.name} (dangling)")
 
 
 def strip_block(text: str, begin: str, end: str) -> str:
@@ -493,265 +387,224 @@ def json_hooks(text: str, agent: str, python: str) -> str:
     return json.dumps(data, indent=2) + "\n"
 
 
-def agents_block(text: str, python: str, agent: str, runner: Path = RUNNER) -> str:
-    text = strip_block(text, LEGACY_MD_BEGIN, LEGACY_MD_END)
-    line = fallback_line(python, agent, runner=runner)
-    return replace_block(text, MD_BEGIN, MD_END, [line])
-
-
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
-def has_kit_command(data: object) -> bool:
-    """True when any string anywhere in the parsed JSON is a kit hook command."""
-    if isinstance(data, dict):
-        return any(has_kit_command(v) for v in data.values())
-    if isinstance(data, list):
-        return any(has_kit_command(v) for v in data)
-    return is_kit_command(data)
+def rules_text() -> str:
+    return RULES.read_text(encoding="utf-8").strip()
 
 
-def kit_hooks_in_use(home: Path) -> tuple[list[Path], list[Path]]:
-    """The Codex and Cursor hook files that may still run the kit's hooks.
-
-    Returns (files holding a kit hook command, files that cannot be read or
-    parsed); a missing file is in neither list.
-    """
-    found: list[Path] = []
-    unreadable: list[Path] = []
-    for agent in ("codex", "cursor"):
-        path = home / f".{agent}" / "hooks.json"
-        if not path.exists():
-            continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            unreadable.append(path)
-            continue
-        if has_kit_command(data):
-            found.append(path)
-    return found, unreadable
+def claude_rules_block(text: str, rules: Path) -> str:
+    """CLAUDE.md text with the managed block importing rules (an @ import)."""
+    return replace_block(text, MD_BEGIN, MD_END, [f"@{rules.as_posix()}"])
 
 
-def kit_links(skills_dir: Path) -> list[Path]:
-    """The links in skills_dir into this checkout's skill roots (dangling too)."""
-    if not skills_dir.is_dir():
-        return []
-    found = []
-    for entry in sorted(skills_dir.iterdir()):
-        target = link_target(entry)
-        if target is not None and under_kit_roots(target, entry):
-            found.append(entry)
-    return found
+def agents_rules_block(text: str) -> str:
+    """AGENTS.md text with the managed block holding the rules verbatim."""
+    return replace_block(text, MD_BEGIN, MD_END, rules_text().splitlines())
 
 
-def remove_kit_links(skills_dir: Path) -> bool:
-    """Remove the links into this checkout's skill roots (dangling ones too).
+def toml_hooks(text: str, python: str) -> str:
+    start = hook_command(python, "vibe", "SessionStart")
+    stop = hook_command(python, "vibe", "Stop")
+    lines = [
+        "[[hooks]]",
+        'name = "agent-kit-session-start"',
+        'type = "session_start"',
+        f"command = {json.dumps(start)}",
+        "",
+        "[[hooks]]",
+        'name = "agent-kit-stop"',
+        'type = "post_agent"',
+        'match = "main"',
+        f"command = {json.dumps(stop)}",
+    ]
+    return replace_block(text, TOML_BEGIN, TOML_END, lines)
 
-    Returns True when every kit link was removed (also when there were none).
-    """
-    if not skills_dir.is_dir():
-        return True
+
+def write_if_changed(path: Path, old: str, new: str) -> None:
+    if new == old:
+        print(f"Unchanged {path}")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(new)
+    print(f"Wrote {path}")
+
+
+def extra_names() -> list[str]:
+    return sorted(d.name for d in EXTRAS.iterdir() if (d / "SKILL.md").is_file())
+
+
+def resolve_extras(names: list[str]) -> list[Path]:
+    """The extra skill folders for names (with what they need), in order."""
+    known = extra_names()
+    out: list[str] = []
+    for name in names:
+        if name not in known:
+            raise ValueError(f"unknown extra {name!r} (known: {', '.join(known)})")
+        for need in [*EXTRA_NEEDS.get(name, []), name]:
+            if need not in out:
+                out.append(need)
+    return [EXTRAS / name for name in out]
+
+
+def under_kit(target: str, link: Path) -> bool:
+    if not os.path.isabs(target):
+        target = os.path.join(str(link.parent), target)
+    norm = os.path.normcase(os.path.abspath(target))
+    return norm.startswith(os.path.normcase(str(PLUGIN.parent)) + os.sep)
+
+
+def link_skills(skills_dir: Path, sources: list[Path]) -> bool:
+    """Link each source folder into skills_dir; True when all are in place."""
+    skills_dir.mkdir(parents=True, exist_ok=True)
     ok = True
-    kit = set(kit_links(skills_dir))
-    names = {f.name for f in skill_sources()}
-    for entry in sorted(skills_dir.iterdir()):
-        if entry in kit:
-            try:
-                remove_link(entry)
-            except OSError as exc:
-                print(f"Could not remove {entry.name}: {exc}")
-                ok = False
-                continue
-            print(f"Removed old link {entry.name}")
-        elif entry.name in names and link_target(entry) is not None:
-            print(
-                f"Kept {entry.name}: it links outside this kit checkout (remove it"
-                " by hand if it points into an old checkout)"
-            )
+    for folder in sources:
+        link = skills_dir / folder.name
+        if not os.path.lexists(link):
+            make_link(link, folder)
+            print(f"Linked {folder.name}")
+            continue
+        target = link_target(link)
+        if target is not None and same_dir(link, folder):
+            continue
+        if target is not None and under_kit(target, link):
+            remove_link(link)
+            make_link(link, folder)
+            print(f"Relinked {folder.name}")
+            continue
+        print(f"Skipped {folder.name}: {link} exists and is not a kit link")
+        ok = False
+    for link in sorted(skills_dir.iterdir()):
+        target = link_target(link)
+        if target is not None and not os.path.exists(link) and under_kit(target, link):
+            remove_link(link)
+            print(f"Removed {link.name} (dangling)")
     return ok
 
 
-def install_vibe(home: Path, skills_dir: Path, python: str) -> int:
-    """Build the agent-kit and superpowers Vibe plugins, remove the old install."""
-    if str(PLUGIN) not in sys.path:
-        sys.path.insert(0, str(PLUGIN))
-    import vibe_plugin
+def remove_vibe_copies(home: Path) -> None:
+    """Remove the Vibe plugin folders an older kit built (marker only)."""
+    plugins = home / ".vibe" / "plugins"
+    for name in ("agent-kit", "superpowers"):
+        folder = plugins / name
+        if (folder / VIBE_MARKER).is_file() and not is_link(folder):
+            shutil.rmtree(folder)
+            print(f"Removed the old Vibe plugin copy {folder}")
 
-    plugins = (home / ".vibe" / "plugins").resolve()
-    foreign = vibe_plugin.foreign_folders(plugins)
-    if foreign:
-        print(
-            f"ERROR: {foreign[0]} exists and was not built by agent-kit; remove or "
-            "rename it, then rerun. Nothing changed."
-        )
-        return 1
-    hooks = home / ".vibe" / "hooks.toml"
-    rules = home / ".vibe" / "AGENTS.md"
-    runner = plugins / "agent-kit" / "hooks" / "run.py"
-    current = hooks
+
+def install_claude(home: Path, skills_dir: Path) -> int:
+    config = config_dir(home)
+    copy = marketplace_copy(config)
+    new_link = skills_dir / LINK_NAME
     try:
-        old = read_text(hooks)
-        rest = strip_block(old, LEGACY_TOML_BEGIN, LEGACY_TOML_END)
-        rest = strip_block(rest, TOML_BEGIN, TOML_END)
-        current = rules
-        old_rules = read_text(rules)
-        new_rules = agents_block(old_rules, python, "vibe", runner=runner)
-    except ValueError as exc:
-        print(f"ERROR: {current} cannot be updated ({exc}); nothing changed.")
+        remove_legacy_link(skills_dir)
+        if copy is not None and is_link(new_link) and points_at_plugin(new_link):
+            remove_link(new_link)
+            print(f"Removed {new_link} (the marketplace copy loads instead)")
+    except OSError as exc:
+        print(f"ERROR: could not remove the old link: {exc}")
         return 1
-    try:
-        vibe_plugin.build(plugins, python)
-    except vibe_plugin.ChangedError as exc:
-        print(f"ERROR: {exc}")
-        return 1
-    except vibe_plugin.BuildError as exc:
-        print(f"ERROR: {exc}; nothing changed.")
-        return 1
-    print(f"Installed the agent-kit and superpowers plugins in {plugins}")
-    ok = True
-    if rest != old:
-        try:
-            if rest.strip() == "":
-                hooks.unlink()
-                print(f"Removed {hooks} (only the kit's hooks were in it)")
-            else:
-                vibe_plugin.write_text(hooks, rest.rstrip("\n") + "\n")
-                print(f"Wrote {hooks}")
-        except OSError as exc:
-            print(
-                f"ERROR: could not update {hooks} ({exc}); the plugins are "
-                f"installed, but remove the kit block from {hooks} by hand or "
-                "rerun."
-            )
-            ok = False
-    if new_rules == old_rules:
-        print(f"Unchanged {rules}")
+    if copy is not None:
+        print(f"{LINK_NAME} is installed from the marketplace ({copy}); not linking.")
+        # The marketplace clone keeps its path across plugin updates; the
+        # versioned cache copy does not.
+        clone = config / "plugins" / "marketplaces" / LINK_NAME / "plugin" / "rules.md"
+        rules = clone if clone.exists() else copy / "rules.md"
     else:
         try:
-            vibe_plugin.write_text(rules, new_rules)
-            print(f"Wrote {rules}")
+            if install_link(skills_dir) is None:
+                return 1
         except OSError as exc:
-            print(
-                f"ERROR: could not write {rules} ({exc}); the plugins are "
-                f"installed, but update the kit block in {rules} by hand or "
-                "rerun."
-            )
-            ok = False
-    in_use, unreadable = kit_hooks_in_use(home)
-    if not in_use and not unreadable:
-        ok = remove_kit_links(skills_dir) and ok
-    elif kit_links(skills_dir):
-        for path in unreadable:
-            print(
-                f"Kept the kit's skill links: {path} cannot be read, so it may "
-                "still use them."
-            )
-        if in_use:
-            print(
-                f"WARNING: kept the kit's skill links in {skills_dir}: "
-                f"{', '.join(str(p) for p in in_use)} still run the kit's hooks, "
-                "so Vibe lists the kit's skills twice (bare and agent-kit:-"
-                "prefixed) until Codex and Cursor stop using them."
-            )
-    print(NEXT_STEP["vibe"])
-    return 0 if ok else 1
-
-
-def install_agent(agent: str, home: Path, skills_dir: Path, python: str) -> int:
-    """Link the kit skills and merge its hooks for Codex or Cursor."""
-    base = home / f".{agent}"
-    hooks = base / "hooks.json"
-    rules = base / "AGENTS.md"
-    current = hooks
+            print(f"ERROR: could not create the link: {exc}")
+            return 1
+        rules = RULES
+    memory = config / "CLAUDE.md"
     try:
-        old = read_text(hooks)
-        new = json_hooks(old, agent, python)
-        files = [(hooks, old, new)]
-        if agent != "cursor":
-            current = rules
-            old = read_text(rules)
-            files.append((rules, old, agents_block(old, python, agent)))
+        old = read_text(memory)
+        write_if_changed(memory, old, claude_rules_block(old, rules))
     except ValueError as exc:
-        print(f"ERROR: {current} cannot be updated ({exc}); nothing changed.")
+        print(f"ERROR: {memory} cannot be updated ({exc}).")
         return 1
-    link_skills(skills_dir, skill_sources())
-    for path, old, new in files:
-        if new == old:
-            print(f"Unchanged {path}")
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(new)
-        print(f"Wrote {path}")
-    print(NEXT_STEP[agent])
-    if agent == "cursor":
-        print(fallback_line(python, agent))
     return 0
 
 
+def install_other(agent: str, home: Path, skills_dir: Path, python: str) -> int:
+    files = []
+    try:
+        if agent in ("codex", "cursor"):
+            path = home / f".{agent}" / "hooks.json"
+            old = read_text(path)
+            files.append((path, old, json_hooks(old, agent, python)))
+        elif agent == "vibe":
+            path = home / ".vibe" / "hooks.toml"
+            old = read_text(path)
+            files.append((path, old, toml_hooks(old, python)))
+        if agent != "cursor":
+            base = home / ".pi" / "agent" if agent == "pi" else home / f".{agent}"
+            path = base / "AGENTS.md"
+            old = read_text(path)
+            files.append((path, old, agents_rules_block(old)))
+    except ValueError as exc:
+        print(f"ERROR: {path} cannot be updated ({exc}); nothing changed.")
+        return 1
+    if agent == "vibe":
+        remove_vibe_copies(home)
+    ok = link_skills(skills_dir, sorted(d for d in CORE.iterdir() if d.is_dir()))
+    for path, old, new in files:
+        write_if_changed(path, old, new)
+    if agent == "cursor":
+        print(rules_text())
+    return 0 if ok else 1
+
+
+def default_skills_dir(agent: str, home: Path) -> Path:
+    if agent == "claude":
+        return home / ".claude" / "skills"
+    if agent == "pi":
+        return home / ".pi" / "agent" / "skills"
+    return home / ".agents" / "skills"
+
+
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", choices=AGENTS, default="claude")
     parser.add_argument("--home", default=str(Path.home()))
     parser.add_argument("--skills-dir", default=None)
-    parser.add_argument("--settings", default=None)
+    parser.add_argument("--extra", action="append", default=[])
     parser.add_argument("--python", default="python", help="the command the hooks run")
     args = parser.parse_args(argv)
+    if "list" in args.extra:
+        print("\n".join(extra_names()))
+        return 0
+    try:
+        extras = resolve_extras(args.extra)
+    except ValueError as exc:
+        print(f"ERROR: {exc}")
+        return 1
     home = Path(args.home)
+    skills_dir = Path(args.skills_dir or default_skills_dir(args.agent, home))
     print(f"Detected: {os_name(sys.platform)}")
     char = unquotable(args.python)
-    if args.agent != "claude" and char:
+    if args.agent in HOOKED and char:
         print(f"ERROR: {refusal(args.python, char)}; nothing changed.")
         return 1
     if not check_python(args.python):
         return 1
     warn_missing_tools()
-    if args.agent != "claude":
-        skills_dir = Path(args.skills_dir or home / ".agents" / "skills")
-        if args.agent == "vibe":
-            return install_vibe(home, skills_dir, args.python)
-        return install_agent(args.agent, home, skills_dir, args.python)
-    skills_dir = Path(args.skills_dir or home / ".claude" / "skills")
-    settings = Path(args.settings or home / ".claude" / "settings.json")
-    config = config_dir(home)
-    copy = marketplace_copy(config)
-    new_link = skills_dir / LINK_NAME
-    try:
-        removed = remove_legacy_link(skills_dir)
-        if copy is not None and is_link(new_link) and points_at_plugin(new_link):
-            remove_link(new_link)
-            print(f"Removed {new_link} (the marketplace copy loads instead)")
-            removed = True
-    except OSError as exc:
-        print(f"ERROR: could not remove the old link: {exc}")
-        return 1
-    install_statusline(settings, skills_dir, config if copy else None)
-    if copy is not None:
-        print(
-            f"{LINK_NAME} is installed from the marketplace ({copy}); "
-            "not linking, so only one copy loads."
-        )
-        outcome = "marketplace"
+    if args.agent == "claude":
+        code = install_claude(home, skills_dir)
     else:
-        try:
-            outcome = install_link(skills_dir)
-        except OSError as exc:
-            print(f"ERROR: could not create the link: {exc}")
-            return 1
-        if outcome is None:
-            return 1
-    if not superpowers_enabled(settings):
-        print(
-            "WARNING: the superpowers plugin is not enabled. The kit's flow "
-            f"uses its skills. In Claude Code run: /plugin install {SUPERPOWERS}"
-        )
-    if outcome == "installed" or removed:
-        print(
-            "Start a new Claude Code session (or run /reload-plugins) to load the kit."
-        )
-    return 0
+        code = install_other(args.agent, home, skills_dir, args.python)
+    if code == 0 and extras:
+        code = 0 if link_skills(skills_dir, extras) else 1
+    if code == 0:
+        print(NEXT_STEP[args.agent])
+    return code
 
 
 if __name__ == "__main__":

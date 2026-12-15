@@ -1,6 +1,6 @@
 # ADR 0024: `/ship-fast`: the user reads and approves the spec
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-10-08
 
 ## Context

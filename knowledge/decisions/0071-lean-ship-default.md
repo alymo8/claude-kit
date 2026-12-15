@@ -1,6 +1,6 @@
 # ADR 0071: `/ship` defaults to a lean flow and the workspace rules are cut to their essentials
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-12-10
 
 ## Context

@@ -4,14 +4,15 @@
 Usage: run.py --agent {vibe,codex,cursor} --event {SessionStart,Stop}
 
 Reads plugin/hooks/hooks.json, the one list of hooks, and runs every command
-registered for the event in file order, except the Claude-only ones. Each
-script gets the agent's event normalised to the Claude shape on stdin,
-CLAUDE_PROJECT_DIR set to the project directory and CLAUDE_KIT_AGENT set to
-the agent name. At SessionStart the tool mapping (references/agent-tools.md)
-and the project's CLAUDE.md (when it has no AGENTS.md) come first. The joined
-context is printed in the agent's JSON shape; nothing collected prints nothing.
+registered for the event in file order. Each script gets the agent's event
+normalised to the Claude shape on stdin, CLAUDE_PROJECT_DIR set to the project
+directory and CLAUDE_KIT_AGENT set to the agent name. At SessionStart the
+project's CLAUDE.md (when it has no AGENTS.md) comes first. The joined context
+is printed in the agent's JSON shape; nothing collected prints nothing.
 
-Spec: docs/superpowers/specs/2026-11-18-agent-agnostic-kit-design.md (ADR 0050).
+Specs: docs/superpowers/specs/2026-11-18-agent-agnostic-kit-design.md (ADR
+0050) and docs/superpowers/specs/2026-12-15-portable-thin-kit-design.md (ADR
+0074).
 Claude never calls this file: it keeps its own hooks.json. Always exits 0 and
 prints errors to stderr prefixed [agent-kit] (ADR 0007).
 """
@@ -28,10 +29,6 @@ import sys
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
-TOOLS = "references/agent-tools.md"
-CLAUDE_ONLY = frozenset(
-    {"context_nudge.py", "handoff_snapshot.py", "precompact_keep.py", "on_spec_edit.py"}
-)
 TIMEOUT = 10
 AGENTS = ("vibe", "codex", "cursor")
 EVENTS = ("SessionStart", "Stop")
@@ -77,7 +74,10 @@ def commands(
 ) -> list[list[str]]:
     """The argv of each portable command registered for event, in file order."""
     out: list[list[str]] = []
-    for grp in hooks.get("hooks", {}).get(event, []):
+    # Other agents have no session-end event that fits, so their Stop runs
+    # what Claude runs at SessionEnd (the handoff snapshot).
+    key = "SessionEnd" if event == "Stop" else event
+    for grp in hooks.get("hooks", {}).get(key, []):
         matcher = grp.get("matcher")
         if matcher and not re.fullmatch(matcher, source):
             continue
@@ -87,8 +87,6 @@ def commands(
                 continue
             tokens = shlex.split(command)
             if not tokens:
-                continue
-            if any(Path(t).name in CLAUDE_ONLY for t in tokens):
                 continue
             tokens = [
                 t.replace("${CLAUDE_PLUGIN_ROOT}", plugin.as_posix()).replace(
@@ -159,12 +157,6 @@ def run_one(
     return contribution(result.stdout)
 
 
-def tool_mapping(plugin: Path) -> str:
-    """The tool mapping with <plugin> replaced by the real plugin path."""
-    text = (plugin / TOOLS).read_text(encoding="utf-8")
-    return text.replace("<plugin>", plugin.as_posix()).strip()
-
-
 def project_instructions(project: Path) -> str:
     """The project's CLAUDE.md when it has no AGENTS.md, @imports expanded once."""
     claude_md = project / "CLAUDE.md"
@@ -226,7 +218,6 @@ def main(argv: list[str] | None = None) -> int:
         env["CLAUDE_KIT_AGENT"] = args.agent
         pieces: list[str] = []
         if args.event == "SessionStart":
-            pieces.append(optional(tool_mapping, PLUGIN))
             pieces.append(optional(project_instructions, project))
         stdin = json.dumps(event)
         for command in commands(hooks, args.event, event["source"], PLUGIN, project):

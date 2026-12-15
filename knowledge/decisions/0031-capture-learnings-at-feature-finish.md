@@ -1,6 +1,6 @@
 # ADR 0031: Capture learnings when a feature finishes, in its PR
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-10-12
 
 ## Context

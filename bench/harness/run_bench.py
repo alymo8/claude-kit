@@ -316,7 +316,7 @@ def _limited(a):
 
 
 _OUTAGE = ("API Error", "Connection error", "ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "fetch failed",
-           "Request timed out", "Unable to connect")
+           "Request timed out", "Unable to connect", "Failed to authenticate", "Not logged in")
 
 
 def _outage(a):
@@ -326,6 +326,18 @@ def _outage(a):
         return not a["timed_out"]
     msg = res.get("result") or ""
     return not res.get("session_id") or (bool(res.get("is_error")) and any(s in msg for s in _OUTAGE))
+
+
+def installed_rules(vdir):
+    """The rules an installed copy of this plugin puts in front of the agent but a bare
+    --plugin-dir run does not: v4 imports rules.md from the user's CLAUDE.md (ADR 0074),
+    where v3 injected it from a hook. Empty when the plugin still injects its own rules."""
+    rules, hooks = vdir / "rules.md", vdir / "hooks" / "hooks.json"
+    if not rules.exists():
+        return ""
+    if hooks.exists() and "workspace_rules_inject" in hooks.read_text(encoding="utf-8"):
+        return ""
+    return rules.read_text(encoding="utf-8").strip()
 
 
 def run_one(variant, task, rep, cap):
@@ -345,6 +357,8 @@ def run_one(variant, task, rep, cap):
     env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
     env.update(venv)
     note = SANDBOX_NOTE
+    if rules := installed_rules(vdir):
+        note += "\n\n" + rules
     if swe:
         extra = swe_suite.env(task)
         env["PATH"] = extra.pop("PATH_PREPEND") + os.pathsep + env["PATH"]

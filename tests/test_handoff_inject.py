@@ -27,7 +27,7 @@ def repo(tmp_path: Path) -> Path:
 
 
 def write_handoff(repo: Path, name: str, written: datetime, body: str = "") -> Path:
-    path = repo / ".claude" / "handoffs" / f"{name}.md"
+    path = repo / ".agent-kit" / "handoffs" / f"{name}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         f"# Handoff: {name}\n\n- **Written:** {written:%Y-%m-%dT%H:%M} by /handoff\n\n"
@@ -44,7 +44,7 @@ NOW = datetime(2026, 9, 18, 12, 0)
 def test_injects_fresh_handoff_for_current_branch(repo):
     write_handoff(repo, "main", NOW - timedelta(hours=3), "Resume here.")
     text = load_module(HOOK, "inject").render(repo, NOW)
-    assert text.startswith('<handoff age="3h" path=".claude/handoffs/main.md">')
+    assert text.startswith('<handoff age="3h" path=".agent-kit/handoffs/main.md">')
     assert "verify it against git" in text
     assert "Resume here." in text
     assert text.rstrip().endswith("</handoff>")
@@ -76,7 +76,7 @@ def test_other_branch_stale_handoff_is_not_mentioned(repo):
 
 
 def test_age_falls_back_to_mtime_without_written_line(repo):
-    path = repo / ".claude" / "handoffs" / "main.md"
+    path = repo / ".agent-kit" / "handoffs" / "main.md"
     path.parent.mkdir(parents=True)
     path.write_text(
         "# Handoff: main\n\n## Task\nNo written line.\n",

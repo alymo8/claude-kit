@@ -1,6 +1,6 @@
 from helpers import PLUGIN, load_module, run_script
 
-RENDERER = PLUGIN / "scripts" / "render-spec.py"
+RENDERER = PLUGIN / "extras" / "spec-html" / "scripts" / "render-spec.py"
 
 
 def render(md):

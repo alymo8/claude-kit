@@ -14,10 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-FOOTER = (
-    "Clean up with superpowers:finishing-a-development-branch once the work is "
-    "landed; ask before deleting anything unmerged."
-)
+FOOTER = "Clean them up once the work is landed; ask before deleting anything unmerged."
 
 
 def git(*args: str, cwd: Path) -> str | None:

@@ -1,6 +1,6 @@
 # ADR 0026: `/ship-fast`: the app runs for the user from the smoke run
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-10-08
 
 ## Context

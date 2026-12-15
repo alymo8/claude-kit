@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from helpers import PLUGIN, load_module, run_script
 
-SCRIPT = PLUGIN / "scripts" / "handoff.py"
+SCRIPT = PLUGIN / "skills" / "handoff" / "scripts" / "handoff.py"
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -43,9 +43,9 @@ def test_safe_name_replaces_slashes_and_odd_chars(mod):
     assert mod.safe_name("v1.2-rc") == "v1.2-rc"
 
 
-def test_path_is_under_dot_claude_handoffs(repo, mod):
+def test_path_is_under_dot_agent_kit_handoffs(repo, mod):
     git("checkout", "-q", "-b", "feature/foo", cwd=repo)
-    expected = repo / ".claude" / "handoffs" / "feature_foo.md"
+    expected = repo / ".agent-kit" / "handoffs" / "feature_foo.md"
     assert mod.handoff_path(repo).resolve() == expected.resolve()
 
 
@@ -105,7 +105,7 @@ def test_snapshot_creates_file_with_state_and_prompts(repo, mod, monkeypatch):
     monkeypatch.setattr(mod, "pr_url", lambda cwd, upstream: None)
     path = mod.snapshot(repo, ["first prompt", "second prompt"])
     text = path.read_text(encoding="utf-8")
-    assert path.resolve() == (repo / ".claude" / "handoffs" / "main.md").resolve()
+    assert path.resolve() == (repo / ".agent-kit" / "handoffs" / "main.md").resolve()
     assert text.startswith("# Handoff: main\n\n- **Written:** ")
     assert "by session-end snapshot" in text
     assert "## State\n" in text
@@ -165,14 +165,14 @@ def test_cli_snapshot_reads_prompts_file(repo, tmp_path):
     prompts.write_text("one\ntwo\n", encoding="utf-8")
     out = run_script(SCRIPT, "snapshot", "--cwd", str(repo), "--prompts", str(prompts))
     assert out.returncode == 0, out.stderr
-    text = (repo / ".claude" / "handoffs" / "main.md").read_text(encoding="utf-8")
+    text = (repo / ".agent-kit" / "handoffs" / "main.md").read_text(encoding="utf-8")
     assert "- one\n- two\n" in text
 
 
 def test_snapshot_makes_handoffs_dir_self_ignoring(repo, mod, monkeypatch):
     monkeypatch.setattr(mod, "pr_url", lambda cwd, upstream: None)
     mod.snapshot(repo, [])
-    ignore = repo / ".claude" / "handoffs" / ".gitignore"
+    ignore = repo / ".agent-kit" / "handoffs" / ".gitignore"
     assert ignore.read_text(encoding="utf-8") == "*\n"
     assert git("status", "--porcelain", cwd=repo) == ""
     ignore.write_text("custom\n", encoding="utf-8", newline="\n")
@@ -187,7 +187,7 @@ def test_cli_outside_git_exits_1_and_writes_nothing(tmp_path):
         out = run_script(SCRIPT, sub, "--cwd", str(plain))
         assert out.returncode == 1, sub
         assert "git" in out.stderr
-    assert not (plain / ".claude").exists()
+    assert not (plain / ".agent-kit").exists()
 
 
 def test_pr_url_skips_gh_when_branch_has_no_upstream(mod, monkeypatch, tmp_path):

@@ -1,6 +1,6 @@
 # ADR 0054: Mistral Vibe gets the kit as two native plugins built by the installer
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-11-23
 
 ## Context

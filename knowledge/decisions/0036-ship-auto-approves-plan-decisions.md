@@ -1,6 +1,6 @@
 # ADR 0036: /ship approves the plan gate's decisions itself
 
-- **Status:** accepted
+- **Status:** superseded by 0074 (was: accepted)
 - **Date:** 2026-10-16
 
 ## Context

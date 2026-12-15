@@ -1,6 +1,6 @@
 {
   "name": "agent-kit",
-  "description": "Spec-driven workflow kit for Claude Code: gated specs and plans, /ship, conventions and session hooks.",
+  "description": "A thin, portable workflow kit for coding agents: short rules and spec, ship, parallel and handoff skills.",
   "owner": {
     "name": "alymo8"
   },
@@ -8,12 +8,7 @@
     {
       "name": "agent-kit",
       "source": "./plugin",
-      "description": "Workspace conventions as a Claude Code plugin: spec and plan gates, /ship from spec to merge, handoffs, and the kit map and workspace rules at session start."
-    },
-    {
-      "name": "agent-kit-lite",
-      "source": "./lite",
-      "description": "Markdown-only agent-kit for Anthropic's plugin directory: gated specs and plans, /ship, /ship-fast and /handoff, with no hooks or scripts."
+      "description": "Short workspace rules plus spec, ship, parallel and handoff skills, with leftover-worktree and handoff hooks."
     }
   ]
 }

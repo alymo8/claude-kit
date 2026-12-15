@@ -1,6 +1,6 @@
 # ADR 0066: In a batch of sessions, the session that started the others coordinates them and alone talks to the user
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0074
 - **Date:** 2026-12-04
 
 Amended by [ADR 0069](0069-coordinator-playbook.md): coordinators follow the coordinator playbook (status table, Needs-you briefs, archive and verify, one integration branch).
