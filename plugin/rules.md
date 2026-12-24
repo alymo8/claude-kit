@@ -14,5 +14,7 @@
 - Docker: label what a task creates, never run a `docker … prune` without
   that task's label filter, and never remove what existed before the task.
 - Keep private repo names, usernames and secrets out of public repos.
-- To ship: the `spec` skill writes a brief, `ship` lands one change,
-  `parallel` lands several at once.
+- Asking for a code change in the user's own repos approves the whole `ship` flow,
+  merge included, without check-ins (`spec` plans one, `parallel` lands several).
+- Report and ask up the chain, never past it: the session that started you, the
+  repo's coordinator, then the manager, then the user (`coordinate` skill).

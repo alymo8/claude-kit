@@ -19,8 +19,9 @@ this skill's `scripts/` folder; run them with `python`.
 
 Work from the main checkout (the first entry of `git worktree list`). Never
 commit to `main`, edit a brief's product files, or implement anything:
-children do. You are the only session that talks to the user; children send
-you results, questions and blockers.
+children do. Children never ask the user; they send you results, questions and
+blockers. When this session has a coordinator itself, "the user" below means
+that coordinator (the `coordinate` skill).
 
 1. **Briefs.** `git fetch origin`. With goal text, use the `spec` skill's
    format to split the goal into briefs that each ship on their own, each
@@ -62,8 +63,8 @@ you results, questions and blockers.
    state`) and the clean-up happened (no worktree, no local or remote
    `feat/<slug>`). Finish it yourself only when nothing is uncommitted and
    the branch tip is the merged PR's head; else send the child back. Never
-   delete a stopped child's worktree or branch. Archive a finished session
-   child where your agent can (it is reversible).
+   delete a stopped child's worktree or branch. Report a finished session
+   child as ready to archive; archive it only when the user says so.
 6. **Finish.** `git fetch origin`; run the suite in a detached temporary
    worktree of `origin/main` outside the repo, then remove it; fast-forward
    local `main` when it is checked out and clean.

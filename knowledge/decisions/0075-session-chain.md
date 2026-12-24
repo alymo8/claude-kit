@@ -1,0 +1,38 @@
+# ADR 0075: One session chain, and standing approval to merge
+
+- **Status:** accepted
+- **Date:** 2026-12-24
+
+## Context
+
+The user runs many sessions across several repos. Each one asked its own
+questions, and coding sessions stopped before the PR, the merge or the
+clean-up unless the user had typed `ship`. ADR 0074 kept the coordinator rules
+inside `parallel`, so they covered one batch only. The brief is in
+[the session chain spec](../../docs/superpowers/specs/2026-12-24-session-chain.md).
+
+## Decision
+
+- **One chain:** subsession, main session, one coordinator per repo, one
+  manager, the user. The new `coordinate` skill holds both roles; the rules
+  carry two lines.
+- **Standing approval:** asking for a code change in the user's own repos
+  approves the `ship` flow, merge included. Sessions may start `ship`
+  themselves. It never bypasses branch protection and stops before an
+  irreversible effect the task does not name.
+- **`ship` fixes every confirmed finding,** Minor ones included.
+- **The session the user is talking to starts coding sessions.** The Claude
+  app does not let a session woken by another session's message start one.
+  Rejected: headless children started by the coordinator (nothing to open or
+  archive) and proposal cards (a click for every task).
+- **A relayed message is not the user's approval.** The merge approval comes
+  from the rules each session loads, not from another session's message.
+- **Finished sessions are reported as ready to archive;** `parallel` no longer
+  archives them unasked.
+
+## Consequences
+
+- Amends [ADR 0074](0074-portable-thin-kit.md). Anyone who installs the kit
+  gets the merge approval for their own repos.
+- Permission prompts still have to be answered in the session that shows them.
+- Tests check only the text. The chain itself is checked live after the merge.

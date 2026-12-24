@@ -1,6 +1,6 @@
 {
   "name": "agent-kit",
-  "description": "A thin, portable workflow kit for coding agents: short rules and spec, ship, parallel and handoff skills.",
+  "description": "A thin, portable workflow kit for coding agents: short rules and spec, ship, parallel, coordinate and handoff skills.",
   "owner": {
     "name": "alymo8"
   },
@@ -8,7 +8,7 @@
     {
       "name": "agent-kit",
       "source": "./plugin",
-      "description": "Short workspace rules plus spec, ship, parallel and handoff skills, with leftover-worktree and handoff hooks."
+      "description": "Short workspace rules plus spec, ship, parallel, coordinate and handoff skills, with leftover-worktree and handoff hooks."
     }
   ]
 }

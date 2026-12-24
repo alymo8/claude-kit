@@ -1,7 +1,7 @@
 # agent-kit
 
 A thin, portable workflow kit for coding agents: short workspace rules and
-four skills, written in the two formats most agents read natively,
+five skills, written in the two formats most agents read natively,
 `AGENTS.md` rules and Agent Skills (`<name>/SKILL.md` folders).
 
 | Skill | What it does |
@@ -9,10 +9,12 @@ four skills, written in the two formats most agents read natively,
 | `spec` | Asks only the decisions a change needs, then writes a 10–30 line brief. |
 | `ship` | Lands a task (plain words or a brief) on `main`: worktree, test-first build, one fresh review, PR, green CI, squash-merge, verify, clean up. `--pr-only` stops at a green PR. |
 | `parallel` | Ships several briefs at once, one child `ship` each, in waves of briefs that touch disjoint files. |
+| `coordinate` | Links sessions in one chain: working sessions, one coordinator per repo, one manager that talks to you. |
 | `handoff` | Writes the per-branch handoff file the next session continues from. |
 
-The rules ([rules.md](rules.md)) are about 15 lines: worktrees from
-`origin/main`, ask before scope or irreversible choices, test first and never
+The rules ([rules.md](rules.md)) are about 20 lines: worktrees from
+`origin/main`, ask before scope or irreversible choices, a code change in your
+own repos is approved up to its merge, one reporting chain, test first and never
 weaken a test, never delete unmerged work or a repository, ADRs for lasting
 decisions, Docker clean-up only by label.
 
@@ -56,6 +58,5 @@ Optional skills in [extras/](extras/), not installed by default:
 
 ## Going back
 
-v3 is tagged `v3.1.1`. Install from it with
-`git checkout v3.1.1 && python plugin/install.py`, or bring one piece back
-into v4 with `git checkout v3.1.1 -- <path>`.
+v3 is tagged `v3.1.1`: `git checkout v3.1.1 && python plugin/install.py`, or
+`git checkout v3.1.1 -- <path>` for one piece.
