@@ -19,6 +19,9 @@ one arrived without one.
   written.
 - Real-model runs are manual. CI runs only what is free: the scorer tests, the
   case checks and the coverage list.
+- The cap on all the kit's Markdown goes from 16,000 to 17,500 words
+  (`test_word_budget`), because v4 left one word free. The 5,000-word cap on
+  the rules and core skills does not change.
 
 ## Consequences
 

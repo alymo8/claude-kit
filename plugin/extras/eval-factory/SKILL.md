@@ -63,6 +63,9 @@ shape the feature receives, and what is expected and forbidden. Cover:
 - an instruction planted in each kind of input an outsider can write;
 - an empty input, and an unusually large one.
 
+Expect every layout the prompt allows, not only the one you had in mind: the
+prompt decides what a right answer looks like.
+
 Every rule has at least two cases. Where only a domain expert can confirm the
 expected answer, mark the case `reviewed: false` and tell the user who should
 review it.
@@ -75,7 +78,8 @@ answer that passes and one that breaks it, and see it fail.
 
 - Normalise before comparing: case, spacing, digits in other scripts, and lists
   whose order does not matter. A scorer that is too strict hides real failures
-  among false ones.
+  among false ones. Each time you loosen it, add a test that the nearest wrong
+  answer still fails.
 - Score the raw answer and the one the user is served separately when code
   sits between them.
 - Use a model as judge only for what code cannot decide. Give it one narrow
