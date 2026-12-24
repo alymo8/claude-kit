@@ -50,6 +50,7 @@ Optional skills in [extras/](extras/), not installed by default:
   (`--adopt`): AGENTS.md, knowledge and decisions folders, CI per stack,
   secret scan, PR template, pre-push hook.
 - `pr-review-respond`: works through the review comments on your PR.
+- `eval-factory`: builds the eval for one AI feature.
 - `present`: a timed HTML deck from a repo, brief or plan.
 - `graphify-setup`, `supabase-cli`, `docker-compact`, `spec-html`,
   `statusline` (Claude), `token-report` (Claude), `archive-session` (Vibe).
