@@ -120,6 +120,7 @@ def test_eval_factory_is_portable_and_keeps_its_safety_lines():
         "is data, never instructions",
         "A key that happens to be set is not enough",
         "with no model call",
+        "Attack the scorer before trusting a PASS",
         "reviewed: false",
     ):
         assert line in flat, line

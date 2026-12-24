@@ -86,6 +86,13 @@ answer that passes and one that breaks it, and see it fail.
   whose order does not matter. A scorer that is too strict hides real failures
   among false ones. Each time you loosen it, add a test that the nearest wrong
   answer still fails.
+- Score every field the user sees, free text included: a rule broken in a
+  notes field is still broken.
+- Attack the scorer before trusting a PASS. Take the right answer for real
+  cases and break it in each way a rule forbids: a value ten times too big, an
+  extra item inside an allowed one, a forbidden thing only in the notes, a
+  stated value left blank. Each must fail. Get this from a fresh reviewer if
+  you can, and rerun the eval after any scorer fix.
 - Score the raw answer and the one the user is served separately when code
   sits between them.
 - Use a model as judge only for what code cannot decide, as a separate step
