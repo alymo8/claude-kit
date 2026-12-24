@@ -80,3 +80,4 @@ the next number; superseded ones are never deleted.
 | [0072](0072-bench-check-levels.md) | A two-level harness check, quick and full, run by hand | accepted | 2026-12-13 |
 | [0073](0073-parallel-on-lean-ship.md) | `/parallel` coordinates child `/ship` sessions that each merge their own spec; Agent Teams lanes retired | accepted; amended by 0074 | 2026-12-13 |
 | [0074](0074-portable-thin-kit.md) | agent-kit v4: a portable, thin kit (four core skills, extras, no gates) | accepted | 2026-12-15 |
+| [0075](0075-eval-factory-extra.md) | `eval-factory` is an extra that builds the eval for one AI feature; real-model runs stay manual | accepted | 2026-12-24 |
