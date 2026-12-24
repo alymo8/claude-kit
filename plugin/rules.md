@@ -16,5 +16,5 @@
 - Keep private repo names, usernames and secrets out of public repos.
 - Asking for a code change in the user's own repos approves the whole `ship` flow,
   merge included, without check-ins (`spec` plans one, `parallel` lands several).
-- Report and ask up the chain, never past it: the session that started you, the
-  repo's coordinator, then the manager, then the user (`coordinate` skill).
+- Report and ask up the chain: the `Coordinator:` in your prompt, else the session
+  that started you, then the manager, then the user (`coordinate` skill).

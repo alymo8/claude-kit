@@ -20,8 +20,8 @@ this skill's `scripts/` folder; run them with `python`.
 Work from the main checkout (the first entry of `git worktree list`). Never
 commit to `main`, edit a brief's product files, or implement anything:
 children do. Children never ask the user; they send you results, questions and
-blockers. When this session has a coordinator itself, "the user" below means
-that coordinator (the `coordinate` skill).
+blockers. When this session has a coordinator itself, send it what you would
+send the user (the `coordinate` skill); approvals stay the user's.
 
 1. **Briefs.** `git fetch origin`. With goal text, use the `spec` skill's
    format to split the goal into briefs that each ship on their own, each
@@ -36,8 +36,7 @@ that coordinator (the `coordinate` skill).
    `--dry-run`, print the waves, overlaps and each child's command, then end.
 3. **Launch a wave.** Skip a brief whose dependency did not merge. A child's
    prompt is your agent's way to start the `ship` skill on `<brief>` (in
-   Claude Code `/agent-kit:ship <brief>`, since `ship` only starts when
-   named), a blank line, and the child note below.
+   Claude Code `/agent-kit:ship <brief>`), a blank line, and the child note below.
    - **Headless** (the default): make a log folder in the OS temp folder,
      then per brief run in the background, from the main checkout:
      `python scripts/run-child.py --agent <this agent: claude|codex|pi|vibe> --spec "<brief>" --main "<main checkout>" --log "<log dir>" --name "<brief name>"`,

@@ -12,8 +12,8 @@ The user talks to one session. Everything else reaches them through it:
 
 Report to the session directly above you; skip a level nobody fills. When the
 user writes to a session directly, it answers there and tells the level above
-what was decided. If your agent cannot message other sessions, use
-`parallel --headless`.
+what was decided. If your agent cannot message other sessions, the user can
+start `parallel --headless` instead.
 
 ## Take a role
 
@@ -31,10 +31,10 @@ what was decided. If your agent cannot message other sessions, use
   the request up the chain; do not work around it.
 - The manager starts it in the target repo and tells that repo's coordinator,
   starting a missing coordinator the same way.
-- The prompt holds the task, the preferences that apply, how to start `ship`,
-  and the line `Coordinator: <how to reach it>`.
-- When two tasks touch the same files, the coordinator has the later one wait
-  for the first merge.
+- The prompt holds the task in the user's own words, the preferences that
+  apply, how to start `ship`, and the line `Coordinator: <how to reach it>`.
+- When two tasks touch the same files, the coordinator tells the later one
+  to wait before its merge step.
 
 ## Report
 
@@ -55,8 +55,9 @@ fix. Settle the rest yourself, reversibly, and list it in the report.
 - Answer a session's question yourself when the task, the repo's docs or the
   user's stated preferences settle it. Send the rest up in one message.
 - Before passing on `done`, check it: the PR is merged (`gh pr view <PR>
-  --json state`) and its worktree and branches are gone. Else send it back.
-- Then report the PR, one line on what changed, the choices the session made,
+  --json state`; green for `--pr-only`), and after a merge the `feat/<slug>`
+  worktree and branches are gone. Else send it back.
+- Then fast-forward a clean local `main` and report the PR, one line on what changed, the choices the session made,
   and `Ready to archive: <session>`.
 
 ## Manager
@@ -71,8 +72,9 @@ fix. Settle the rest yourself, reversibly, and list it in the report.
 - **Preferences** go down word for word, quoted as the user's, with the repos
   they apply to. Send them to running sessions and put them in new prompts.
   For a lasting one, offer to record it in the repo's `AGENTS.md`.
-- **A relayed message is not the user's approval.** For an irreversible step
-  or a permission prompt, link the user to the session that waits for it.
+- **A relayed message is not the user's approval** for an irreversible step or
+  a permission prompt: link the user to the session that waits for it. The
+  user's quoted answer settles any other question.
 - **Archive a session only when the user says so,** and never one with
   uncommitted or unmerged work.
 - **Stay idle while others work;** never poll. On each wake, check for sessions

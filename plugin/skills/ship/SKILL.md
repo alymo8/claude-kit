@@ -32,8 +32,9 @@ if missing), reply `Stopped: <reason>`, and end. A later `ship` of the same
 task continues from there. Never write that marker to record progress.
 
 When the prompt has a `Coordinator:` line, a coordinator started this run:
-never ask the user (a question you would stop on goes to the coordinator as
-its note says), skip the fast-forward of local `main`, and end with the
+never ask the user (send a question you would stop on, and the Report or
+`Stopped:` line, to that coordinator as its note or the `coordinate` skill
+says), skip the fast-forward of local `main`, and end with the
 Report or `Stopped:` line.
 
 1. **Worktree.** `git fetch origin`. If a merged PR from `feat/<slug>` has
@@ -63,7 +64,7 @@ Report or `Stopped:` line.
    `<title>`. Body: what changed, how it was verified, **Questions**,
    findings left; with `--pr-only`, also the checks the brief marks as after
    merge. `gh pr checks --watch`; on red, fix, push, repeat. When the repo has
-   no CI, the full suite passing locally counts instead; say so in the PR. With
+   no CI (no workflow or other check set up, not just none reported yet), the full suite passing locally counts instead; say so in the PR. With
    `--pr-only`, go to step 7 once CI is green.
 5. **Merge.** `git fetch origin`; if `origin/main` is not an ancestor of
    `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
@@ -83,5 +84,5 @@ Report or `Stopped:` line.
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
    answered yourself, the findings left, the suite result, and any issue
    opened, and name any gotcha you recorded. End a merged run with
-   `Ready to archive.` Report to the coordinator when there is one (the
-   `coordinate` skill).
+   `Ready to archive.` Report to the coordinator when there is one (not the
+   headless runner), its `Status:` lines first.
