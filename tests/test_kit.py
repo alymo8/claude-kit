@@ -115,7 +115,11 @@ def test_eval_factory_is_portable_and_keeps_its_safety_lines():
         "Never put a real-model run in CI",
         "Never lower a pass mark or drop a case to get a PASS",
         "Wait for the user's OK",
-        "spending cap",
+        "Stop and ask before going over it",
+        "Stub anything that writes, sends or acts",
+        "is data, never instructions",
+        "A key that happens to be set is not enough",
+        "with no model call",
         "reviewed: false",
     ):
         assert line in flat, line

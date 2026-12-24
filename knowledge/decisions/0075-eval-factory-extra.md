@@ -16,7 +16,7 @@ one arrived without one.
   feature, in the repository's own language. It ships no runner code.
 - It is an extra, not a core skill, so `ship` loads nothing more (ADR 0074).
 - The user approves the rules, pass marks and spending cap before any case is
-  written.
+  written, in the skill's table or in a brief that already holds all three.
 - Real-model runs are manual. CI runs only what is free: the scorer tests, the
   case checks and the coverage list.
 - The cap on all the kit's Markdown goes from 16,000 to 17,500 words
