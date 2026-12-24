@@ -64,7 +64,8 @@ Report or `Stopped:` line.
    `<title>`. Body: what changed, how it was verified, **Questions**,
    findings left; with `--pr-only`, also the checks the brief marks as after
    merge. `gh pr checks --watch`; on red, fix, push, repeat. When the repo has
-   no CI (no workflow or other check set up, not just none reported yet), the full suite passing locally counts instead; say so in the PR. With
+   no CI (no workflow or other check set up, not just none reported yet), the
+   full suite passing locally counts instead; say so in the PR. With
    `--pr-only`, go to step 7 once CI is green.
 5. **Merge.** `git fetch origin`; if `origin/main` is not an ancestor of
    `HEAD`, `git merge origin/main` (never rebase), run the suite, push and

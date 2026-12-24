@@ -29,6 +29,9 @@ inside `parallel`, so they covered one batch only. The brief is in
   from the rules each session loads, not from another session's message.
 - **Finished sessions are reported as ready to archive;** `parallel` no longer
   archives them unasked.
+- **The kit's total word budget goes from 16,000 to 17,000,** approved by the
+  user: `main` was at 15,999, so no fifth skill fitted. The core budget stays
+  at 5,000.
 
 ## Consequences
 

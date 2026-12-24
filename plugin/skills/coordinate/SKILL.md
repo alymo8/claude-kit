@@ -57,8 +57,8 @@ fix. Settle the rest yourself, reversibly, and list it in the report.
 - Before passing on `done`, check it: the PR is merged (`gh pr view <PR>
   --json state`; green for `--pr-only`), and after a merge the `feat/<slug>`
   worktree and branches are gone. Else send it back.
-- Then fast-forward a clean local `main` and report the PR, one line on what changed, the choices the session made,
-  and `Ready to archive: <session>`.
+- Then fast-forward a clean local `main` and report the PR, one line on what
+  changed, the choices the session made, and `Ready to archive: <session>`.
 
 ## Manager
 

@@ -205,7 +205,7 @@ def test_word_budget():
     core = [RULES, *sorted((PLUGIN / "skills").glob("*/SKILL.md"))]
     assert words(core) <= 5000
     everything = [p for p in PLUGIN.rglob("*.md") if "templates" not in p.parts]
-    assert words(everything) <= 16000
+    assert words(everything) <= 17000  # raised from 16000 for coordinate, ADR 0075
 
 
 def test_hooks_are_the_worktree_audit_and_handoff_only():
