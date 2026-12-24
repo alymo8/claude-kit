@@ -1,6 +1,6 @@
 {
   "name": "agent-kit",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "homepage": "https://github.com/alymo8/claude-kit",
   "repository": "https://github.com/alymo8/claude-kit",
   "keywords": [
@@ -15,5 +15,5 @@
     "name": "alymo8"
   },
   "license": "MIT",
-  "description": "A thin, portable workflow kit: short workspace rules plus four skills (spec writes a short brief, ship lands a change test-first through one review, a PR, green CI and a squash-merge, parallel ships several briefs at once, handoff carries a branch to the next session), leftover-worktree and handoff hooks, and optional extras. The same skills install into Codex, Cursor, Pi and Vibe with install.py."
+  "description": "A thin, portable workflow kit: short workspace rules plus five skills (spec writes a short brief, ship lands a change test-first through one review, a PR, green CI and a squash-merge, parallel ships several briefs at once, coordinate links sessions through one coordinator per repo and one manager, handoff carries a branch to the next session), leftover-worktree and handoff hooks, and optional extras. The same skills install into Codex, Cursor, Pi and Vibe with install.py."
 }

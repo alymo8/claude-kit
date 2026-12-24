@@ -1,8 +1,7 @@
 ---
 name: ship
-description: "Use when the user asks to ship a change: a task in plain words or a brief file. Lands it on main without further check-ins: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
+description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file. Lands it on main without further check-ins: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
 argument-hint: "[--pr-only] <task text | brief.md>"
-disable-model-invocation: true
 ---
 
 # ship
@@ -10,8 +9,10 @@ disable-model-invocation: true
 Ship what the user named: a brief file (a `*.md` path) or a task in plain
 words. With no argument, take the newest `*.md` under
 `docs/superpowers/specs/`. Text after a brief path is a coordinator's note.
-Asking for `ship` is the user's approval for every step below, the merge
-included (with `--pr-only`, up to a green PR): do not ask anything. Where the
+Asking for `ship`, or for a code change in one of the user's own repos, is
+the user's approval for every step below, the merge included: do not ask
+anything. Use `--pr-only` when the user or the repo's rules want to merge
+themselves, or the repo is not the user's. Where the
 brief leaves a question open, take the simplest answer that keeps the change
 reversible, note it for the PR under **Questions**, and go on.
 
@@ -22,15 +23,18 @@ trailing `-design`; for plain text, the task's first five words other than
 `<title>`: the brief's first `# ` heading, or one line that names the task.
 
 **Stop** only when the tests stay red after 3 fix attempts, a review finding
-needs a product decision the brief does not settle, or the merge is refused.
+needs a product decision the brief does not settle, the merge is refused
+(never bypass a branch protection or a required review), or merging would do
+something irreversible that the task does not name, such as deleting live data.
 Then write `.agent-kit/ship-stop/<slug>.md` in the main checkout (the reason,
 what you tried, the branch, the PR; add `.agent-kit/` to `.git/info/exclude`
 if missing), reply `Stopped: <reason>`, and end. A later `ship` of the same
 task continues from there. Never write that marker to record progress.
 
 When the prompt has a `Coordinator:` line, a coordinator started this run:
-never ask the user (a question you would stop on goes to the coordinator as
-its note says), skip the fast-forward of local `main`, and end with the
+never ask the user (send a question you would stop on, and the Report or
+`Stopped:` line, to that coordinator as its note or the `coordinate` skill
+says), skip the fast-forward of local `main`, and end with the
 Report or `Stopped:` line.
 
 1. **Worktree.** `git fetch origin`. If a merged PR from `feat/<slug>` has
@@ -51,14 +55,17 @@ Report or `Stopped:` line.
    the brief or task: a subagent with no memory of this session if your
    agent has them, else a separate pass that rereads both from disk. Ask for
    bugs, mismatches with the brief and missing tests, each rated Critical,
-   Important or Minor. Fix every Critical and Important finding you can
-   confirm, run the suite, commit. Minor ones go in the PR body. If you hit
+   Important or Minor. Fix every finding you can confirm, Minor ones included,
+   run the suite, commit. A finding you reject, or one outside the task, goes
+   in the PR body with the reason. If you hit
    a non-obvious gotcha, add one line for it to the repo's `AGENTS.md` or
    `knowledge/` now, so it lands with the change.
 4. **PR.** `git push -u origin feat/<slug>`, then `gh pr create` titled
    `<title>`. Body: what changed, how it was verified, **Questions**,
    findings left; with `--pr-only`, also the checks the brief marks as after
-   merge. `gh pr checks --watch`; on red, fix, push, repeat. With
+   merge. `gh pr checks --watch`; on red, fix, push, repeat. When the repo has
+   no CI (no workflow or other check set up, not just none reported yet), the
+   full suite passing locally counts instead; say so in the PR. With
    `--pr-only`, go to step 7 once CI is green.
 5. **Merge.** `git fetch origin`; if `origin/main` is not an ancestor of
    `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
@@ -77,4 +84,6 @@ Report or `Stopped:` line.
 7. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
    answered yourself, the findings left, the suite result, and any issue
-   opened, and name any gotcha you recorded.
+   opened, and name any gotcha you recorded. End a merged run with
+   `Ready to archive.` Report to the coordinator when there is one (not the
+   headless runner), its `Status:` lines first.

@@ -12,7 +12,7 @@ import subprocess
 import pytest
 from helpers import FENCE_RE, LINK_RE, PLUGIN, REPO, RULES
 
-CORE = ("handoff", "parallel", "ship", "spec")
+CORE = ("coordinate", "handoff", "parallel", "ship", "spec")
 EXTRAS = (
     "archive-session",
     "audit",
@@ -52,7 +52,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.1.0"
+    assert data["version"] == "4.2.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 
@@ -73,7 +73,7 @@ def test_marketplace_lists_only_the_plugin():
     assert tracked.strip() == ".claude-plugin/marketplace.json"
 
 
-def test_core_skills_are_exactly_the_four():
+def test_core_skills_are_exactly_the_five():
     found = sorted(d.name for d in (PLUGIN / "skills").iterdir() if d.is_dir())
     assert found == sorted(CORE)
     for name in CORE:
@@ -166,12 +166,69 @@ def test_ship_takes_plain_text_or_a_brief():
     assert "Coordinator:" in flat
 
 
+def skill_text(name):
+    path = PLUGIN / "skills" / name / "SKILL.md"
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def test_rules_approve_ship_and_name_the_chain():
+    flat = " ".join(RULES.read_text(encoding="utf-8").split())
+    assert "approves the whole `ship` flow" in flat
+    assert "user's own repos" in flat
+    assert "the `Coordinator:` in your prompt, else the session that started" in flat
+    assert "then the manager, then the user" in flat
+    assert "irreversible" in flat
+
+
+def test_ship_can_be_started_by_a_session_and_fixes_every_finding():
+    meta = frontmatter(PLUGIN / "skills" / "ship" / "SKILL.md")
+    assert "disable-model-invocation" not in meta
+    flat = skill_text("ship")
+    assert "Fix every finding you can confirm, Minor ones included" in flat
+    assert "no CI" in flat
+    assert "Ready to archive" in flat
+    assert "never bypass" in flat.lower()
+    assert "not just none reported yet" in flat
+    assert "or the repo is not the user's" in flat
+    assert "irreversible that the task does not name" in flat
+    assert "not the headless runner" in flat
+
+
+def test_coordinate_holds_both_roles_and_their_limits():
+    flat = skill_text("coordinate")
+    for part in ("`Manager`", "`Coordinator: <repo>`", "Needs you", "word for word"):
+        assert part in flat, part
+    assert "never a second one" in flat
+    assert "is not the user's approval" in flat
+    assert "Archive a session only when the user says so" in flat
+    assert "`Coordinator: <how to reach it>`" in flat
+    assert "the task in the user's own words" in flat
+    assert "green for `--pr-only`" in flat
+
+
+def test_report_format_is_the_same_in_coordinate_and_parallel():
+    status = "Status: <done | stopped | needs-user> - <one-line summary>"
+    for name in ("coordinate", "parallel"):
+        assert status in skill_text(name), name
+        for field in ("Question", "Options", "Recommend", "Blocked meanwhile"):
+            assert field in skill_text(name), (name, field)
+
+
+def test_parallel_does_not_archive_unasked():
+    flat = skill_text("parallel")
+    assert "ready to archive" in flat
+    assert "Archive a finished session child where your agent can" not in flat
+    assert "approvals stay the user's" in flat
+    assert "only starts when" not in flat
+
+
 def test_word_budget():
     core = [RULES, *sorted((PLUGIN / "skills").glob("*/SKILL.md"))]
     assert words(core) <= 5000
     everything = [p for p in PLUGIN.rglob("*.md") if "templates" not in p.parts]
-    # Raised from 16000 for eval-factory, with the user's OK (ADR 0075).
-    assert words(everything) <= 17500
+    # 16000, plus 1500 for eval-factory (ADR 0075) and 1000 for coordinate
+    # (ADR 0076), each with the user's OK.
+    assert words(everything) <= 18500
 
 
 def test_hooks_are_the_worktree_audit_and_handoff_only():

@@ -49,17 +49,22 @@ session.
 
 ## What's in it
 
-- **Rules** ([plugin/rules.md](plugin/rules.md)), about 15 lines:
+- **Rules** ([plugin/rules.md](plugin/rules.md)), about 20 lines:
   - worktrees from `origin/main`;
   - ask before scope or irreversible choices;
+  - asking for a code change in your own repos approves its merge, once review
+    and CI pass;
+  - sessions report and ask through one chain;
   - tests first and never weakened;
   - never delete unmerged work or a repository;
   - ADRs for lasting decisions;
   - Docker clean-up only by label.
-- **Four skills** ([plugin/skills/](plugin/skills/)):
+- **Five skills** ([plugin/skills/](plugin/skills/)):
   - `spec` writes a brief;
   - `ship` lands one change (`--pr-only` stops at a green PR);
   - `parallel` lands several at once;
+  - `coordinate` links sessions through one coordinator per repo and one
+    manager, the only one you talk to;
   - `handoff` carries a branch to the next session.
 - **Two hooks:** a leftover-worktree warning and the handoff load and
   refresh.
