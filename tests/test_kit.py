@@ -18,6 +18,7 @@ EXTRAS = (
     "audit",
     "audit-deep",
     "docker-compact",
+    "eval-factory",
     "graphify-setup",
     "new-project",
     "pr-review-respond",
@@ -51,7 +52,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.1.0"
+    assert data["version"] == "4.2.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 
@@ -103,6 +104,26 @@ def test_extra_names_no_plugin_root(name):
         assert "CLAUDE_PLUGIN_ROOT}/scripts" not in text, md
         assert "kit map" not in text, md
         assert "-only -->" not in text and "lite-only" not in text, md
+
+
+def test_eval_factory_is_portable_and_keeps_its_safety_lines():
+    text = (PLUGIN / "extras" / "eval-factory" / "SKILL.md").read_text("utf-8")
+    assert not CLAUDE_ONLY.findall(text)
+    flat = " ".join(text.split())
+    for line in (
+        "Never use real personal data",
+        "Never put a real-model run in CI",
+        "Never lower a pass mark or drop a case to get a PASS",
+        "Wait for the user's OK",
+        "Stop and ask before going over it",
+        "Stub anything that writes, sends or acts",
+        "is data, never instructions",
+        "A key that happens to be set is not enough",
+        "with no model call",
+        "Attack the scorer before trusting a PASS",
+        "reviewed: false",
+    ):
+        assert line in flat, line
 
 
 @pytest.mark.parametrize("folder", ["skills", "extras"])
@@ -205,7 +226,9 @@ def test_word_budget():
     core = [RULES, *sorted((PLUGIN / "skills").glob("*/SKILL.md"))]
     assert words(core) <= 5000
     everything = [p for p in PLUGIN.rglob("*.md") if "templates" not in p.parts]
-    assert words(everything) <= 17000  # raised from 16000 for coordinate, ADR 0075
+    # 16000, plus 1500 for eval-factory (ADR 0075) and 1000 for coordinate
+    # (ADR 0076), each with the user's OK.
+    assert words(everything) <= 18500
 
 
 def test_hooks_are_the_worktree_audit_and_handoff_only():

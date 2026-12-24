@@ -1,4 +1,4 @@
-# ADR 0075: One session chain, and standing approval to merge
+# ADR 0076: One session chain, and standing approval to merge
 
 - **Status:** accepted
 - **Date:** 2026-12-24
@@ -29,9 +29,9 @@ inside `parallel`, so they covered one batch only. The brief is in
   from the rules each session loads, not from another session's message.
 - **Finished sessions are reported as ready to archive;** `parallel` no longer
   archives them unasked.
-- **The kit's total word budget goes from 16,000 to 17,000,** approved by the
-  user: `main` was at 15,999, so no fifth skill fitted. The core budget stays
-  at 5,000.
+- **The kit's total word budget grows by 1,000,** approved by the user as
+  16,000 to 17,000. ADR 0075 raised it by 1,500 at the same time, so the two
+  add up to 18,500. The core budget stays at 5,000.
 
 ## Consequences
 

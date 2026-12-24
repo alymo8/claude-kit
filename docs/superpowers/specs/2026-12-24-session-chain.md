@@ -13,7 +13,7 @@ on their own, merge included, and report back up the chain.
   are reported as ready to archive, not archived.
 - `tests/test_kit.py`, `README.md`, `plugin/README.md`,
   `plugin/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`,
-  ADR 0075 and the ADR index.
+  ADR 0076 and the ADR index.
 
 **Out:** hooks, scripts, permission settings, app settings, `spec`, `handoff`.
 
