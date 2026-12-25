@@ -1,4 +1,4 @@
-# ADR 0077: `present` decks animate with a motion engine inside the template
+# ADR 0078: `present` decks animate with a motion engine inside the template
 
 - **Status:** accepted
 - **Date:** 2026-12-26
