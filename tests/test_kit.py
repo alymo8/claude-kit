@@ -210,9 +210,21 @@ def test_coordinate_holds_both_roles_and_their_limits():
 def test_coordinators_start_without_being_asked():
     flat = skill_text("coordinate")
     assert "The user never has to ask for a coordinator" in flat
-    assert "two or more open main sessions" in flat
+    assert "two or more main sessions with unfinished work" in flat
+    assert "without asking" in flat and "on each user message" in flat
+    assert "With no manager open" in flat
+    assert "title already set, before the coding session" in flat
+    assert "never on a turn another session's message started" in flat
+    assert "If another open session has yours" in flat
+    assert "every open session directly below you" in flat
     assert "compare the files" in flat
-    assert "every open main session" in flat
+    assert "Release the waiting one" in flat
+
+
+def test_a_session_the_user_opened_tells_its_coordinator():
+    flat = skill_text("ship")
+    assert "tell the repo's open `Coordinator: <repo>`" in flat
+    assert "do not wait for a reply" in flat
 
 
 def test_report_format_is_the_same_in_coordinate_and_parallel():
