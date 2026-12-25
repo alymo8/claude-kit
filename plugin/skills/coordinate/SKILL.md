@@ -21,16 +21,22 @@ start `parallel --headless` instead.
    yours, point the user to it: never a second one.
 2. Take the title and pin this session where your agent can. Work from the
    main checkout; never edit product files or commit.
-3. Tell the sessions below you once how to reach you and the report format. A
-   coordinator also tells the manager.
+3. Tell every open main session below you once how to reach you and the report
+   format, also those opened before you. A coordinator also tells the manager.
+
+A main session the user opened looks for its repo's open coordinator before its
+first change, and tells it the task and the files it expects to touch.
 
 ## Start work
 
 - The session the user is talking to starts the coding session, in that same
   turn: an agent may refuse when another session's message woke it. Then send
   the request up the chain; do not work around it.
-- The manager starts it in the target repo and tells that repo's coordinator,
-  starting a missing coordinator the same way.
+- The manager starts it in the target repo and tells that repo's coordinator.
+- **The user never has to ask for a coordinator.** On taking the role, and on
+  each user message, the manager checks for repos with two or more open main
+  sessions, or a new task, and no coordinator. It starts one in that turn,
+  without asking, and says so in its report.
 - The prompt holds the task in the user's own words, the preferences that
   apply, how to start `ship`, and the line `Coordinator: <how to reach it>`.
 - When two tasks touch the same files, the coordinator tells the later one
@@ -52,6 +58,9 @@ fix. Settle the rest yourself, reversibly, and list it in the report.
 
 ## Coordinator
 
+- First, and whenever a session joins, compare the files the open sessions
+  change or plan to change, set the merge order where they overlap, and send
+  the manager both.
 - Answer a session's question yourself when the task, the repo's docs or the
   user's stated preferences settle it. Send the rest up in one message.
 - Before passing on `done`, check it: the PR is merged (`gh pr view <PR>

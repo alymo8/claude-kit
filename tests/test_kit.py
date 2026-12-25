@@ -52,7 +52,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.2.0"
+    assert data["version"] == "4.3.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 
@@ -176,6 +176,7 @@ def test_rules_approve_ship_and_name_the_chain():
     assert "approves the whole `ship` flow" in flat
     assert "user's own repos" in flat
     assert "the `Coordinator:` in your prompt, else the session that started" in flat
+    assert "else an open `Coordinator: <repo>`" in flat
     assert "then the manager, then the user" in flat
     assert "irreversible" in flat
 
@@ -204,6 +205,14 @@ def test_coordinate_holds_both_roles_and_their_limits():
     assert "`Coordinator: <how to reach it>`" in flat
     assert "the task in the user's own words" in flat
     assert "green for `--pr-only`" in flat
+
+
+def test_coordinators_start_without_being_asked():
+    flat = skill_text("coordinate")
+    assert "The user never has to ask for a coordinator" in flat
+    assert "two or more open main sessions" in flat
+    assert "compare the files" in flat
+    assert "every open main session" in flat
 
 
 def test_report_format_is_the_same_in_coordinate_and_parallel():

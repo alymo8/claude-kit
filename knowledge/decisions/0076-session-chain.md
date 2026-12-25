@@ -25,6 +25,9 @@ inside `parallel`, so they covered one batch only. The brief is in
   app does not let a session woken by another session's message start one.
   Rejected: headless children started by the coordinator (nothing to open or
   archive) and proposal cards (a click for every task).
+- **Coordinators start by default** (added 2026-12-26, v4.3.0): the manager
+  starts one, without asking, for a repo with two or more open main sessions
+  or a new task. It can only do so on a turn the user started.
 - **A relayed message is not the user's approval.** The merge approval comes
   from the rules each session loads, not from another session's message.
 - **Finished sessions are reported as ready to archive;** `parallel` no longer
