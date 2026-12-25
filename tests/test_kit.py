@@ -225,6 +225,7 @@ def test_a_session_the_user_opened_tells_its_coordinator():
     flat = skill_text("ship")
     assert "tell the repo's open `Coordinator: <repo>`" in flat
     assert "do not wait for a reply" in flat
+    assert "When none is open, see Start work" in flat
 
 
 def test_report_format_is_the_same_in_coordinate_and_parallel():

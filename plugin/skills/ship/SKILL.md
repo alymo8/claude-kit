@@ -38,8 +38,9 @@ says), skip the fast-forward of local `main`, and end with the
 Report or `Stopped:` line.
 
 1. **Worktree.** Without a `Coordinator:` line, tell the repo's open
-   `Coordinator: <repo>`, if any, your task and the files you expect to touch;
-   do not wait for a reply. `git fetch origin`. If a merged PR from `feat/<slug>` has
+   `Coordinator: <repo>` your task and the files you expect to touch; do not
+   wait for a reply. When none is open, see Start work in the `coordinate`
+   skill. `git fetch origin`. If a merged PR from `feat/<slug>` has
    `<title>` (`gh pr list --head feat/<slug> --state merged`), go to step 6.
    Earlier work resumes: use an existing worktree on `feat/<slug>`, else
    `git worktree add .worktrees/<slug> feat/<slug>` when the branch exists
