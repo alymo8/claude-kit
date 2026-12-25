@@ -25,5 +25,5 @@ archived a Vibe conversation from within it. The user chose to delete them.
 - A link made earlier with `install.py --extra` for either skill now
   dangles. The next `install.py --agent <agent>` run removes it (for Claude,
   a run with `--extra <name>`).
-- To get either back: `git checkout 2defb91 -- plugin/extras/<name>` (v4.2.0,
+- To get either back: `git checkout f8e573a -- plugin/extras/<name>` (v4.3.0,
   the last version with them). `spec-html` also needs `markdown~=3.10`.
