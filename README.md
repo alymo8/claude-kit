@@ -73,8 +73,8 @@ session.
   - project scaffolding with CI, secret scan and PR template;
   - PR review replies;
   - HTML decks;
-  - Graphify, Supabase CLI, Docker disk compaction, spec rendering, a
-    status line, token reports and Vibe session archiving.
+  - Graphify, Supabase CLI, Docker disk compaction, a status
+line and token reports.
 
 See [plugin/README.md](plugin/README.md) for each in one line.
 

@@ -22,7 +22,8 @@ archived a Vibe conversation from within it. The user chose to delete them.
 
 - The kit has no renderer: read a spec in an editor or on GitHub.
 - Nothing in the kit archives a Vibe session; use Vibe's own sessions list.
-- A link made earlier with `install.py --extra` for either skill now dangles
-  and has to be removed by hand.
-- To get either back: `git checkout v3.1.1 -- <path>`, or restore the
-  extras version from the commit before this change.
+- A link made earlier with `install.py --extra` for either skill now
+  dangles. The next `install.py --agent <agent>` run removes it (for Claude,
+  a run with `--extra <name>`).
+- To get either back: `git checkout 2defb91 -- plugin/extras/<name>` (v4.2.0,
+  the last version with them). `spec-html` also needs `markdown~=3.10`.
