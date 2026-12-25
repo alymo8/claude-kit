@@ -212,12 +212,12 @@ The skills keep the rules and leave out the reasons; the reasons are here.
   turn appends to `journal/<n>.jsonl` inside the session's
   `~/.vibe/logs/session/unified/<id>/` folder, and `chunks/*.json` is
   written only at turn boundaries. A script looking for fresh output
-  (`archive-session.py`'s token search) must read `journal/` too, newest
-  first.
+  must read `journal/` too, newest first.
 - The shell tool's environment names no session (`VIBE_SESSION=1` is only a
   flag), and the server rewrites `meta.json` with every turn while
   preserving unknown-or-known fields. The one way for a command to find
-  its own session is the token round trip in `/archive-session` (ADR 0056).
+  its own session is a token round trip: print a unique token in one call,
+  then search the session logs for it in the next (ADR 0056).
 
 ## Main checkout
 

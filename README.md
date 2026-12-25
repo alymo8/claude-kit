@@ -116,7 +116,7 @@ project-specific, and no secret, is ever committed here.
 ## Developing the kit
 
 ```
-pip install "markdown~=3.10" "pytest>=8" "ruff~=0.16"   # once
+pip install "pytest>=8" "ruff~=0.16"                     # once
 pytest                                                   # full suite
 ruff check plugin tests; ruff format --check plugin tests
 ```

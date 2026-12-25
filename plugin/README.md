@@ -54,8 +54,8 @@ Optional skills in [extras/](extras/), not installed by default:
 - `pr-review-respond`: works through the review comments on your PR.
 - `eval-factory`: builds the eval for one AI feature.
 - `present`: a timed HTML deck from a repo, brief or plan.
-- `graphify-setup`, `supabase-cli`, `docker-compact`, `spec-html`,
-  `statusline` (Claude), `token-report` (Claude), `archive-session` (Vibe).
+- `graphify-setup`, `supabase-cli`, `docker-compact`,
+  `statusline` (Claude), `token-report` (Claude).
 
 ## Going back
 

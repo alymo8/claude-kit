@@ -3,7 +3,7 @@
 .env.*
 *.local
 
-# Local reading views of specs/plans (rendered on demand by /spec-html)
+# Local reading views of specs/plans (local only)
 docs/superpowers/**/*.html
 
 # Claude Code worktrees
