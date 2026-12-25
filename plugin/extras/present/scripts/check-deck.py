@@ -11,7 +11,8 @@ do not load, script errors), and every slide (or only ``--slides``) is rendered
 at 1920x1080 into a new folder (``--out`` or a fresh temp dir). ``slide-NN.png``
 is a slide with all its builds shown; ``slide-NN-builds.png`` is a sheet of its
 builds in order, for slides that have any. Each path is printed so it can be
-looked at. Exits 1 on a check failure, 2 when no browser is found.
+looked at. Exits 1 on a check failure, 2 when no browser is found
+or ``--slides`` names a slide that does not exist.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import re
 import shutil
@@ -100,13 +102,16 @@ def find_browser() -> str | None:
     return None
 
 
+def is_root() -> bool:
+    """Whether this is root (a container), where Chrome needs --no-sandbox."""
+    return hasattr(os, "geteuid") and os.geteuid() == 0
+
+
 class Browser:
     """One headless browser page, driven over its DevTools socket (stdlib only)."""
 
     def __init__(self, exe: str) -> None:
-        self.profile = tempfile.TemporaryDirectory(
-            prefix="deck-profile-", ignore_cleanup_errors=True
-        )
+        self.profile = Path(tempfile.mkdtemp(prefix="deck-profile-"))
         self.sock: socket.socket | None = None
         self.count = 0
         self.process = subprocess.Popen(
@@ -117,8 +122,10 @@ class Browser:
                 "--hide-scrollbars",
                 "--no-first-run",
                 "--disable-extensions",
+                "--use-mock-keychain",  # no macOS keychain prompt
+                *(["--no-sandbox"] if is_root() else []),
                 "--remote-debugging-port=0",
-                f"--user-data-dir={self.profile.name}",
+                f"--user-data-dir={self.profile}",
                 "about:blank",
             ],
             stdout=subprocess.DEVNULL,
@@ -137,16 +144,17 @@ class Browser:
         self.close()
 
     def _connect(self) -> None:
-        port_file = Path(self.profile.name) / "DevToolsActivePort"
+        port_file = self.profile / "DevToolsActivePort"
         deadline = time.monotonic() + START_SECONDS
         target = None
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         while target is None:
             if time.monotonic() > deadline or self.process.poll() is not None:
                 raise RuntimeError("the browser did not start")
             try:
                 port = int(port_file.read_text().split()[0])
                 listing = f"http://127.0.0.1:{port}/json/list"
-                with urllib.request.urlopen(listing, timeout=5) as reply:
+                with opener.open(listing, timeout=5) as reply:
                     pages = [t for t in json.load(reply) if t["type"] == "page"]
                 target = pages[0]["webSocketDebuggerUrl"]
             except (OSError, ValueError, IndexError):
@@ -247,14 +255,23 @@ class Browser:
 
     def close(self) -> None:
         if self.sock:
+            try:
+                self.call("Browser.close")  # also ends the browser's children
+            except (OSError, RuntimeError):
+                pass
             self.sock.close()
-        self.process.terminate()
+        else:
+            self.process.terminate()
         try:
             self.process.wait(10)
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
-        self.profile.cleanup()
+        for _ in range(50):  # Windows holds the files for a moment longer
+            shutil.rmtree(self.profile, ignore_errors=True)
+            if not self.profile.exists():
+                return
+            time.sleep(0.1)
 
 
 def audit(deck: Path, page: Browser) -> dict | None:
@@ -269,7 +286,7 @@ def audit(deck: Path, page: Browser) -> dict | None:
 
 def sheet(shots: list[Path], out: Path, page: Browser) -> Path:
     """One picture with a slide's builds in order, left to right."""
-    columns = 2 if len(shots) <= 4 else 3 if len(shots) <= 9 else 4
+    columns = max(2, math.ceil(math.sqrt(len(shots))))
     cells = "".join(f'<img src="{shot.name}">' for shot in shots)
     grid = out.with_suffix(".html")
     grid.write_text(
@@ -333,10 +350,18 @@ def main(argv: list[str] | None = None) -> int:
         if args.slides
         else list(range(1, len(times) + 1))
     )
+    if wrong := [n for n in numbers if not 1 <= n <= len(times)]:
+        print(f"no slide {wrong[0]} in this deck", file=sys.stderr)
+        return 2
     out = args.out or Path(tempfile.mkdtemp(prefix="deck-shots-"))
     try:
         with Browser(browser) as page:
             layout = audit(args.deck, page)
+            if layout is None and "__faults" in html:
+                for line in page.run("window.__faults") or []:
+                    print(f"FAIL {line}")
+                print("FAIL the deck's script did not finish")
+                return 1
             if layout is None:
                 print("no layout audit: not the current template", file=sys.stderr)
                 layout = {"steps": [0] * len(times), "problems": []}

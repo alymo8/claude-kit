@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import re
 
 import pytest
@@ -203,6 +204,25 @@ def test_steps_are_counted(page, tmp_path):
         ('<img src="missing.png">', "image"),
         ('<i class="wire" data-from="x" data-to="y"></i>', "wire"),
         ("<script>throw new Error('boom')</script>", "boom"),
+        (
+            '<div class="world map"><i class="cam" data-step data-on="typo"></i></div>',
+            "camera",
+        ),
+        (
+            '<div class="world map"><div class="node" data-node="a" '
+            'style="--c:1/13;--r:1/3"><p>wide</p></div>'
+            '<i class="cam" data-step data-on="a" data-zoom="3"></i></div>',
+            "camera",
+        ),
+        (
+            '<div style="height:9px;overflow:hidden"><p>one<br>two<br>three</p></div>',
+            "cut off",
+        ),
+        (
+            '<p style="position:absolute;top:300px">under</p><div style="position:'
+            'absolute;top:280px;width:400px;height:90px;background:#000"></div>',
+            "covered",
+        ),
     ],
 )
 def test_audit_finds_layout_faults(page, tmp_path, body, expected):
@@ -222,7 +242,8 @@ def test_swapped_elements_do_not_count_as_overlap(page, tmp_path):
 @needs_browser
 def test_template_renders_clean_with_build_sheets(tmp_path):
     out = tmp_path / "shots"
-    result = run_script(SCRIPT, str(TEMPLATE), "--slides", "1,2,4", "--out", str(out))
+    args = (str(TEMPLATE), "--slides", "1,2,4", "--out", str(out))
+    result = run_script(SCRIPT, *args, timeout=240)
     assert result.returncode == 0, result.stdout + result.stderr
     names = {p.name for p in out.glob("*.png")}
     assert {"slide-01.png", "slide-02.png", "slide-04.png"} <= names
@@ -311,3 +332,125 @@ def test_leaving_elements_fade_out(page, tmp_path):
         }, 80);"""
     )
     assert seen == ["visible", "hidden"]
+
+
+PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+
+
+@needs_browser
+def test_lazy_images_that_load_are_not_reported(page, tmp_path):
+    body = f'<img loading="lazy" src="{PIXEL}">'
+    slides = slide("0:00") + slide("1:00", body)
+    assert audit_of(page, tmp_path, slides)["problems"] == []
+
+
+@needs_browser
+def test_counting_keeps_markup(page, tmp_path):
+    go_live(page, tmp_path, slide("0:00", "<b data-count>12<small>min</small></b>"))
+    seen = page.run(
+        LIVE
+        % """setTimeout(() =>
+          done(document.querySelector('b').innerHTML), 2500);"""
+    )
+    assert seen == "12<small>min</small>"
+
+
+@needs_browser
+def test_empty_prompt_does_not_break_entry(page, tmp_path):
+    term = '<div class="term"><p class="cmd"></p></div>'
+    go_live(page, tmp_path, slide("0:00") + slide("1:00", term))
+    seen = page.run(
+        LIVE % "press('ArrowRight'); setTimeout(() => done(location.hash), 1200);"
+    )
+    assert seen == "#2"
+
+
+MAP = (
+    '<div class="world map">'
+    '<div class="node" data-node="a" style="--c:1/4;--r:1/3"><p>a</p></div>'
+    '<div class="node" data-node="b" data-until="1" style="--c:8/11;--r:1/3">'
+    '<p>b</p></div><i class="wire" data-from="a" data-to="b" data-until="1"></i></div>'
+)
+
+
+@needs_browser
+def test_a_wire_leaves_with_data_until(page, tmp_path):
+    go_live(page, tmp_path, slide("0:00", MAP))
+    seen = page.run(
+        LIVE
+        % """const look = () =>
+          getComputedStyle(document.querySelector('.wire-group')).visibility;
+        const before = look(); press('ArrowRight');
+        setTimeout(() => done([before, look()]), 1500);"""
+    )
+    assert seen == ["visible", "hidden"]
+
+
+@needs_browser
+def test_reduced_motion_steps_without_animating(page, tmp_path):
+    go_live(page, tmp_path, slide("0:00", "<p data-step>x</p>") + slide("1:00"))
+    page.call(
+        "Emulation.setEmulatedMedia",
+        features=[{"name": "prefers-reduced-motion", "value": "reduce"}],
+    )
+    page.open((tmp_path / "live.html").resolve().as_uri() + "?again")
+    seen = page.run(
+        LIVE
+        % """press('ArrowRight');
+        done([location.hash, document.getAnimations().length]);"""
+    )
+    assert seen == ["#1.1", 0]
+
+
+@needs_browser
+def test_print_is_one_page_per_slide_even_mid_animation(page, tmp_path):
+    count = slide("0:00", "<b data-count>1,240</b>")
+    go_live(page, tmp_path, count + slide("1:00", '<h1 data-in="words">x y</h1>'))
+    page.run(LIVE % "press('ArrowRight'); press('b'); setTimeout(done, 120);")
+    pdf = page.call("Page.printToPDF", preferCSSPageSize=True, printBackground=True)
+    data = base64.b64decode(pdf["data"])
+    assert len(re.findall(rb"/Type\s*/Page\b(?!s)", data)) == 2
+
+
+@needs_browser
+def test_presenter_window_follows_the_deck(page, tmp_path):
+    notes = '<p data-step>x</p><aside class="notes">Say this.</aside>'
+    go_live(page, tmp_path, slide("0:00") + slide("1:00", notes))
+    script = (
+        LIVE
+        % """press('p'); press('ArrowRight'); press('ArrowRight');
+        setTimeout(() => {
+          const win = window.open('', 'deck-presenter');
+          const text = id => win.document.getElementById(id).textContent;
+          const seen = [text('notes'), text('where')];
+          win.close();
+          done(seen);
+        }, 1500);"""
+    )
+    reply = page.call(
+        "Runtime.evaluate",
+        expression=script,
+        awaitPromise=True,
+        returnByValue=True,
+        userGesture=True,
+    )
+    assert reply["result"]["value"] == ["Say this.", "Slide 2 of 2, build 1 of 1"]
+
+
+@needs_browser
+def test_checker_fails_when_the_engine_dies(tmp_path):
+    broken = tmp_path / "broken.html"
+    html = deck(slide("0:00")).replace('<canvas id="backdrop"', '<canvas id="gone"')
+    broken.write_text(html, encoding="utf-8")
+    result = run_script(SCRIPT, str(broken), timeout=240)
+    assert result.returncode == 1
+    assert "script error" in result.stdout
+
+
+def test_checker_refuses_slides_that_do_not_exist(tmp_path):
+    path = tmp_path / "deck.html"
+    path.write_text(deck(slide("0:00")), encoding="utf-8")
+    for wanted in ("0", "99"):
+        result = run_script(SCRIPT, str(path), "--slides", wanted)
+        assert result.returncode == 2
+        assert "no slide" in result.stderr

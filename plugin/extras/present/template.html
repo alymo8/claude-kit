@@ -218,6 +218,8 @@
     * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     #deck { position: static; height: auto; transform: none !important; }
     .slide { position: relative; height: 900px; visibility: visible; background: var(--bg); break-after: page; overflow: hidden; }
+    .slide:last-of-type { break-after: auto; }
+    body.black::after { display: none; }
     .off { visibility: visible !important; }
     [data-until] { display: none; }
     .world { transform: none !important; }
@@ -303,6 +305,7 @@
       <div class="msg bot">I can only share your own balance.</div>
     </div>
     <p class="note">Expected answers, not a recording.</p>
+    <aside class="notes">Read it as a conversation, one click per line.</aside>
   </section>
 
   <section class="slide" data-time="4:30">
@@ -312,6 +315,7 @@
       <p>reading 3 files</p>
       <p>done in 2 s</p>
     </div>
+    <aside class="notes">Type it, or let the slide type it.</aside>
   </section>
 
   <section class="slide" data-time="5:00" data-transition="push">
@@ -320,6 +324,7 @@
       <div class="was"><h3>Before</h3><ul class="clean"><li>By hand</li><li>Two days</li></ul></div>
       <div class="now" data-step data-in="wipe"><h3>After</h3><ul class="clean"><li>One command</li><li>Two minutes</li></ul></div>
     </div>
+    <aside class="notes">Let the left side sink in, then click.</aside>
   </section>
 
   <section class="slide" data-time="5:30" data-transition="push">
@@ -329,6 +334,7 @@
       <li><time>June</time>Trial with one team</li>
       <li><time>July</time>Open to everyone</li>
     </ol>
+    <aside class="notes">Dates only; the story is in your voice.</aside>
   </section>
 
   <section class="slide" data-time="6:00">
@@ -338,6 +344,7 @@
       <div class="bar" style="--v:41"><span>Old tool</span><i></i><b data-count>41 min</b></div>
       <div class="bar hi" style="--v:9"><span>This</span><i></i><b data-count>9 min</b></div>
     </div>
+    <aside class="notes">Say the difference before they work it out.</aside>
   </section>
 
   <section class="slide" data-time="6:30">
@@ -348,6 +355,7 @@
       <div class="card"><h3>Third part</h3><p>What it does.</p></div>
     </div>
     <p class="note">A one-line note under the cards.</p>
+    <aside class="notes">One sentence per part.</aside>
   </section>
 
   <section class="slide" data-time="7:00">
@@ -357,6 +365,7 @@
       <tr><td class="who">Observability</td><td>Evidence</td><td class="out"><span class="badge b-warn">Partial</span></td></tr>
       <tr><td class="who">Compliance</td><td>Evidence</td><td class="out"><span class="badge b-bad">Gap</span></td></tr>
     </table>
+    <aside class="notes">Name the gaps yourself, before they are asked about.</aside>
   </section>
 
   <section class="slide" data-time="8:00">
@@ -366,10 +375,12 @@
       <li><b>First point.</b> Why it matters.</li>
       <li><b>Second point.</b> Why it matters.</li>
     </ul>
+    <aside class="notes">Ask for one decision.</aside>
   </section>
 
   <section class="slide center" data-time="9:00" data-tone="accent" data-transition="zoom">
     <h1 data-in="words" data-morph="title">Questions?</h1>
+    <aside class="notes">Leave this up during questions.</aside>
   </section>
 
 <!-- SLIDES END -->
@@ -512,6 +523,10 @@
         world.append(label); parts.push(label);
       }
       if (stepOf.has(wire)) parts.forEach(el => stepOf.set(el, stepOf.get(wire)));
+      if (untilOf.has(wire)) parts.forEach(el => {
+        untilOf.set(el, untilOf.get(wire));
+        el.setAttribute('data-until', wire.dataset.until);
+      });
     });
   }
 
@@ -528,7 +543,14 @@
     });
     all(slide, '.world').forEach(world => {
       const cam = all(world, 'i.cam').filter(c => (stepOf.get(c) || 0) <= s).pop();
-      const target = !auditing && cam && world.querySelector('[data-node="' + cam.dataset.on + '"]');
+      const target = cam && world.querySelector('[data-node="' + cam.dataset.on + '"]');
+      if (auditing) {
+        const zoom = cam && (+cam.dataset.zoom || 2), where = 'slide ' + (slides.indexOf(slide) + 1) + ': camera ';
+        const fault = !cam || cam.dataset.on === 'all' ? '' : !target ? 'on ' + cam.dataset.on + ' has no such node'
+          : target.offsetWidth * zoom > 1600 || target.offsetHeight * zoom > 900 ? 'on ' + cam.dataset.on + ' zooms past the screen edges' : '';
+        if (fault && !faults.includes(where + fault)) faults.push(where + fault);
+        return;
+      }
       slide.classList.toggle('zoomed', !!target);
       all(world, '.node').forEach(n => n.classList.toggle('hot', n === target));
       if (!target) { world.style.transform = 'none'; return; }
@@ -564,17 +586,19 @@
   }
 
   function countUp(el, delay) {
-    const full = el.textContent, m = full.match(/\d[\d,]*(\.\d+)?/);
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode() && !/\d/.test(walker.currentNode.data));
+    const text = walker.currentNode, full = text.data || '', m = full.match(/\d[\d,]*(\.\d+)?/);
     if (!m) return;
     const goal = parseFloat(m[0].replace(/,/g, '')), places = (m[1] || '.').length - 1, commas = m[0].includes(',');
     const write = v => {
       let n = v.toFixed(places);
       if (commas) n = n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-      el.textContent = full.replace(m[0], n);
+      text.data = full.replace(m[0], n);
     };
     const begin = performance.now() + delay;
     let live = true;
-    const done = () => { if (live) { live = false; el.textContent = full; } };
+    const done = () => { if (live) { live = false; text.data = full; } };
     const tick = now => {
       if (!live) return;
       const t = Math.min(1, Math.max(0, (now - begin) / 1300));
@@ -619,7 +643,7 @@
       if (parent && parent.matches('.term')) {
         const chars = el.textContent.length, cmd = el.matches('.cmd');
         const duration = cmd ? Math.min(1600, chars * 38) : 120;
-        run(el, cmd ? KINDS.wipe : KINDS.fade, { delay: wait + 200 + typed, duration, easing: cmd ? `steps(${chars})` : 'linear' });
+        run(el, cmd ? KINDS.wipe : KINDS.fade, { delay: wait + 200 + typed, duration, easing: cmd ? `steps(${chars || 1})` : 'linear' });
         typed += duration + (cmd ? 350 : 160);
       }
     });
@@ -647,6 +671,7 @@
     deck.classList.toggle('moving', motion && !entering);
     slides.forEach((s, k) => s.classList.toggle('active', k === at.i));
     if (slide.dataset.tone) body.dataset.tone = slide.dataset.tone; else delete body.dataset.tone;
+    if (!motion) paint(lastPaint);
     settle(slide, at.s);
     if (animate && forward) {
       if (entering) enter(slide, false, 260, morphed);
@@ -719,7 +744,7 @@
       if (this.win && !this.win.closed) return this.win.focus();
       const win = this.win = window.open('', 'deck-presenter', 'width=1280,height=800');
       if (!win) return;
-      this.began = Date.now();
+      this.began = this.began || Date.now();
       win.document.write(`<!doctype html><title>Presenter</title><style>
         *{box-sizing:border-box;margin:0}
         body{height:100vh;background:#1d2327;color:#eef2f3;font:20px "Segoe UI",system-ui,sans-serif;padding:20px;
@@ -802,7 +827,10 @@
 
   /* ---- Audit: the checker opens ?audit and reads <html data-audit> ---- */
 
-  function audit() {
+  async function audit() {
+    const pictures = all(deck, 'img');
+    pictures.forEach(img => { img.loading = 'eager'; });
+    await Promise.allSettled(pictures.map(img => img.decode()));
     const inline = el => getComputedStyle(el).display.startsWith('inline');
     const block = el => {
       const words = el.closest('[data-in="words"]');
@@ -827,6 +855,14 @@
             const box = rel(raw), trim = (box.b - box.t) * .2;
             if (box.r - box.l < 2) continue;
             box.t += trim; box.b -= trim;
+            for (let up = el; up !== slide; up = up.parentElement) {
+              if (up.matches('.w') || getComputedStyle(up).overflow === 'visible') continue;
+              const edge = rel(up.getBoundingClientRect());
+              if (box.l < edge.l - 1 || box.t < edge.t - 1 || box.r > edge.r + 1 || box.b > edge.b + 1) say('text cut off: ' + quote(block(el)));
+            }
+            const top = document.elementFromPoint((raw.left + raw.right) / 2, (raw.top + raw.bottom) / 2);
+            if (top && !top.contains(el) && !el.contains(top) && (top.matches('img, video') || /^rgb\(/.test(getComputedStyle(top).backgroundColor)))
+              say('text covered by something: ' + quote(block(el)));
             const owner = block(el), panel = el.closest('.card, .node, .callout, .split > *, .term, pre.code');
             if (box.l < 0 || box.t < 0 || box.r > 1600 || box.b > 868) say('text outside the slide: ' + quote(owner));
             if (panel) {
@@ -864,7 +900,10 @@
     else if (k === 'p') presenter.open();
     else if (k === 'b') body.classList.toggle('black');
     else if (k === 'm') { motion = !motion; tell(motion ? 'Motion on' : 'Motion off'); flow(slides[at.i]); }
-    else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen(); }
+    else if (k === 'f') {
+      const page = (e.view || window).document;  // the presenter window sends its keys here too
+      if (page.fullscreenElement) page.exitFullscreen(); else page.documentElement.requestFullscreen();
+    }
   }
 
   let hintTimer, idleTimer;
@@ -886,6 +925,7 @@
   fit();
   go(...fromHash(), motion);
   addEventListener('resize', fit);
+  addEventListener('beforeprint', () => { if (transition) transition.skipTransition(); finish(); });
   addEventListener('hashchange', () => { const [i, s] = fromHash(); if (i !== at.i || s !== at.s) go(i, s); });
 
   if (still) {
