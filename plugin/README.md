@@ -55,8 +55,8 @@ Optional skills in [extras/](extras/), not installed by default:
 - `eval-factory`: builds the eval for one AI feature.
 - `present`: an animated, timed HTML deck from a repo, brief or plan, with a
   presenter window.
-- `graphify-setup`, `supabase-cli`, `docker-compact`, `spec-html`,
-  `statusline` (Claude), `token-report` (Claude), `archive-session` (Vibe).
+- `graphify-setup`, `supabase-cli`, `docker-compact`,
+  `statusline` (Claude), `token-report` (Claude).
 
 ## Going back
 

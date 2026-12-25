@@ -15,7 +15,7 @@ the next number; superseded ones are never deleted.
 | [0007](0007-hooks-are-python-exit-zero.md) | Hook handlers are Python scripts that always exit 0 | accepted; amended by 0065, 0070 | 2026-09-14 |
 | [0008](0008-handoff-is-gitignored-per-branch.md) | Session handoff files are gitignored, per branch, per work tree | accepted; amended by 0074 | 2026-09-18 |
 | [0009](0009-no-service-backed-memory.md) | No service-backed memory in the kit | accepted | 2026-09-18 |
-| [0010](0010-spec-html-on-demand-only.md) | Spec/plan HTML is rendered on demand only | accepted | 2026-09-19 |
+| [0010](0010-spec-html-on-demand-only.md) | Spec/plan HTML is rendered on demand only | superseded by 0077 | 2026-09-19 |
 | [0011](0011-lean-context-favours-quality.md) | Lean context favours quality over tokens when reading code | superseded by 0074 | 2026-09-25 |
 | [0012](0012-jev-triage-pilot.md) | jev triage pilot is an opt-in third-party judge | moved | 2026-09-28 |
 | [0013](0013-ship-never-works-in-local-main.md) | `/ship` never works in or depends on the local `main` checkout | accepted | 2026-09-29 |
@@ -61,7 +61,7 @@ the next number; superseded ones are never deleted.
 | [0053](0053-prune-learnings-at-ship.md) | Prune learnings at ship | superseded by 0074 | 2026-11-23 |
 | [0054](0054-vibe-native-plugin.md) | Mistral Vibe gets the kit as two native plugins built by the installer | superseded by 0074 | 2026-11-23 |
 | [0055](0055-directory-listing.md) | The kit targets Anthropic's plugin directory; /new-project defaults to a sibling folder | accepted; amended by 0074 | 2026-11-24 |
-| [0056](0056-archive-session.md) | /archive-session archives a session from within it through Vibe's own flag | accepted | 2026-11-26 |
+| [0056](0056-archive-session.md) | /archive-session archives a session from within it through Vibe's own flag | superseded by 0077 | 2026-11-26 |
 | [0057](0057-vibe-remote-install.md) | Vibe users install the kit with a one-line remote bootstrap, no checkout | superseded by 0074 | 2026-11-25 |
 | [0058](0058-directory-lite-plugin.md) | A Markdown-only agent-kit-lite plugin, generated from plugin/, is what the directory lists | superseded by 0074 | 2026-11-28 |
 | [0059](0059-graphify-setup-private-by-default.md) | graphify-setup is private and code-only by default | accepted | 2026-12-01 |
@@ -79,7 +79,8 @@ the next number; superseded ones are never deleted.
 | [0071](0071-lean-ship-default.md) | `/ship` defaults to a lean flow (`--full` keeps the gated pipeline) and the workspace rules are cut to their essentials | accepted; amended by 0074 | 2026-12-10 |
 | [0072](0072-bench-check-levels.md) | A two-level harness check, quick and full, run by hand | accepted | 2026-12-13 |
 | [0073](0073-parallel-on-lean-ship.md) | `/parallel` coordinates child `/ship` sessions that each merge their own spec; Agent Teams lanes retired | accepted; amended by 0074 | 2026-12-13 |
-| [0074](0074-portable-thin-kit.md) | agent-kit v4: a portable, thin kit (four core skills, extras, no gates) | accepted; amended by 0076 | 2026-12-15 |
+| [0074](0074-portable-thin-kit.md) | agent-kit v4: a portable, thin kit (four core skills, extras, no gates) | accepted; amended by 0076, 0077 | 2026-12-15 |
 | [0075](0075-eval-factory-extra.md) | `eval-factory` is an extra that builds the eval for one AI feature; real-model runs stay manual | accepted | 2026-12-24 |
 | [0076](0076-session-chain.md) | One session chain (manager, coordinators, workers) and standing approval to merge | accepted | 2026-12-24 |
-| [0077](0077-present-motion-engine.md) | `present` decks animate with a motion engine inside the single-file template | accepted | 2026-12-26 |
+| [0077](0077-remove-spec-html-and-archive-session.md) | The `spec-html` and `archive-session` extras are removed | accepted | 2026-12-26 |
+| [0078](0078-present-motion-engine.md) | `present` decks animate with a motion engine inside the single-file template | accepted | 2026-12-26 |

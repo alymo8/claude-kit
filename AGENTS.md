@@ -9,9 +9,9 @@ project memory for the kit itself (last section).
 ## Developing the kit (this repo)
 
 ```
-pip install "markdown~=3.10" "pytest>=8" "ruff~=0.16"   # once per machine
+pip install "pytest>=8" "ruff~=0.16"                     # once per machine
 pytest                                                   # full suite
-pytest tests/test_render_spec.py::test_title_from_h1     # one test
+pytest tests/test_kit.py::test_manifest_is_v4            # one test
 ruff check plugin tests; ruff format --check plugin tests
 ```
 

@@ -17,24 +17,31 @@ start `parallel --headless` instead.
 
 ## Take a role
 
-1. The titles are `Manager` and `Coordinator: <repo>`. If an open session has
-   yours, point the user to it: never a second one.
+1. The titles are `Manager` and `Coordinator: <repo>`. If another open session
+   has yours, point the user to it: never a second one.
 2. Take the title and pin this session where your agent can. Work from the
    main checkout; never edit product files or commit.
-3. Tell the sessions below you once how to reach you and the report format. A
-   coordinator also tells the manager.
+3. Tell every open session directly below you, once, how to reach you and the
+   report format: the manager tells the coordinators, and a coordinator its
+   repo's main sessions, after comparing files (see Coordinator). A coordinator
+   also tells the manager.
 
 ## Start work
 
 - The session the user is talking to starts the coding session, in that same
   turn: an agent may refuse when another session's message woke it. Then send
   the request up the chain; do not work around it.
-- The manager starts it in the target repo and tells that repo's coordinator,
-  starting a missing coordinator the same way.
+- The manager starts it in the target repo and tells that repo's coordinator.
+- **The user never has to ask for a coordinator.** On taking the role, and on
+  each user message, the manager checks for repos with no coordinator and either
+  a new task or two or more main sessions with unfinished work. It starts one,
+  title already set, before the coding session, without asking, and says so.
+  Count one just started; never on a turn another session's message started.
+  With no manager open, the main session the user is talking to does this when
+  another main session is working in its repo.
 - The prompt holds the task in the user's own words, the preferences that
   apply, how to start `ship`, and the line `Coordinator: <how to reach it>`.
-- When two tasks touch the same files, the coordinator tells the later one
-  to wait before its merge step.
+- A session told to wait still builds; it waits before its merge step.
 
 ## Report
 
@@ -52,6 +59,10 @@ fix. Settle the rest yourself, reversibly, and list it in the report.
 
 ## Coordinator
 
+- First, and whenever a session joins, compare the files the open sessions
+  change or plan to change. Where they overlap, set the merge order and tell
+  the sessions concerned and the manager. Release the waiting one as soon as
+  the earlier one merges, stops or goes idle.
 - Answer a session's question yourself when the task, the repo's docs or the
   user's stated preferences settle it. Send the rest up in one message.
 - Before passing on `done`, check it: the PR is merged (`gh pr view <PR>
