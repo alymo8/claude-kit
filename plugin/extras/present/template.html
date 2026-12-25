@@ -66,7 +66,7 @@
   /* What follows the heading sits in the middle of the space left, unless it fills it */
   .slide:not(.center) > h2 + * { margin-top: auto; }
   .slide:not(.center)::after { content: ""; margin-top: auto; }
-  .off { visibility: hidden !important; }
+  .off { visibility: hidden; }
   .notes { display: none; }
 
   h1, h2, .big { font-family: var(--display); font-weight: var(--display-weight); text-wrap: balance;
@@ -110,13 +110,13 @@
 
   /* Diagram: nodes on a 12 x 6 grid, joined by .wire elements */
   .world { position: relative; flex: 1; min-height: 0; transform-origin: 0 0; }
-  .map { display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); }
+  .map { display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); row-gap: 20px; }
   .moving .world { transition: transform .95s cubic-bezier(.6, 0, .15, 1); }
   .node { grid-column: var(--c); grid-row: var(--r); background: var(--panel); border: 2px solid var(--line);
           border-radius: 14px; padding: 20px 24px; display: flex; flex-direction: column; justify-content: center;
           position: relative; z-index: 1; }
   .node h3 { font-size: 32px; margin-bottom: 4px; }
-  .node p { font-size: 24px; line-height: 1.35; color: var(--muted); }
+  .node p { font-size: 26px; line-height: 1.35; color: var(--muted); }
   .node.hi { background: var(--accent); border-color: var(--accent); color: var(--on); }
   .node.hi p { color: inherit; }
   .moving .node, .moving .slide > * { transition: opacity .5s; }
@@ -151,7 +151,9 @@
   .msg.bot { align-self: flex-start; border-bottom-left-radius: 4px; }
 
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-  .split > * { border-radius: 14px; padding: 40px; }
+  .split > * { border-radius: 14px; padding: 48px; display: flex; flex-direction: column; justify-content: center; }
+  .split h3 { font-family: var(--display); font-size: 48px; margin-bottom: 24px; }
+  .split p, .split li { font-size: 34px; }
   .split .was { border: 2px solid var(--line); color: var(--muted); }
   .split .now { background: var(--accent); color: var(--on); }
   .split .now ul.clean li::before { background: var(--on); }
@@ -184,6 +186,10 @@
 
   /* Slide-to-slide transitions; data-morph elements move on their own */
   ::view-transition-group(*) { animation-duration: .7s; animation-timing-function: cubic-bezier(.6, 0, .15, 1); }
+  /* A morphing element keeps its text undistorted while its box changes shape */
+  ::view-transition-old(*), ::view-transition-new(*) { height: 100%; object-position: left center; }
+  ::view-transition-old(*) { object-fit: cover; animation-duration: .35s; }
+  ::view-transition-new(*) { object-fit: contain; }
   ::view-transition-old(slide) { animation: vt-out .28s both; }
   ::view-transition-new(slide) { animation: vt-in .4s .16s both; }
   [data-vt="push"]::view-transition-old(slide) { animation: vt-left .7s cubic-bezier(.6, 0, .15, 1) both; }
@@ -192,7 +198,10 @@
   [data-vt="push"][data-dir="back"]::view-transition-new(slide) { animation-name: vt-left; }
   [data-vt="zoom"]::view-transition-old(slide) { animation: vt-near .55s cubic-bezier(.6, 0, .8, .4) both; }
   [data-vt="zoom"]::view-transition-new(slide) { animation: vt-far .6s .2s cubic-bezier(.1, .7, .2, 1) both; }
-  [data-vt="wipe"]::view-transition-old(slide) { animation: vt-out .6s both; }
+  /* The colour belongs to the page, so a wipe moves page and slide together */
+  [data-vt="wipe"]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+  [data-vt="wipe"]::view-transition-new(root) { animation: vt-wipe .75s cubic-bezier(.6, 0, .15, 1) both; mix-blend-mode: normal; }
+  [data-vt="wipe"]::view-transition-old(slide) { animation: vt-leave .75s cubic-bezier(.6, 0, .15, 1) both; }
   [data-vt="wipe"]::view-transition-new(slide) { animation: vt-wipe .75s cubic-bezier(.6, 0, .15, 1) both; }
   @keyframes vt-out { to { opacity: 0; } }
   @keyframes vt-in { from { opacity: 0; } }
@@ -200,6 +209,7 @@
   @keyframes vt-right { to { transform: translateX(110vw); } }
   @keyframes vt-near { to { transform: scale(1.5); opacity: 0; } }
   @keyframes vt-far { from { transform: scale(.8); opacity: 0; } }
+  @keyframes vt-leave { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
   @keyframes vt-wipe { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 
   @page { size: 1600px 900px; margin: 0; }
@@ -586,6 +596,7 @@
       const kind = el.dataset.in || (parent && parent.dataset.stagger)
         || (isStep && el === top && !el.classList.contains('wire-group') && !el.matches('.wire-label, i, pre.code') && 'rise');
       const delay = el.dataset.delay ? +el.dataset.delay : wait + n * 90;
+      if (isStep && el === top && wait && !KINDS[kind]) run(el, KINDS.fade, { delay: wait, duration: 1 });
       if (kind === 'words') {
         all(el, '.w > span').forEach((w, k) =>
           run(w, [{ transform: 'translateY(115%)' }, { transform: 'none' }], { delay: delay + k * 70, duration: 900 }));
@@ -639,9 +650,15 @@
     settle(slide, at.s);
     if (animate && forward) {
       if (entering) enter(slide, false, 260, morphed);
-      else [...hidden].filter(el => !el.classList.contains('off')).forEach(el => {
-        if (![...hidden].some(o => o !== el && o.contains(el))) enter(el, true, 0, morphed);
-      });
+      else {
+        const leaving = all(slide, '[data-until].off').filter(el => !hidden.has(el));
+        leaving.forEach((el, n) => run(el,
+          [{ visibility: 'visible' }, { visibility: 'visible', opacity: 0, transform: 'scale(.92)' }],
+          { duration: 320, delay: n * 60, easing: 'ease-in' }));
+        [...hidden].filter(el => !el.classList.contains('off')).forEach(el => {
+          if (![...hidden].some(o => o !== el && o.contains(el))) enter(el, true, leaving.length ? 260 + leaving.length * 60 : 0, morphed);
+        });
+      }
     }
     flow(slide);
     shown = { ...at };

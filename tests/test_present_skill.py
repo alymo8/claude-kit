@@ -197,7 +197,7 @@ def test_steps_are_counted(page, tmp_path):
             "overlap",
         ),
         (
-            '<div class="card" style="height:40px;min-height:0"><p>a<br>b<br>c</p></div>',
+            '<div class="card" style="height:9px;min-height:0"><p>a<br>b</p></div>',
             "panel",
         ),
         ('<img src="missing.png">', "image"),
@@ -296,3 +296,18 @@ def test_going_back_shows_the_finished_slide(page, tmp_path):
         }, 1200);"""
     )
     assert seen == ["#1.2", 0]
+
+
+@needs_browser
+def test_leaving_elements_fade_out(page, tmp_path):
+    go_live(page, tmp_path, slide("0:00", '<p data-until="1">old</p>'))
+    seen = page.run(
+        LIVE
+        % """press('ArrowRight');
+        const look = () => getComputedStyle(document.querySelector('p')).visibility;
+        setTimeout(() => {
+          const early = look();
+          setTimeout(() => done([early, look()]), 1200);
+        }, 80);"""
+    )
+    assert seen == ["visible", "hidden"]
