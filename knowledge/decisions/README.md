@@ -82,3 +82,4 @@ the next number; superseded ones are never deleted.
 | [0074](0074-portable-thin-kit.md) | agent-kit v4: a portable, thin kit (four core skills, extras, no gates) | accepted; amended by 0076 | 2026-12-15 |
 | [0075](0075-eval-factory-extra.md) | `eval-factory` is an extra that builds the eval for one AI feature; real-model runs stay manual | accepted | 2026-12-24 |
 | [0076](0076-session-chain.md) | One session chain (manager, coordinators, workers) and standing approval to merge | accepted | 2026-12-24 |
+| [0077](0077-present-motion-engine.md) | `present` decks animate with a motion engine inside the single-file template | accepted | 2026-12-26 |

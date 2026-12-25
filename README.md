@@ -72,7 +72,7 @@ session.
   - repository audits;
   - project scaffolding with CI, secret scan and PR template;
   - PR review replies;
-  - HTML decks;
+  - animated HTML decks;
   - Graphify, Supabase CLI, Docker disk compaction, spec rendering, a
     status line, token reports and Vibe session archiving.
 
