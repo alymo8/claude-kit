@@ -14,7 +14,6 @@ from helpers import FENCE_RE, LINK_RE, PLUGIN, REPO, RULES
 
 CORE = ("coordinate", "handoff", "parallel", "ship", "spec")
 EXTRAS = (
-    "archive-session",
     "audit",
     "audit-deep",
     "docker-compact",
@@ -23,7 +22,6 @@ EXTRAS = (
     "new-project",
     "pr-review-respond",
     "present",
-    "spec-html",
     "statusline",
     "supabase-cli",
     "token-report",
@@ -52,7 +50,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.3.0"
+    assert data["version"] == "4.4.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 

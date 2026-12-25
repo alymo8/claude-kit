@@ -1,6 +1,6 @@
 # ADR 0010: Spec/plan HTML is rendered on demand only
 
-- **Status:** accepted
+- **Status:** superseded by [ADR 0077](0077-remove-spec-html-and-archive-session.md) (the renderer is gone; HTML is still never committed)
 - **Date:** 2026-09-19
 - **Supersedes:** ADR 0002 (the "regenerated automatically by the PostToolUse
   hook" part; the "never committed" part stands)

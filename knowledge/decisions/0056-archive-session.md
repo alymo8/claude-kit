@@ -1,6 +1,6 @@
 # ADR 0056: /archive-session archives a session from within it through Vibe's own flag
 
-- **Status:** accepted
+- **Status:** superseded by [ADR 0077](0077-remove-spec-html-and-archive-session.md)
 - **Date:** 2026-11-26
 
 ## Context
