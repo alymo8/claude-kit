@@ -1,14 +1,15 @@
 ---
 name: present
-description: Use when the user asks for a presentation, slides or a deck (HTML) about a repository, a POC, a spec or a plan, such as a client demo, a stakeholder update or a timed talk.
+description: Use when the user asks for a presentation, slides or an animated deck (HTML) about a repository, a POC, a spec or a plan, such as a client demo, a stakeholder update or a timed talk.
 argument-hint: "[repo-dir | spec.md [plan.md]]"
 ---
 
 # Present
 
-Build a timed HTML deck from a repo, a spec or a plan. The deck is
-`template.html` (next to this file) with its slides replaced; every claim on it
-comes from the sources, and every slide is looked at before hand-over.
+Build an animated, timed HTML deck from a repo, a spec or a plan. It should
+impress a live audience. The deck is `template.html` (next to this file) with its slides
+replaced; every claim on it comes from the sources, and every slide is looked
+at before hand-over.
 
 ## 1. Sources
 
@@ -48,12 +49,39 @@ Skip a question the user already answered. If the user cannot be reached, take
 the recommended options, leave out the Ask slide, and list the questions in
 the hand-over. Never invent an ask.
 
-## 3. Build
+## 3. Direct it
 
-- Copy `template.html` to the target. Set `<title>`, then replace everything
-  between `<!-- SLIDES START -->` and `<!-- SLIDES END -->`; keep the CSS and
-  script. Use the template's layouts (title, cards, flow, callout, table, two
-  columns).
+Decide these before writing any slide:
+
+- **The story:** one sentence the audience should repeat afterwards. It gets
+  its own statement slide. Open with the most surprising true thing in the
+  claim list, not an agenda.
+- **The look:** a theme that suits the subject or the client's brand: one of
+  the template's four, or a new block with the same tokens (4.5:1 contrast).
+  Its fonts fall back on machines without them; for a brand font the user
+  supplies, embed the file as a `data:` URI. Pick a backdrop: `lines`, `dots`
+  or `none`.
+- **The set piece:** the one slide people will remember, such as the
+  architecture building itself click by click and the camera flying into the
+  part that matters. Spend the effort there; keep the slides around it quiet.
+- **One idea per slide,** its heading a claim ("Nine minutes, not ninety"),
+  not a topic. About 30 words at most outside tables and code. What you would
+  say goes in `<aside class="notes">`, on every slide.
+- **Show before telling:** a diagram, a number, code, a terminal, a chat or a
+  before and after beats bullets. No more than two bullet slides in a deck and
+  never the same layout twice in a row.
+- **Motion explains.** A build (`data-step`) reveals a thing when you talk
+  about it; `data-morph` carries one object from slide to slide, such as a
+  diagram node that becomes the next heading. Use `push`, `zoom` or `wipe` to
+  mark a turn in the story. If a movement means nothing, remove it.
+
+## 4. Build
+
+- Copy `template.html` to the target. Set `<title>`, `data-theme` and
+  `data-backdrop`, then replace everything between `<!-- SLIDES START -->` and
+  `<!-- SLIDES END -->`; keep the script. The comment above the slides lists
+  every attribute, and the example slides show each layout. Deck-specific CSS
+  goes in a `<style>` after the template's; it must look right at rest.
 - Every `<section class="slide">` gets `data-time="m:ss"`, its start time; the
   last starts before the end. Title and Questions get about 30 seconds each,
   content slides about a minute; without a demo its time goes to content.
@@ -88,7 +116,7 @@ the hand-over. Never invent an ask.
   including next steps you inferred, is labelled `Proposal`.
 - Short sentences, no invented numbers, no customer names you were not given.
 
-## 4. Verify
+## 5. Verify
 
 From this skill's folder (the one that holds this file), with a new
 screenshot folder outside the repo
@@ -96,16 +124,23 @@ screenshot folder outside the repo
 
     python scripts/check-deck.py <deck.html> --minutes <N> --out <shots-dir>
 
-It checks the times and that nothing loads from the network, then renders
-every slide and prints each PNG. Open and look at every slide's PNG: no
-overflow, clipping, overlap or unreadable text. After any edit, rerun with
-`--slides <changed numbers>` into a new folder and look again. Exit 2 means no
-browser was found: say in the hand-over that the slides were not rendered.
+It checks the times, that nothing loads from the network, and the layout at
+every build (text cut off, spilling or overlapping), then renders every slide
+and prints each PNG: the finished slide, and a sheet of its builds when it has
+any. Fix every `FAIL`. Open and look at every slide's PNG and every sheet: no
+clipping or unreadable text, no half-empty slide, builds in speaking order.
+After any edit, rerun with `--slides <changed numbers>` into a new
+folder and look again. Exit 2 means no browser was found: say in the hand-over
+that the slides were not rendered.
 
-## 5. Hand over
+## 6. Hand over
 
 Open the deck for the user with the OS opener (`Invoke-Item`, `open`,
 `xdg-open`). Reply with the path, a table of slides with start times, anything
 labelled Planned or Proposal, the readiness rows marked `Unknown` as
 questions to settle before presenting, any required slide left out and why,
-presenter notes (such as the demo's starting state), and which checks ran.
+what to prepare (such as the demo's starting state), and which checks ran.
+Give the keys: arrows or a clicker to move, `Shift` with an arrow to skip a
+slide's builds, `P` for the Presenter window (notes, next slide, timer and
+pace) to keep on the laptop while the deck is on the projector, `F` full
+screen, `B` black screen, `M` motion on or off. Printing gives a PDF.

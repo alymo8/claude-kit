@@ -39,6 +39,7 @@ def run_script(
     stdin: str = "",
     cwd: Path | None = None,
     env: dict[str, str] | None = None,
+    timeout: float = 60,
 ) -> subprocess.CompletedProcess[str]:
     """Run a Python script the way a hook runner would: stdin in, text out."""
     return subprocess.run(
@@ -49,7 +50,7 @@ def run_script(
         encoding="utf-8",
         cwd=cwd,
         env=clean_env() if env is None else env,
-        timeout=60,
+        timeout=timeout,
     )
 
 

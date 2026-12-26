@@ -83,3 +83,4 @@ the next number; superseded ones are never deleted.
 | [0075](0075-eval-factory-extra.md) | `eval-factory` is an extra that builds the eval for one AI feature; real-model runs stay manual | accepted | 2026-12-24 |
 | [0076](0076-session-chain.md) | One session chain (manager, coordinators, workers) and standing approval to merge | accepted | 2026-12-24 |
 | [0077](0077-remove-spec-html-and-archive-session.md) | The `spec-html` and `archive-session` extras are removed | accepted | 2026-12-26 |
+| [0078](0078-present-motion-engine.md) | `present` decks animate with a motion engine inside the single-file template | accepted | 2026-12-26 |
