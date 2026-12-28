@@ -19,8 +19,7 @@ this skill's `scripts/` folder; run them with `python`.
 
 Work from the main checkout (the first entry of `git worktree list`). Never
 commit to `main`, edit a brief's product files, or implement anything:
-children do. Children never ask the user; they send you results, questions and
-blockers. When this session has a coordinator itself, send it what you would
+children do. When this session has a coordinator itself, send it what you would
 send the user (the `coordinate` skill); approvals stay the user's.
 
 1. **Briefs.** `git fetch origin`. With goal text, use the `spec` skill's
@@ -43,9 +42,9 @@ send the user (the `coordinate` skill); approvals stay the user's.
      `python scripts/run-child.py --agent <this agent: claude|codex|pi|vibe> --spec "<brief>" --main "<main checkout>" --log "<log dir>" --name "<brief name>"`,
      plus `--timeout <N × 60>` with `--minutes N` (else
      `.agent-kit/parallel.json`'s `timeout_minutes`, else 2 hours). It
-     resumes a child once unless it merged or stopped, keeps the machine
-     awake and writes `<name>.status.json`. The headless prompt carries the
-     `Coordinator:` line itself.
+     resumes a child once unless it merged or stopped, and writes
+     `<name>.status.json`. The headless prompt carries the `Coordinator:` line
+     itself.
    - **Sessions**: without `--headless`, when your agent can start separate
      sessions that report back to you (the Claude desktop app can), start
      one per brief with the prompt above instead, in a fresh context, in
@@ -89,7 +88,8 @@ to its squash-merge on main. End each turn with a report that starts:
   Evidence: <link or file path>
 For needs-user only, add Question, Options (A, B), Recommend and Blocked
 meanwhile lines, and send it only for a decision only the user can make
-(scope, business, irreversible) with no reversible answer to go on with.
+(scope, business, irreversible) with no reversible answer to go on with, or
+for a merge that waits.
 Done means ship's Report line: merged, verified, worktree and branches
 removed. Leave local main alone. If the coordinator sends an answer or a
 fix, apply it and run ship again: it continues your branch.

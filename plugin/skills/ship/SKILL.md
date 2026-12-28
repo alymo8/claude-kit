@@ -70,42 +70,43 @@ Report or `Stopped:` line.
    merge. `gh pr checks --watch`; on red, fix, push, repeat. When the repo has
    no CI (no workflow or other check set up, not just none reported yet), the
    full suite passing locally counts instead; say so in the PR.
-5. **Evidence.** Once CI is green, show the user what changed. Capture the
-   same thing twice, in a detached temporary worktree from `origin/main` and
-   on the branch:
+5. **Evidence.** `git fetch origin`; if `origin/main` is not an ancestor of
+   `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
+   wait for green CI again. Then capture the same thing twice, in a detached
+   temporary worktree from `origin/main` and on the branch:
    - UI change: the same screens (the changed ones, four at most), at the
      same window size with the same seed data.
    - Any other: the output of the same command or API call, or the new tests
      failing on `origin/main` and passing on the branch.
 
-   Use seed or test data, never real customer or patient data or secrets.
-   Never mock or retype a capture; if one is impossible, say why. Save them in
-   the main checkout's `.agent-kit/evidence/<slug>/` and build the page with
-   this skill's `python scripts/evidence.py` (`--help` shows the format).
-   Publish it as a private artifact if your agent can, else keep the file.
-   Never commit the page or captures, or put them or the link in a PR. Give
-   the link and two or three lines on what changed and what was not checked
-   in the chat, and in the report's `Evidence:` line. With `--pr-only`, go to
-   step 8.
+   Remove that worktree and stop what you started. Use seed or test data,
+   never real customer or patient data or secrets. Never mock or retype a
+   capture; if one is impossible, say why. Save them in the main checkout's
+   `.agent-kit/evidence/<slug>/` and build the page with this skill's
+   `python scripts/evidence.py` (`--help` shows the format). Publish it as a
+   private artifact if your agent can. Never commit the page or captures, or
+   put them or the link in a PR. In the chat, say in two or three lines what
+   changed and what was not checked, then `Evidence: <link or file path>`;
+   repeat that line in the report. A resume repeats this step unless the stop
+   marker names the commit at `HEAD`. With `--pr-only`, go to step 8.
 6. **Merge.** **Merges that wait for the user's yes:** none. For one that
-   waits, stop with `Status: needs-user`. Only the user's own yes to this PR
-   counts, given here or quoted word for word by the session above. If the
-   code behind the evidence changes afterwards, capture and ask again.
+   waits, add the evidence link and the commit it shows to the stop marker and
+   stop with `Status: needs-user`. Only the user's own yes to this PR counts,
+   given here, or quoted word for word by the session above or in the stop
+   marker. If `origin/main` moved, update as in step 5; after a conflict or a
+   change to what the evidence shows, capture and ask again.
 
-   `git fetch origin`; if `origin/main` is not an ancestor of
-   `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
-   wait for green CI again. Then, from the main checkout (`gh pr merge` can
-   fail inside a worktree, and Windows cannot remove the worktree you stand
-   in), `gh pr merge --squash --delete-branch` and confirm `MERGED` with
+   From the main checkout, never the worktree,
+   `gh pr merge --squash --delete-branch` and confirm `MERGED` with
    `gh pr view --json state`.
 7. **Verify and clean up.** `git fetch origin`. In a detached temporary
-   worktree of `origin/main` outside the repo, run the suite, then remove
-   it. Remove the feature worktree, `git worktree prune`, delete `feat/<slug>` locally and
-   on `origin`, delete the stop marker if present, and fast-forward local
-   `main` if it is checked out and clean. Clean up anything else the task
-   created (containers, images, volumes: only those it labelled). For each
-   check the brief marks as after merge, open a GitHub issue that names the
-   check and when it is due.
+   worktree of `origin/main` outside the repo, run the suite, then remove it.
+   Remove the feature worktree, `git worktree prune`, delete `feat/<slug>`
+   locally and on `origin`, delete the stop marker if present, and
+   fast-forward local `main` if it is checked out and clean. Clean up anything
+   else the task created (containers, images, volumes: only those it
+   labelled), but keep the evidence. For each check the brief marks as after
+   merge, open a GitHub issue that names the check and when it is due.
 8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
    answered yourself, the findings left, the suite result, and any issue

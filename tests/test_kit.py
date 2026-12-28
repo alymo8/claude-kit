@@ -283,16 +283,39 @@ def test_only_the_users_own_yes_releases_a_waiting_merge():
     assert "Only the user's own yes to this PR counts" in flat
     assert "quoted word for word" in flat
     assert "capture and ask again" in flat
+    assert "or in the stop marker" in flat
+    assert "the commit it shows" in flat
+    assert "a merge that waits" in skill_text("parallel")
     flat = skill_text("coordinate")
+    assert "decisions, a merge that waits, or a failure" in flat
     assert "Never give that yes yourself" in flat
     assert "stop marker" in skill_text("parallel")
 
 
 def test_evidence_goes_up_the_chain():
     line = "Evidence: <link or file path>"
-    for name in ("coordinate", "parallel"):
+    for name in ("coordinate", "parallel", "ship"):
         assert line in skill_text(name), name
-    assert "`Evidence:`" in skill_text("ship")
+    assert "keep the evidence" in skill_text("ship")
+
+
+def test_ship_step_references_point_at_the_right_steps():
+    text = (PLUGIN / "skills" / "ship" / "SKILL.md").read_text(encoding="utf-8")
+    steps = re.findall(r"^(\d)\. \*\*([\w ]+)\.\*\*", text, re.M)
+    assert [name for _, name in steps] == [
+        "Worktree",
+        "Build",
+        "Review",
+        "PR",
+        "Evidence",
+        "Merge",
+        "Verify and clean up",
+        "Report",
+    ]
+    flat = " ".join(text.split())
+    assert "--state merged`), go to step 7" in flat
+    assert "With `--pr-only`, go to step 8" in flat
+    assert "waits for the user's yes (step 6)" in flat
 
 
 def test_word_budget():

@@ -18,12 +18,12 @@ as a before and after of a UI change on a page they can look at.
   `origin/main` and passing on the branch.
 - **One page, built by a script.** `skills/ship/scripts/evidence.py` puts the
   captures side by side in one self-contained HTML file. It refuses screens of
-  different sizes, a missing capture without its reason, and a page that does
-  not say what was not checked. The rules it enforces need no words in the
+  different sizes, an empty or unreadable capture, a missing one without its
+  reason, and a page that does not say what was not checked. The rules it enforces need no words in the
   skill, which kept the word budget unchanged.
 - **The page stays private.** It is a private artifact where the agent can
   publish one, else a local file under `.agent-kit/evidence/`. The script
-  refuses a folder git would track. Neither the page nor its link goes in a PR.
+  refuses to build when git would track the page or a capture. Neither the page nor its link goes in a PR.
 - **Evidence goes up the chain** as an `Evidence:` line in the report that
   `coordinate` and `parallel` share.
 - **Which merges wait for the user's yes is one line** in `ship`'s Merge step.
@@ -40,8 +40,10 @@ word down the chain, release a merge that waits. Three limits hold:
   quote.
 - A merge whose effect cannot be undone (deleting live data, say) stays an
   irreversible step: the user answers in the session that waits for it.
-- The yes covers the change the evidence showed. If the code behind it changes,
-  `ship` captures and asks again.
+- The yes covers the change the evidence showed. The stop marker
+  names the commit it showed. After a merge conflict or a change to what was
+  shown, `ship` captures and asks again; a clean update from `main` that
+  leaves it alone does not cancel the yes.
 
 A headless child cannot wait. It ends with a stop marker, the coordinator adds
 the user's quote to the marker, and the next run reads it and merges.

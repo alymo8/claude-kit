@@ -55,8 +55,9 @@ Evidence: <link or file path>
 ```
 
 `needs-user` adds Question, Options, Recommend and Blocked meanwhile. Use it
-only for scope, business or irreversible decisions, or a failure you cannot
-fix. Settle the rest yourself, reversibly, and list it in the report.
+only for scope, business or irreversible decisions, a merge that waits, or a
+failure you cannot fix. Settle the rest yourself, reversibly, and list it in
+the report.
 
 ## Coordinator
 

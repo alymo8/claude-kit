@@ -1,8 +1,7 @@
 # agent-kit
 
 A thin, portable workflow kit for coding agents: short workspace rules and
-five skills, written in the two formats most agents read natively,
-`AGENTS.md` rules and Agent Skills (`<name>/SKILL.md` folders).
+five skills, written as `AGENTS.md` rules and Agent Skills folders.
 
 | Skill | What it does |
 |---|---|
@@ -12,9 +11,7 @@ five skills, written in the two formats most agents read natively,
 | `coordinate` | Links sessions in one chain: working sessions, one coordinator per repo, one manager that talks to you. |
 | `handoff` | Writes the per-branch handoff file the next session continues from. |
 
-The rules ([rules.md](rules.md)) are about 20 lines: worktrees, what to ask
-and what is approved, tests first, safe clean-up, ADRs, Docker and one
-reporting chain.
+The rules ([rules.md](rules.md)) are about 20 lines.
 
 ## Install
 

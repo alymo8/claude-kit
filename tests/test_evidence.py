@@ -91,6 +91,16 @@ def test_text_output_is_escaped_and_loses_colour_codes(tmp_path, encoding):
     assert "1 failed &lt;b&gt;é" in page and "1 passed" in page
 
 
+def test_windows_line_endings_do_not_double(tmp_path):
+    (tmp_path / "a.txt").write_bytes(b"one\r\ntwo\r\n")
+    (tmp_path / "b.txt").write_bytes(b"one\nthree\n")
+    items = [{"caption": "c", "before": "a.txt", "after": "b.txt"}]
+    res, _ = build(tmp_path, items=items)
+    assert res.returncode == 0, res.stderr
+    raw = (tmp_path / "evidence.html").read_bytes()
+    assert b"one\ntwo\n" in raw and b"\r" not in raw
+
+
 def test_unchanged_output_is_labelled(tmp_path):
     for name in ("a.txt", "b.txt"):
         (tmp_path / name).write_text("same", encoding="utf-8")
@@ -121,6 +131,13 @@ def test_an_impossible_capture_needs_its_reason(tmp_path):
         ({"items": [{"caption": "c", "before": "x.txt", "after": "a.txt"}]}, "x.txt"),
         ({"items": [{"caption": "c", "before": "bad.png", "after": "a.txt"}]}, "bad"),
         ({"title": ""}, "title"),
+        ({"title": "\ud83d"}, "Unicode"),
+        ({"not_checked": ["", None]}, "not_checked"),
+        ({"items": [{"caption": "c", "before": "\0", "after": "a.txt"}]}, "read"),
+        (
+            {"items": [{"caption": "c", "before_missing": " ", "after": "a.txt"}]},
+            "before_missing",
+        ),
     ],
 )
 def test_incomplete_evidence_is_refused(tmp_path, changes, message):
@@ -144,6 +161,54 @@ def test_page_is_never_written_where_git_would_track_it(tmp_path):
     (tmp_path / ".git" / "info" / "exclude").write_text("*\n", encoding="utf-8")
     res, page = build(tmp_path, items=items)
     assert res.returncode == 0, res.stderr
+
+
+def test_captures_git_would_track_are_refused_too(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    exclude = tmp_path / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_text("*.html\n*.json\n", encoding="utf-8")
+    png(tmp_path / "a.png", 4, 3)
+    png(tmp_path / "b.png", 4, 3)
+    res, page = build(tmp_path)
+    assert res.returncode == 1 and page is None
+    assert "a.png" in res.stderr
+
+
+def test_a_picture_is_known_by_its_content(tmp_path):
+    png(tmp_path / "a", 4, 3)
+    png(tmp_path / "b", 5, 3)
+    items = [{"caption": "c", "before": "a", "after": "b"}]
+    res, _ = build(tmp_path, items=items)
+    assert res.returncode == 1 and "4x3" in res.stderr
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"RIFF\x10\x00\x00\x00WEBPVP8 ", b"caf\xe9", b"  \n", "ab".encode("utf-16-le")],
+)
+def test_unreadable_or_empty_captures_are_refused(tmp_path, content):
+    (tmp_path / "a.webp").write_bytes(content)
+    (tmp_path / "b.txt").write_text("ok", encoding="utf-8")
+    items = [{"caption": "c", "before": "a.webp", "after": "b.txt"}]
+    res, page = build(tmp_path, items=items)
+    assert res.returncode == 1 and page is None
+    assert "a.webp" in res.stderr
+
+
+def test_jpeg_with_fill_bytes_is_read(tmp_path):
+    jpeg(tmp_path / "a.jpg", 40, 30)
+    data = (tmp_path / "a.jpg").read_bytes()
+    (tmp_path / "b.jpg").write_bytes(data.replace(b"\xff\xc0", b"\xff\xff\xff\xc0"))
+    items = [{"caption": "c", "before": "a.jpg", "after": "b.jpg"}]
+    res, _ = build(tmp_path, items=items)
+    assert res.returncode == 0, res.stderr
+
+
+def test_a_failed_build_keeps_the_earlier_page(tmp_path):
+    (tmp_path / "evidence.html").write_text("earlier", encoding="utf-8")
+    res, page = build(tmp_path, items=[])
+    assert res.returncode == 1 and page == "earlier"
 
 
 def test_help_shows_the_manifest():

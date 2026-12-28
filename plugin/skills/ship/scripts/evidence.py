@@ -21,8 +21,9 @@ outside resources. The manifest, with paths relative to its folder:
   "not_checked": ["What nobody checked"]
 }
 
-A capture is a PNG or JPEG screenshot, or a text file holding a command's
-real output. The two screenshots of one item must have the same size.
+A capture is a PNG or JPEG screenshot, or a UTF-8 text file holding a
+command's real output (redirect its error stream too). The two screenshots of
+one item must have the same size.
 Exit 1 names every problem and writes no page.
 """
 
@@ -39,7 +40,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+IMAGES = {".png", ".jpg", ".jpeg"}
+PNG, JPEG = b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 SIDES = ("before", "after")
 STYLE = """
@@ -83,13 +85,16 @@ border:1px solid var(--line)}
 
 def image_size(data: bytes) -> tuple[int, int] | None:
     """Width and height of a PNG or JPEG, or None when it is neither."""
-    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+    if data.startswith(PNG) and len(data) >= 24:
         return struct.unpack(">II", data[16:24])
-    if data[:2] != b"\xff\xd8":
+    if not data.startswith(JPEG):
         return None
     at = 2
     while at + 9 <= len(data) and data[at] == 0xFF:
         marker = data[at + 1]
+        if marker == 0xFF:  # a fill byte
+            at += 1
+            continue
         if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
             height, width = struct.unpack(">HH", data[at + 5 : at + 9])
             return width, height
@@ -100,38 +105,47 @@ def image_size(data: bytes) -> tuple[int, int] | None:
 def decode(data: bytes) -> str:
     """Captured text; Windows PowerShell 5.1 redirects to UTF-16."""
     wide = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
-    text = data.decode("utf-16" if wide else "utf-8-sig", errors="replace")
-    return ANSI.sub("", text)
+    text = data.decode("utf-16" if wide else "utf-8-sig")
+    if "\0" in text:
+        raise ValueError("binary data")
+    return ANSI.sub("", text).replace("\r\n", "\n").replace("\r", "\n")
 
 
 def read_side(item: dict, side: str, folder: Path, where: str, errors: list) -> dict:
     """One capture: its bytes, its size for a picture, or why there is none."""
     name = item.get(side)
     if not name:
-        reason = item.get(f"{side}_missing")
+        reason = str(item.get(f"{side}_missing") or "").strip()
         if not reason:
             errors.append(f"{where}: no {side!r}; give the file or '{side}_missing'")
-        return {"missing": str(reason)}
+        return {"missing": reason}
     path = folder / str(name)
     try:
         data = path.read_bytes()
-    except OSError:
+    except (OSError, ValueError):
         errors.append(f"{where}: cannot read {name}")
         return {"missing": ""}
-    mime = IMAGES.get(path.suffix.lower())
-    if not mime:
-        return {"data": data}
-    size = image_size(data)
-    if size is None:
-        errors.append(f"{where}: {name} is not a PNG or JPEG")
-    return {"data": data, "mime": mime, "size": size}
+    if path.suffix.lower() in IMAGES or data.startswith((PNG, JPEG)):
+        size = image_size(data)
+        if size is None:
+            errors.append(f"{where}: {name} is not a PNG or JPEG")
+        mime = "image/png" if data.startswith(PNG) else "image/jpeg"
+        return {"path": path, "data": data, "mime": mime, "size": size}
+    try:
+        text = decode(data)
+    except ValueError:
+        errors.append(f"{where}: {name} is neither a PNG, a JPEG nor UTF-8 text")
+        return {"missing": ""}
+    if not text.strip():
+        errors.append(f"{where}: {name} is empty")
+    return {"path": path, "data": data, "text": text}
 
 
 def load(manifest: Path) -> tuple[dict, list[str]]:
     """The manifest with its captures read, and every problem found."""
     try:
         data = json.loads(manifest.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         return {}, [f"cannot read {manifest}: {exc}"]
     if not isinstance(data, dict):
         return {}, [f"{manifest} is not a JSON object"]
@@ -144,6 +158,8 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
         if not isinstance(data.get(key), list) or not data[key]:
             errors.append(f"{key!r} must be a list with at least one entry")
             data[key] = []
+    if any(not str(x or "").strip() for x in data["not_checked"]):
+        errors.append("'not_checked' has a blank entry")
     for n, item in enumerate(data["items"], 1):
         where = f"item {n}"
         if not isinstance(item, dict):
@@ -187,8 +203,8 @@ def figure(side: str, ref: str, capture: dict) -> str:
     if "mime" in capture:
         body = base64.b64encode(capture["data"]).decode("ascii")
         shown = f'<img alt="{side}" src="data:{capture["mime"]};base64,{body}">'
-    elif "data" in capture:
-        text = html.escape(decode(capture["data"]))
+    elif "text" in capture:
+        text = html.escape(capture["text"])
         shown = f'<pre tabindex="0">{text}</pre>'
     else:
         shown = f'<p class="missing">No capture: {html.escape(capture["missing"])}</p>'
@@ -238,17 +254,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("manifest", type=Path)
     manifest = parser.parse_args(argv).manifest.resolve()
     page = manifest.with_name("evidence.html")
-    page.unlink(missing_ok=True)
     data, errors = load(manifest)
-    if not errors and tracked_by_git(page):
-        errors.append(
-            f"git would track {page}: move the folder out of the repository, or "
-            "under .agent-kit/ with that folder in .git/info/exclude"
-        )
+    body = b""
+    if not errors:
+        captures = [c for item in data["items"] for c in item["sides"] if "path" in c]
+        for path in [page, manifest, *(c["path"] for c in captures)]:
+            if tracked_by_git(path):
+                errors.append(
+                    f"git would track {path}: move the folder out of the repository, "
+                    "or under .agent-kit/ with that folder in .git/info/exclude"
+                )
+        try:
+            body = render(data).encode("utf-8")
+        except UnicodeEncodeError:
+            errors.append(f"{manifest} holds text that is not valid Unicode")
     if errors:
         print("\n".join(f"evidence.py: {e}" for e in errors), file=sys.stderr)
         return 1
-    page.write_text(render(data), encoding="utf-8")
+    page.write_bytes(body)
     print(page)
     return 0
 
