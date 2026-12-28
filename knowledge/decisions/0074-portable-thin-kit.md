@@ -1,7 +1,8 @@
 # ADR 0074: agent-kit v4, a portable, thin kit
 
-- **Status:** accepted; amended by [ADR 0076](0076-session-chain.md) (coordinator rules, `ship` approval)
-  and [ADR 0077](0077-remove-spec-html-and-archive-session.md) (two extras removed)
+- **Status:** accepted; amended by [ADR 0076](0076-session-chain.md) (coordinator rules, `ship` approval),
+  [ADR 0077](0077-remove-spec-html-and-archive-session.md) (two extras removed)
+  and [ADR 0080](0080-due-checks.md) (after-merge issues get a label and a date)
 - **Date:** 2026-12-15
 
 ## Context

@@ -79,8 +79,9 @@ the next number; superseded ones are never deleted.
 | [0071](0071-lean-ship-default.md) | `/ship` defaults to a lean flow (`--full` keeps the gated pipeline) and the workspace rules are cut to their essentials | accepted; amended by 0074 | 2026-12-10 |
 | [0072](0072-bench-check-levels.md) | A two-level harness check, quick and full, run by hand | accepted | 2026-12-13 |
 | [0073](0073-parallel-on-lean-ship.md) | `/parallel` coordinates child `/ship` sessions that each merge their own spec; Agent Teams lanes retired | accepted; amended by 0074 | 2026-12-13 |
-| [0074](0074-portable-thin-kit.md) | agent-kit v4: a portable, thin kit (four core skills, extras, no gates) | accepted; amended by 0076, 0077 | 2026-12-15 |
+| [0074](0074-portable-thin-kit.md) | agent-kit v4: a portable, thin kit (four core skills, extras, no gates) | accepted; amended by 0076, 0077, 0080 | 2026-12-15 |
 | [0075](0075-eval-factory-extra.md) | `eval-factory` is an extra that builds the eval for one AI feature; real-model runs stay manual | accepted | 2026-12-24 |
 | [0076](0076-session-chain.md) | One session chain (manager, coordinators, workers) and standing approval to merge | accepted | 2026-12-24 |
 | [0077](0077-remove-spec-html-and-archive-session.md) | The `spec-html` and `archive-session` extras are removed | accepted | 2026-12-26 |
 | [0078](0078-present-motion-engine.md) | `present` decks animate with a motion engine inside the single-file template | accepted | 2026-12-26 |
+| [0080](0080-due-checks.md) | `due-checks` is an extra that runs the after-merge check issues once they are due | accepted | 2026-12-29 |

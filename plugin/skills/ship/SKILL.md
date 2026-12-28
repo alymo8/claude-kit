@@ -83,7 +83,8 @@ Report or `Stopped:` line.
    `main` if it is checked out and clean. Clean up anything else the task
    created (containers, images, volumes: only those it labelled). For each
    check the brief marks as after merge, open a GitHub issue that names the
-   check and when it is due.
+   check, with the label `after-merge-check` (create it if missing) and a line
+   `Due: YYYY-MM-DD` (for an event, the day to look for it).
 7. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
    answered yourself, the findings left, the suite result, and any issue

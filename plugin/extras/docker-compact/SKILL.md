@@ -41,16 +41,11 @@ does not apply and stop. Run every command below in PowerShell.
    compact vdisk
    detach vdisk
    ```
-   The path is short and fixed on purpose: writing under the session
-   scratchpad failed on a long-path error on 2026-10-21, and a fixed path
-   avoids quoting problems with diskpart's `/s`.
 7. Note the file size with `(Get-Item <disk path>).Length`. Then, in one
    PowerShell call, run:
    ```
    try { $p = Start-Process diskpart -ArgumentList "/s `"$env:TEMP\dcompact\compact.txt`"" -Verb RunAs -Wait -PassThru -ErrorAction Stop; $p.ExitCode } catch { 'declined' }
    ```
-   The single quoted `-ArgumentList` string keeps a `%TEMP%` path with a
-   space in one piece (Windows PowerShell 5.1 does not quote list elements).
    A `declined` result means the UAC prompt was declined and nothing was
    compacted. `ExitCode` 0 is success; any other code, or an empty result, is
    a failure.
@@ -63,4 +58,4 @@ does not apply and stop. Run every command below in PowerShell.
 ## Rule
 
 The command never removes Docker objects, never touches volumes, and never
-empties anything. Compaction only gives back unused blocks of the disk file.
+empties anything.

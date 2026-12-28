@@ -33,8 +33,7 @@ the repository root.
    the space; strip surrounding double quotes. For a rename `old -> new`
    the path is `new`, and record `old` as `absent`. Run
    `git hash-object -w -- <path>` on each path that exists as a file
-   (`-w` stores the content in git's object store, which git status does
-   not show, so Check can diff or restore it); record `absent` for any
+   (`-w` stores the content, so Check can diff or restore it); record `absent` for any
    listed path that does not exist as a file (for example ` D`, `D `,
    `AD`). Mark every listed path "dirty before".
 4. Also hash (`git hash-object -w -- <path>`) each of `CLAUDE.md`,
@@ -93,8 +92,7 @@ the repository root.
 
 ## Agent hint
 
-1. Run `graphify install --project` (plain `graphify install` is an Ask
-   first offer, run only on the user's yes).
+1. Run `graphify install --project`.
 2. In graphify 0.9.x it writes:
    - `.claude/skills/graphify/` (`SKILL.md`, `references/`,
      `.graphify_version`): Graphify's project skill, accepted and excluded
@@ -159,8 +157,7 @@ yes for that step, after saying what it does:
   `uv tool install "graphifyy[mcp]"`).
 
 `graphify watch` rebuilds the graph on file changes (it needs the `watch`
-extra). Name it only as a next step the user can run themselves to keep the
-graph current; this skill never runs it.
+extra). Only name it as a next step; never run it.
 
 This skill does not set up the hosted MCP server (`api.graphify.com`): it sends the graph off the machine.
 
@@ -190,6 +187,5 @@ Commands:
 
 Answers marked `INFERRED` are leads; open the files before editing.
 
-Then list the Ask first offers, and `graphify watch` as a next step for the
-user to run (never run by this skill). End with the token check: ask the
+Then list the Ask first offers and `graphify watch`. End with the token check: ask the
 same structure questions with and without the graph and compare.
