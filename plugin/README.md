@@ -56,4 +56,5 @@ Optional skills in [extras/](extras/), not installed by default:
 
 ## Going back
 
-v3 is tagged `v3.1.1`: `git checkout v3.1.1 && python plugin/install.py`.
+v3 is tagged `v3.1.1`: `git checkout v3.1.1 && python plugin/install.py`, or
+`git checkout v3.1.1 -- <path>` for one piece.
