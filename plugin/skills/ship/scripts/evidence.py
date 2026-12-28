@@ -93,9 +93,11 @@ border:1px solid var(--line)}
 .unchecked{background:var(--note);border:0;padding:20px}
 .unchecked ul{margin:0;padding-left:20px}
 .three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.versions ul{margin:0 0 16px;padding:0;list-style:none}
-.versions li{padding:10px 0;border-top:1px solid var(--line)}
+.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.versions ul{display:grid;gap:12px 24px;margin:0 0 16px;padding:0;max-width:none;
+grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));list-style:none}
 .versions i{font-style:normal;font-size:14px;font-weight:600;color:var(--after)}
+@media(max-width:900px){.three,.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.pair{grid-template-columns:minmax(0,1fr)}
 .pair>label{display:none}}
 """
@@ -321,9 +323,13 @@ def render(data: dict) -> str:
         parts.append(choices(data))
     else:
         columns.append(("after", "After", data["after_ref"]))
-    layout = "pair three" if len(columns) == 3 else "pair"
     for n, item in enumerate(data["items"], 1):
         before, *others = item["sides"]
+        # Four wide screens in one row are too small to read; tall ones fit.
+        sizes = [c["size"] for c in item["sides"] if c.get("size")]
+        tall = bool(sizes) and all(height > width for width, height in sizes)
+        count = len(columns) if len(columns) < 4 or tall else 2
+        layout = "pair " + {2: "two", 3: "three", 4: "four"}[count]
         zoom = ""
         if any("mime" in capture for capture in item["sides"]):
             zoom = f'<input type="checkbox" id="z{n}"><label for="z{n}">Larger</label>'

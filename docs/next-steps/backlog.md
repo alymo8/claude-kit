@@ -33,7 +33,10 @@ when a measured need appears.
 
 ## 3. Variants from brainstorming (spec #4)
 
-- **Status:** not started
+- **Status:** done for UI changes (ADR 0082,
+  [spec](../superpowers/specs/2026-12-29-ui-versions.md)): `ship` builds two
+  or three versions and the user picks from one evidence page. Versions of
+  anything other than a UI change are not started
 - **From:** [Ambition is the bottleneck](learning/2026-12-03-ambition-is-the-bottleneck.md)
 - Brainstorming offers an "explore" mode: build 2–3 versions of one feature
   (especially UI) behind the same checks, compare on evidence, keep one.

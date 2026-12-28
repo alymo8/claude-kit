@@ -64,7 +64,8 @@ session.
 - **Five skills** ([plugin/skills/](plugin/skills/)):
   - `spec` writes a brief;
   - `ship` lands one change and shows you before/after evidence first
-    (`--pr-only` stops at a green PR);
+    (`--pr-only` stops at a green PR); ask for versions of a UI change and it
+    builds two or three, shows them on one page and ships the one you pick;
   - `parallel` lands several at once;
   - `coordinate` links sessions through one coordinator per repo and one
     manager, the only one you talk to;

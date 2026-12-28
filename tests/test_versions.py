@@ -68,6 +68,17 @@ def test_today_and_every_version_share_one_page(tmp_path, names):
     assert not re.search(r"""(?:src|href)=["'](?!data:)""", page)
 
 
+def test_tall_screens_share_one_row_and_wide_ones_take_two(tmp_path):
+    _, page = build(tmp_path, "ABC")
+    assert 'class="pair two"' in page and 'class="pair four"' not in page
+    for name in ("today", "A", "B", "C"):
+        png(tmp_path / f"tall-{name}.png", 30, 40, shade=ord(name[0]))
+    item = {"caption": "Phone", "before": "tall-today.png"}
+    item |= {name: f"tall-{name}.png" for name in "ABC"}
+    _, page = build(tmp_path, "ABC", items=[item])
+    assert 'class="pair four"' in page
+
+
 def test_the_page_says_how_to_answer_and_what_is_deleted(tmp_path):
     _, page = build(tmp_path, "ABC")
     assert "A, B or C" in page

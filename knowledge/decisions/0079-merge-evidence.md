@@ -1,6 +1,6 @@
 # ADR 0079: Before/after evidence before each merge
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0082](0082-ui-versions.md) (a pick can be the yes)
 - **Date:** 2026-12-29
 
 ## Context
