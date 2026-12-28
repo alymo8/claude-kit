@@ -298,3 +298,66 @@ def test_run_names_a_missing_copy_and_leaves_no_worktree(tmp_path, branch):
     assert res.returncode == 1 and "nope.py" in res.stderr
     assert "Traceback" not in res.stderr
     assert len(git(branch, "worktree", "list").splitlines()) == 1
+
+
+def change(root, slug, title, shade):
+    folder = root / slug
+    folder.mkdir(parents=True)
+    png(folder / "a.png", 4, 3)
+    png(folder / "b.png", 4, 3, shade=shade)
+    res, page = build(folder, title=title)
+    assert res.returncode == 0, res.stderr
+    return folder
+
+
+def test_release_puts_every_change_on_one_page(tmp_path):
+    one = change(tmp_path, "one", "Save is <visible>", 10)
+    two = change(tmp_path, "two", "Search is faster", 20)
+    out = tmp_path / "release" / "evidence.html"
+    res = run_script(
+        SCRIPT, "--release", str(out), "--commit", "abc1234",
+        "--missing", "PR 12: merged <by hand>", str(one), str(two), cwd=tmp_path,
+    )  # fmt: skip
+    assert res.returncode == 0, res.stderr
+    assert str(out) in res.stdout
+    page = out.read_text(encoding="utf-8")
+    assert page.count("<body>") == page.count("<!DOCTYPE html>") == 1
+    assert page.count("data:image/png;base64,") == 4
+    assert page.index("Save is &lt;visible&gt;") < page.index("Search is faster")
+    assert "abc1234" in page and "PR 12: merged &lt;by hand&gt;" in page
+    assert page.count("Not checked") == 2
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert len(ids) == len(set(ids))
+    assert set(re.findall(r'\bfor="([^"]+)"', page)) <= set(ids)
+    assert set(re.findall(r'href="#([^"]+)"', page)) <= set(ids)
+    assert not re.search(r"""(?:src|href)=["'](?!data:|#)""", page)
+
+
+def test_release_refuses_a_folder_without_a_page(tmp_path):
+    one = change(tmp_path, "one", "Save is visible", 10)
+    out = tmp_path / "evidence.html"
+    args = ("--release", str(out), "--commit", "abc1234")
+    res = run_script(SCRIPT, *args, str(one), str(tmp_path / "gone"), cwd=tmp_path)
+    assert res.returncode == 1 and not out.exists()
+    assert "gone" in res.stderr and "--missing" in res.stderr
+    assert "Traceback" not in res.stderr
+
+
+def test_release_names_its_commit_and_holds_something(tmp_path):
+    one = change(tmp_path, "one", "Save is visible", 10)
+    out = tmp_path / "evidence.html"
+    res = run_script(SCRIPT, "--release", str(out), str(one), cwd=tmp_path)
+    assert res.returncode != 0 and "--commit" in res.stderr
+    res = run_script(SCRIPT, "--release", str(out), "--commit", "abc1234", cwd=tmp_path)
+    assert res.returncode != 0 and not out.exists()
+
+
+def test_release_page_is_never_written_where_git_would_track_it(tmp_path):
+    one = change(tmp_path / "x", "one", "Save is visible", 10)
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    out = repo / "evidence.html"
+    args = ("--release", str(out), "--commit", "abc1234", str(one))
+    res = run_script(SCRIPT, *args, cwd=tmp_path)
+    assert res.returncode == 1 and not out.exists()
+    assert "git would track" in res.stderr

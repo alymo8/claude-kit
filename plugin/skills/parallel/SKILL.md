@@ -7,8 +7,7 @@ disable-model-invocation: true
 
 # parallel
 
-You coordinate. Each brief ships through its own child `ship`, and you plan
-the waves, start the children, hear them and report. Asking for `parallel`
+You coordinate: each brief ships through its own child `ship`. Asking for `parallel`
 approves every child's `ship`, merges included unless `ship` makes one wait. With goal text, the only
 stop for the user is the approval of the split.
 
@@ -50,11 +49,10 @@ send the user (the `coordinate` skill); approvals stay the user's.
      one per brief with the prompt above instead, in a fresh context, in
      your own permission mode or a lower one.
 4. **Coordinate.** Stay idle while children work; never poll on a timer. On
-   every wake, read the children's reports or status files and send the
-   user one message: first a **Needs you** block when a child waits (one
-   numbered item each: what it needs, options A/B, your recommendation,
-   what is blocked meanwhile; never approve a permission prompt for the
-   user), then a table `| Child | Brief | Wave | State | PR | Evidence | Next |`.
+   every wake, read the children's reports or status files. When one waits or
+   stopped, send the user one message: a numbered **Needs you** block (what it
+   needs, options A/B, your recommendation, what is blocked; never approve a
+   permission prompt for the user), then a table `| Child | Brief | Wave | State | PR | Evidence | Next |`.
    Pass the user's answers to the child, quoting them; for a headless child,
    add the quote to its stop marker and launch it again. A wave ends when each
    child merged or stopped; then launch the next. When a stopped child
@@ -64,7 +62,7 @@ send the user (the `coordinate` skill); approvals stay the user's.
    `feat/<slug>`). Finish it yourself only when nothing is uncommitted and
    the branch tip is the merged PR's head; else send the child back. Never
    delete a stopped child's worktree or branch. Report a finished session
-   child as ready to archive; archive it only when the user says so.
+   child as ready to archive; never archive it unasked.
 6. **Finish.** `git fetch origin`; run the suite in a detached temporary
    worktree of `origin/main` outside the repo, then remove it; fast-forward
    local `main` when it is checked out and clean.
@@ -72,8 +70,7 @@ send the user (the `coordinate` skill); approvals stay the user's.
    status (`merged`, `stopped`, `timed out`, `skipped`, `excluded`), PR,
    evidence (a headless child's is in its log), attempts. Then each stop's reason from `.agent-kit/ship-stop/<slug>.md`,
    the overlaps, the suite result on `main`, and the leftovers. Rerunning
-   the same `parallel` continues the batch: merged briefs are skipped and
-   each `ship` resumes its branch.
+   the same `parallel` continues the batch.
 
 Child note (replace `<coordinator>` with how the child reaches you: your
 session id, or "headless runner"):

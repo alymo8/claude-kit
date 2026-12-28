@@ -24,10 +24,10 @@ python plugin/install.py --agent claude   # or codex, cursor, pi, vibe
 | Agent | Skills go to | Rules go to | Hooks |
 |---|---|---|---|
 | Claude Code | the plugin (`~/.claude/skills/agent-kit` link, or the marketplace copy) | an `@` import in `~/.claude/CLAUDE.md` | worktree audit, handoff load and refresh |
-| Codex | `~/.agents/skills` | `~/.codex/AGENTS.md` | the same, through `hooks/run.py` |
-| Cursor | `~/.agents/skills` | printed, to paste into user rules | the same, through `hooks/run.py` |
+| Codex | `~/.agents/skills` | `~/.codex/AGENTS.md` | the same (`hooks/run.py`) |
+| Cursor | `~/.agents/skills` | printed, to paste into user rules | the same (`hooks/run.py`) |
 | Pi | `~/.pi/agent/skills` | `~/.pi/agent/AGENTS.md` | none |
-| Vibe | `~/.agents/skills` | `~/.vibe/AGENTS.md` | the same, through `hooks/run.py` |
+| Vibe | `~/.agents/skills` | `~/.vibe/AGENTS.md` | the same (`hooks/run.py`) |
 
 Rerun the installer after pulling: for agents other than Claude it copies the
 rules text. In Claude Code the marketplace works too
@@ -37,7 +37,7 @@ the rules are imported.
 
 ## Extras
 
-Optional skills in [extras/](extras/), not installed by default:
+Optional skills in [extras/](extras/):
 `python plugin/install.py --agent <agent> --extra <name>` links one
 (`--extra list` names them all).
 

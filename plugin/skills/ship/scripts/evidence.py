@@ -2,6 +2,8 @@
 """Build the before/after page `ship` shows the user before a merge.
 
 Usage: python evidence.py <folder>/evidence.json
+       python evidence.py --release <page.html> --commit <sha>
+           [--missing "PR 12: why it has no evidence"]... <folder>...
 
 Run it from the branch's worktree. The page is written next to the manifest as
 evidence.html: one file with no outside resources. The manifest:
@@ -31,6 +33,9 @@ its error stream too). The two screenshots of one item must have the same size.
 
 "before_ref" (default origin/main) and "after_ref" (default HEAD) name the two
 sides on the page. Exit 1 names every problem and writes no page.
+
+--release joins the evidence.html of each folder, in the order given, into one
+page for the user's yes to a release. --commit is the commit to be released.
 """
 
 from __future__ import annotations
@@ -323,6 +328,58 @@ def render(data: dict) -> str:
     )
 
 
+def release_page(pages: list[str], commit: str, missing: list[str]) -> str:
+    """One page out of the pages `render` wrote, for one yes to a release."""
+    listed, parts = [], []
+    for n, page in enumerate(pages, 1):
+        body = page.split("<body>", 1)[1].rsplit("</body>", 1)[0].strip()
+        body = re.sub(r'\b(id|for)="(z\d+)"', rf'\1="c{n}\2"', body)
+        name = re.search(r"<h1>(.*?)</h1>", body, re.S).group(1)
+        listed.append(f'<li><a href="#c{n}">{name}</a></li>')
+        parts.append(f'<article id="c{n}">\n{body}\n</article>')
+    gaps = "".join(f"<li>{html.escape(x)}</li>" for x in missing)
+    if gaps:
+        gaps = (
+            '<section class="unchecked"><h2>Without evidence</h2>'
+            f"<ul>{gaps}</ul></section>"
+        )
+    title = f"Release of {html.escape(commit)}"
+    return (
+        '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
+        f"<title>{title}</title>"
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<style>{STYLE}article{{margin-top:64px}}a{{color:inherit}}</style>"
+        f"</head><body>\n<h1>{title}</h1>\n<ol>{''.join(listed)}</ol>\n{gaps}\n"
+        + "\n".join(parts)
+        + "\n</body></html>\n"
+    )
+
+
+def build_release(
+    page: Path, commit: str, missing: list[str], folders: list[Path]
+) -> int:
+    pages, errors = [], []
+    for folder in folders:
+        try:
+            text = (folder / "evidence.html").read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            text = ""
+        if "<body>" not in text or "<h1>" not in text:
+            errors.append(
+                f"{folder} has no evidence.html; name its PR with --missing instead"
+            )
+        pages.append(text)
+    page.parent.mkdir(parents=True, exist_ok=True)
+    if tracked_by_git(page):
+        errors.append(f"git would track {page}: put it under .agent-kit/")
+    if errors:
+        print("\n".join(f"evidence.py: {e}" for e in errors), file=sys.stderr)
+        return 1
+    page.write_text(release_page(pages, commit, missing), "utf-8", newline="\n")
+    print(page)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -330,8 +387,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("manifest", type=Path)
-    manifest = parser.parse_args(argv).manifest.resolve()
+    parser.add_argument("paths", type=Path, nargs="*", metavar="manifest or folder")
+    parser.add_argument("--release", type=Path, metavar="PAGE")
+    parser.add_argument("--commit")
+    parser.add_argument("--missing", action="append", default=[], metavar="TEXT")
+    args = parser.parse_args(argv)
+    if args.release:
+        if not args.commit or not (args.paths or args.missing):
+            parser.error("--release needs --commit and a folder or --missing")
+        page = args.release.resolve()
+        return build_release(page, args.commit, args.missing, args.paths)
+    if len(args.paths) != 1:
+        parser.error("give one manifest")
+    manifest = args.paths[0].resolve()
     page = manifest.with_name("evidence.html")
     data, errors = load(manifest)
     body = b""

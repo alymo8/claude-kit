@@ -90,9 +90,12 @@ Report or `Stopped:` line.
    repeat that line in the report. A resume repeats this step unless the stop
    marker names the commit at `HEAD`. With `--pr-only`, go to step 8.
 6. **Merge.** **Merges that wait for the user's yes:** changes that users see,
-   or that touch data, permissions or money. Every other merge goes ahead. For
-   one that waits, add the evidence link and the commit it shows to the stop
-   marker and stop with `Status: needs-user`. Only the user's own yes to this
+   or that touch data, permissions or money. Every other merge goes ahead. So
+   does a change that is only visible to users, in a repo whose `AGENTS.md` or
+   `CLAUDE.md` says that releases need the user's own yes, unless merging alone
+   puts it in front of them. If any of this is unclear, it waits. For one that
+   waits, add the evidence link and the commit it shows to the stop marker and
+   stop with `Status: needs-user`. Only the user's own yes to this
    PR counts, given here, or quoted word for word by the session above or in
    the stop marker. If `origin/main` moved, update as in step 5; after a
    conflict or a change to what the evidence shows, capture and ask again.
@@ -100,6 +103,11 @@ Report or `Stopped:` line.
    From the main checkout, never the worktree,
    `gh pr merge --squash --delete-branch` and confirm `MERGED` with
    `gh pr view --json state`.
+
+   **Release** in such a repo: ask the user once, for every PR merged since
+   the last release. `python scripts/evidence.py --release` joins their
+   evidence folders into one page, which names the commit and each PR without
+   evidence. The yes covers that commit only.
 7. **Verify and clean up.** `git fetch origin`. In a detached temporary
    worktree of `origin/main` outside the repo, run the suite, then remove it.
    Remove the feature worktree, `git worktree prune`, delete `feat/<slug>`

@@ -55,8 +55,11 @@ session.
   - ask before scope or irreversible choices;
   - asking for a code change in your own repos approves its merge, once review
     and CI pass; you see before/after evidence first, and a change that users
-    see, or that touches data, permissions or money, waits for your yes;
-  - sessions report and ask through one chain;
+    see, or that touches data, permissions or money, waits for your yes (in a
+    repo that says its releases need your yes, a visible-only change waits for
+    the release instead);
+  - sessions report and ask through one chain, and only its top session
+    writes to you: a decision, a failure, a finished release or a daily summary;
   - tests first and never weakened;
   - never delete unmerged work or a repository;
   - ADRs for lasting decisions;
