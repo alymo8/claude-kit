@@ -1,13 +1,13 @@
 # agent-kit
 
 A thin, portable workflow kit for coding agents: short workspace rules and
-five skills, written as `AGENTS.md` rules and Agent Skills folders.
+five skills.
 
 | Skill | What it does |
 |---|---|
 | `spec` | Asks only the decisions a change needs, then writes a 10–30 line brief. |
 | `ship` | Lands a task (plain words or a brief) on `main`: worktree, test-first build, one fresh review, PR, green CI, before/after evidence, squash-merge, verify, clean up. `--pr-only` stops at a green PR. |
-| `parallel` | Ships several briefs at once, one child `ship` each, in waves of briefs that touch disjoint files. |
+| `parallel` | Ships several briefs at once, one child `ship` each, in waves that touch disjoint files. |
 | `coordinate` | Links sessions in one chain: working sessions, one coordinator per repo, one manager that talks to you. |
 | `handoff` | Writes the per-branch handoff file the next session continues from. |
 

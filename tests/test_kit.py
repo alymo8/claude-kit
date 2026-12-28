@@ -278,6 +278,19 @@ def test_which_merges_wait_is_said_in_one_place():
     assert "says which merges wait" in rules
 
 
+def test_only_visible_or_sensitive_merges_wait():
+    # The user's decision of 2026-12-29 (ADR 0079).
+    flat = skill_text("ship")
+    rule = "changes that users see, or that touch data, permissions or money"
+    assert f"{WAITS}:** {rule}. Every other merge goes ahead" in flat
+    everywhere = " ".join(
+        " ".join(p.read_text(encoding="utf-8").split()) for p in PLUGIN.rglob("*.md")
+    )
+    assert everywhere.count(rule) == 1
+    description = frontmatter(PLUGIN / "skills" / "ship" / "SKILL.md")["description"]
+    assert "without further check-ins" not in description
+
+
 def test_only_the_users_own_yes_releases_a_waiting_merge():
     flat = skill_text("ship")
     assert "Only the user's own yes to this PR counts" in flat

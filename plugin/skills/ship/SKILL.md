@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file. Lands it on main without further check-ins: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
+description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file. Lands it on main, asking only before a merge that must wait for a yes: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
 argument-hint: "[--pr-only] <task text | brief.md>"
 ---
 
@@ -89,12 +89,13 @@ Report or `Stopped:` line.
    changed and what was not checked, then `Evidence: <link or file path>`;
    repeat that line in the report. A resume repeats this step unless the stop
    marker names the commit at `HEAD`. With `--pr-only`, go to step 8.
-6. **Merge.** **Merges that wait for the user's yes:** none. For one that
-   waits, add the evidence link and the commit it shows to the stop marker and
-   stop with `Status: needs-user`. Only the user's own yes to this PR counts,
-   given here, or quoted word for word by the session above or in the stop
-   marker. If `origin/main` moved, update as in step 5; after a conflict or a
-   change to what the evidence shows, capture and ask again.
+6. **Merge.** **Merges that wait for the user's yes:** changes that users see,
+   or that touch data, permissions or money. Every other merge goes ahead. For
+   one that waits, add the evidence link and the commit it shows to the stop
+   marker and stop with `Status: needs-user`. Only the user's own yes to this
+   PR counts, given here, or quoted word for word by the session above or in
+   the stop marker. If `origin/main` moved, update as in step 5; after a
+   conflict or a change to what the evidence shows, capture and ask again.
 
    From the main checkout, never the worktree,
    `gh pr merge --squash --delete-branch` and confirm `MERGED` with

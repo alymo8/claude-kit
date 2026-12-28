@@ -1,6 +1,6 @@
 # ADR 0079: Before/after evidence before each merge
 
-- **Status:** accepted; the list of merges that wait is still open (see below)
+- **Status:** accepted
 - **Date:** 2026-12-29
 
 ## Context
@@ -26,8 +26,12 @@ as a before and after of a UI change on a page they can look at.
   refuses to build when git would track the page or a capture. Neither the page nor its link goes in a PR.
 - **Evidence goes up the chain** as an `Evidence:` line in the report that
   `coordinate` and `parallel` share.
-- **Which merges wait for the user's yes is one line** in `ship`'s Merge step.
-  Every other file points to it.
+- **Only what matters waits for the user's yes.** The user decided on
+  2026-12-29: "Approve only what matters: you get evidence for every merge.
+  Only changes that users see, or that touch data, permissions or money, wait
+  for your yes." Every other merge goes ahead once its evidence is shown.
+- **That rule is one line** in `ship`'s Merge step. The files an agent loads
+  point to it and do not repeat it.
 
 ### How a yes fits the session chain
 
@@ -48,16 +52,14 @@ word down the chain, release a merge that waits. Three limits hold:
 A headless child cannot wait. It ends with a stop marker, the coordinator adds
 the user's quote to the marker, and the next run reads it and merges.
 
-## Open
-
-Which merges wait. Until the user decides, the line reads "none", which is
-ADR 0076's standing approval unchanged.
-
 ## Consequences
 
-- Amends [ADR 0076](0076-session-chain.md): the standing approval now covers a
-  merge only after its evidence was shown, and the merge approval may also be
-  the user's relayed quote, no longer only the rules each session loads.
+- Amends [ADR 0076](0076-session-chain.md): its standing approval no longer
+  covers a merge that users see or that touches data, permissions or money, and
+  covers any other only after its evidence was shown. The yes for a merge that
+  waits may be the user's relayed quote.
+- A `parallel` batch pauses at a waiting merge: briefs that depend on it start
+  after the user's yes.
 - Every `ship` run costs one more capture on `origin/main`.
 - Tests check the script and the text; whether an agent takes honest captures
   is only visible on the page.

@@ -14,7 +14,7 @@ without them, at a fraction of the cost, so v4 keeps only the flow
 
 A change worth writing down starts as a short brief I approve. Small
 changes skip that. From there the agent ships it on its own, asking only
-when it gets stuck. A bigger goal is split into several briefs that ship in
+when it gets stuck or before a merge that matters. A bigger goal is split into several briefs that ship in
 parallel, one session each.
 
 ```mermaid
@@ -54,7 +54,8 @@ session.
   - worktrees from `origin/main`;
   - ask before scope or irreversible choices;
   - asking for a code change in your own repos approves its merge, once review
-    and CI pass;
+    and CI pass; you see before/after evidence first, and a change that users
+    see, or that touches data, permissions or money, waits for your yes;
   - sessions report and ask through one chain;
   - tests first and never weakened;
   - never delete unmerged work or a repository;
