@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Build the before/after page `ship` shows the user before a merge.
+
+Usage: python evidence.py <folder>/evidence.json
+
+The page is written next to the manifest as evidence.html: one file with no
+outside resources. The manifest, with paths relative to its folder:
+
+{
+  "title": "The finding, as one short sentence",
+  "summary": "Two or three lines: what changed and how it now behaves",
+  "before_ref": "origin/main <sha>",
+  "after_ref": "<branch> <sha>",
+  "items": [
+    {"caption": "What to look at", "before": "home-before.png",
+     "after": "home-after.png"},
+    {"caption": "New test", "before": "main.txt", "after": "branch.txt"},
+    {"caption": "New screen", "after": "new.png",
+     "before_missing": "Why there is no capture"}
+  ],
+  "not_checked": ["What nobody checked"]
+}
+
+A capture is a PNG or JPEG screenshot, or a text file holding a command's
+real output. The two screenshots of one item must have the same size.
+Exit 1 names every problem and writes no page.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import codecs
+import html
+import json
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+SIDES = ("before", "after")
+STYLE = """
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);
+--ink:light-dark(#16181b,#eceef0);--soft:light-dark(#5a6068,#a5acb5);
+--line:light-dark(#d5d9de,#3a3f46);--before:light-dark(#a33a12,#ff9d75);
+--after:light-dark(#0b6b3a,#6fd79c);--note:light-dark(#fff3cf,#3a3115)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:1400px;padding:28px 20px 48px;background:var(--bg);
+color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+h1{font-size:34px;line-height:1.15;margin:0 0 10px}
+h2{font-size:20px;line-height:1.3;margin:0 0 12px}
+p,ul{max-width:70ch}
+.summary{white-space:pre-line;margin:0}
+section{margin-top:36px;padding-top:24px;border-top:1px solid var(--line)}
+.pair{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair:has(>input:checked){grid-template-columns:minmax(0,1fr)}
+.pair>label,.pair>input{grid-row:1}
+.pair>input{position:absolute;opacity:0}
+.pair>label{grid-column:1/-1;justify-self:start;padding:8px 14px;cursor:pointer;
+border:1px solid var(--line);border-radius:6px;font-size:14px}
+.pair>input:focus-visible+label{outline:2px solid var(--after)}
+.pair>input:checked+label{background:var(--ink);color:var(--bg)}
+figure{margin:0}
+figcaption{font-weight:600;margin-bottom:6px;overflow-wrap:anywhere}
+figcaption span{font-weight:400;font-size:14px;color:var(--soft)}
+.before figcaption b{color:var(--before)}.after figcaption b{color:var(--after)}
+img{display:block;width:100%;height:auto;border:1px solid var(--line)}
+pre{margin:0;padding:12px;max-height:480px;overflow:auto;font-size:13px;
+border:1px solid var(--line)}
+.missing{border:1px dashed var(--line);padding:16px;margin:0}
+.same{color:var(--soft);margin:10px 0 0}
+.unchecked{background:var(--note);border:0;padding:20px}
+.unchecked ul{margin:0;padding-left:20px}
+@media(max-width:560px){.pair{grid-template-columns:minmax(0,1fr)}
+.pair>label{display:none}}
+"""
+
+
+def image_size(data: bytes) -> tuple[int, int] | None:
+    """Width and height of a PNG or JPEG, or None when it is neither."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+        return struct.unpack(">II", data[16:24])
+    if data[:2] != b"\xff\xd8":
+        return None
+    at = 2
+    while at + 9 <= len(data) and data[at] == 0xFF:
+        marker = data[at + 1]
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            height, width = struct.unpack(">HH", data[at + 5 : at + 9])
+            return width, height
+        at += 2 + struct.unpack(">H", data[at + 2 : at + 4])[0]
+    return None
+
+
+def decode(data: bytes) -> str:
+    """Captured text; Windows PowerShell 5.1 redirects to UTF-16."""
+    wide = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    text = data.decode("utf-16" if wide else "utf-8-sig", errors="replace")
+    return ANSI.sub("", text)
+
+
+def read_side(item: dict, side: str, folder: Path, where: str, errors: list) -> dict:
+    """One capture: its bytes, its size for a picture, or why there is none."""
+    name = item.get(side)
+    if not name:
+        reason = item.get(f"{side}_missing")
+        if not reason:
+            errors.append(f"{where}: no {side!r}; give the file or '{side}_missing'")
+        return {"missing": str(reason)}
+    path = folder / str(name)
+    try:
+        data = path.read_bytes()
+    except OSError:
+        errors.append(f"{where}: cannot read {name}")
+        return {"missing": ""}
+    mime = IMAGES.get(path.suffix.lower())
+    if not mime:
+        return {"data": data}
+    size = image_size(data)
+    if size is None:
+        errors.append(f"{where}: {name} is not a PNG or JPEG")
+    return {"data": data, "mime": mime, "size": size}
+
+
+def load(manifest: Path) -> tuple[dict, list[str]]:
+    """The manifest with its captures read, and every problem found."""
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        return {}, [f"cannot read {manifest}: {exc}"]
+    if not isinstance(data, dict):
+        return {}, [f"{manifest} is not a JSON object"]
+    errors = [
+        f"{key!r} is empty"
+        for key in ("title", "summary", "before_ref", "after_ref")
+        if not str(data.get(key) or "").strip()
+    ]
+    for key in ("items", "not_checked"):
+        if not isinstance(data.get(key), list) or not data[key]:
+            errors.append(f"{key!r} must be a list with at least one entry")
+            data[key] = []
+    for n, item in enumerate(data["items"], 1):
+        where = f"item {n}"
+        if not isinstance(item, dict):
+            errors.append(f"{where} is not an object")
+            continue
+        if not str(item.get("caption") or "").strip():
+            errors.append(f"{where}: no 'caption' saying what to look at")
+        before, after = (
+            read_side(item, side, manifest.parent, where, errors) for side in SIDES
+        )
+        item["sides"] = (before, after)
+        a, b = before.get("size"), after.get("size")
+        if a and b and a != b:
+            errors.append(
+                f"{where}: before is {a[0]}x{a[1]} and after is {b[0]}x{b[1]}; "
+                "capture both at the same size"
+            )
+    return data, errors
+
+
+def tracked_by_git(path: Path) -> bool:
+    """Whether git would offer to commit this path."""
+    try:
+        inside = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            cwd=path.parent,
+            capture_output=True,
+            text=True,
+        )
+        if inside.stdout.strip() != "true":
+            return False
+        ignored = subprocess.run(
+            ["git", "check-ignore", "-q", path.name], cwd=path.parent
+        )
+    except OSError:
+        return False
+    return ignored.returncode != 0
+
+
+def figure(side: str, ref: str, capture: dict) -> str:
+    if "mime" in capture:
+        body = base64.b64encode(capture["data"]).decode("ascii")
+        shown = f'<img alt="{side}" src="data:{capture["mime"]};base64,{body}">'
+    elif "data" in capture:
+        text = html.escape(decode(capture["data"]))
+        shown = f'<pre tabindex="0">{text}</pre>'
+    else:
+        shown = f'<p class="missing">No capture: {html.escape(capture["missing"])}</p>'
+    return (
+        f'<figure class="{side}"><figcaption><b>{side.title()}</b> '
+        f"<span>{html.escape(ref)}</span></figcaption>{shown}</figure>"
+    )
+
+
+def render(data: dict) -> str:
+    title = html.escape(str(data["title"]))
+    parts = []
+    for n, item in enumerate(data["items"], 1):
+        before, after = item["sides"]
+        zoom = ""
+        if "mime" in before or "mime" in after:
+            zoom = f'<input type="checkbox" id="z{n}"><label for="z{n}">Larger</label>'
+        same = before.get("data") is not None and before["data"] == after.get("data")
+        parts.append(
+            f"<section><h2>{html.escape(str(item['caption']))}</h2>"
+            f'<div class="pair">{zoom}'
+            f"{figure('before', str(data['before_ref']), before)}"
+            f"{figure('after', str(data['after_ref']), after)}</div>"
+            + ('<p class="same">Identical before and after.</p>' if same else "")
+            + "</section>"
+        )
+    unchecked = "".join(f"<li>{html.escape(str(x))}</li>" for x in data["not_checked"])
+    return (
+        '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
+        f"<title>{title}</title>"
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<style>{STYLE}</style></head><body>\n<h1>{title}</h1>\n"
+        f'<p class="summary">{html.escape(str(data["summary"]))}</p>\n'
+        + "\n".join(parts)
+        + f'\n<section class="unchecked"><h2>Not checked</h2><ul>{unchecked}</ul>'
+        "</section>\n</body></html>\n"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("manifest", type=Path)
+    manifest = parser.parse_args(argv).manifest.resolve()
+    page = manifest.with_name("evidence.html")
+    page.unlink(missing_ok=True)
+    data, errors = load(manifest)
+    if not errors and tracked_by_git(page):
+        errors.append(
+            f"git would track {page}: move the folder out of the repository, or "
+            "under .agent-kit/ with that folder in .git/info/exclude"
+        )
+    if errors:
+        print("\n".join(f"evidence.py: {e}" for e in errors), file=sys.stderr)
+        return 1
+    page.write_text(render(data), encoding="utf-8")
+    print(page)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

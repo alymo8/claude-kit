@@ -1,6 +1,6 @@
 # ADR 0076: One session chain, and standing approval to merge
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0079](0079-merge-evidence.md) (evidence before each merge, how a yes is relayed)
 - **Date:** 2026-12-24
 
 ## Context

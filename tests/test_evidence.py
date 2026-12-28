@@ -1,0 +1,153 @@
+"""The evidence page `ship` shows before a merge (ADR 0079)."""
+
+from __future__ import annotations
+
+import json
+import re
+import struct
+import subprocess
+import zlib
+
+import pytest
+from helpers import PLUGIN, run_script
+
+SCRIPT = PLUGIN / "skills" / "ship" / "scripts" / "evidence.py"
+
+
+def png(path, width, height, shade=200):
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    row = b"\x00" + bytes([shade]) * width
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(row * height))
+        + chunk(b"IEND", b"")
+    )
+
+
+def jpeg(path, width, height):
+    path.write_bytes(
+        b"\xff\xd8\xff\xe0\x00\x04ab\xff\xc0\x00\x0b\x08"
+        + struct.pack(">HH", height, width)
+        + b"\x01\x01\x11\x00\xff\xd9"
+    )
+
+
+def build(tmp_path, *args, **changes):
+    data = {
+        "title": "Save button is visible",
+        "summary": "The button had no contrast. It is now dark.",
+        "before_ref": "origin/main 1111111",
+        "after_ref": "feat/save 2222222",
+        "items": [
+            {"caption": "Look at the button", "before": "a.png", "after": "b.png"}
+        ],
+        "not_checked": ["Safari"],
+        **changes,
+    }
+    manifest = tmp_path / "evidence.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    res = run_script(SCRIPT, str(manifest), *args, cwd=tmp_path)
+    page = tmp_path / "evidence.html"
+    return res, page.read_text(encoding="utf-8") if page.exists() else None
+
+
+def test_screens_sit_side_by_side_in_one_self_contained_page(tmp_path):
+    png(tmp_path / "a.png", 40, 30)
+    png(tmp_path / "b.png", 40, 30, shade=10)
+    res, page = build(tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert "evidence.html" in res.stdout
+    assert page.startswith("<!DOCTYPE html>")
+    assert page.count("data:image/png;base64,") == 2
+    assert page.index("Before") < page.index("After")
+    for text in ("Look at the button", "origin/main 1111111", "feat/save 2222222"):
+        assert text in page
+    assert re.search(r"Not checked.*Safari", page, re.S)
+    assert "Identical before and after" not in page
+    assert not re.search(r"""(?:src|href)=["'](?!data:)""", page)
+
+
+def test_screens_of_different_sizes_are_refused(tmp_path):
+    png(tmp_path / "a.png", 40, 30)
+    jpeg(tmp_path / "b.jpg", 41, 30)
+    items = [{"caption": "c", "before": "a.png", "after": "b.jpg"}]
+    res, page = build(tmp_path, items=items)
+    assert res.returncode == 1 and page is None
+    assert "40x30" in res.stderr and "41x30" in res.stderr
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_text_output_is_escaped_and_loses_colour_codes(tmp_path, encoding):
+    # PowerShell 5.1 redirects to UTF-16.
+    (tmp_path / "a.txt").write_text("\x1b[31m1 failed\x1b[0m <b>é", encoding=encoding)
+    (tmp_path / "b.txt").write_text("1 passed", encoding=encoding)
+    items = [{"caption": "New test", "before": "a.txt", "after": "b.txt"}]
+    res, page = build(tmp_path, items=items)
+    assert res.returncode == 0, res.stderr
+    assert "1 failed &lt;b&gt;é" in page and "1 passed" in page
+
+
+def test_unchanged_output_is_labelled(tmp_path):
+    for name in ("a.txt", "b.txt"):
+        (tmp_path / name).write_text("same", encoding="utf-8")
+    items = [{"caption": "Refactor", "before": "a.txt", "after": "b.txt"}]
+    res, page = build(tmp_path, items=items)
+    assert res.returncode == 0, res.stderr
+    assert "Identical before and after" in page
+
+
+def test_an_impossible_capture_needs_its_reason(tmp_path):
+    png(tmp_path / "b.png", 40, 30)
+    item = {"caption": "New screen", "after": "b.png"}
+    res, page = build(tmp_path, items=[item])
+    assert res.returncode == 1 and page is None
+    assert "before_missing" in res.stderr
+    item["before_missing"] = "The screen is new"
+    res, page = build(tmp_path, items=[item])
+    assert res.returncode == 0, res.stderr
+    assert "The screen is new" in page
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"not_checked": []}, "not_checked"),
+        ({"items": []}, "items"),
+        ({"items": [{"before": "a.txt", "after": "a.txt"}]}, "caption"),
+        ({"items": [{"caption": "c", "before": "x.txt", "after": "a.txt"}]}, "x.txt"),
+        ({"items": [{"caption": "c", "before": "bad.png", "after": "a.txt"}]}, "bad"),
+        ({"title": ""}, "title"),
+    ],
+)
+def test_incomplete_evidence_is_refused(tmp_path, changes, message):
+    (tmp_path / "a.txt").write_text("ok", encoding="utf-8")
+    (tmp_path / "bad.png").write_bytes(b"not a picture")
+    base = {"items": [{"caption": "c", "before": "a.txt", "after": "a.txt"}]}
+    res, page = build(tmp_path, **{**base, **changes})
+    assert res.returncode == 1 and page is None
+    assert message in res.stderr
+    assert "Traceback" not in res.stderr
+
+
+def test_page_is_never_written_where_git_would_track_it(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "a.txt").write_text("ok", encoding="utf-8")
+    items = [{"caption": "c", "before": "a.txt", "after": "a.txt"}]
+    res, page = build(tmp_path, items=items)
+    assert res.returncode == 1 and page is None
+    assert "git" in res.stderr
+    (tmp_path / ".git" / "info").mkdir(exist_ok=True)
+    (tmp_path / ".git" / "info" / "exclude").write_text("*\n", encoding="utf-8")
+    res, page = build(tmp_path, items=items)
+    assert res.returncode == 0, res.stderr
+
+
+def test_help_shows_the_manifest():
+    res = run_script(SCRIPT, "--help")
+    assert res.returncode == 0
+    for key in ("before_missing", "not_checked", "caption", "before_ref"):
+        assert key in res.stdout, key

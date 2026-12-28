@@ -1,0 +1,61 @@
+# ADR 0079: Before/after evidence before each merge
+
+- **Status:** accepted; the list of merges that wait is still open (see below)
+- **Date:** 2026-12-29
+
+## Context
+
+ADR 0076 lets `ship` merge without a question, so the user saw what changed
+only by reading a PR. They asked for evidence in the chat before a merge, such
+as a before and after of a UI change on a page they can look at.
+
+## Decision
+
+- **`ship` gets an Evidence step** between green CI and the merge, for every
+  change. A UI change shows the same screens from `origin/main` and from the
+  branch, at the same size and with the same seed data. Any other change shows
+  the same command or API call twice, or the new tests failing on
+  `origin/main` and passing on the branch.
+- **One page, built by a script.** `skills/ship/scripts/evidence.py` puts the
+  captures side by side in one self-contained HTML file. It refuses screens of
+  different sizes, a missing capture without its reason, and a page that does
+  not say what was not checked. The rules it enforces need no words in the
+  skill, which kept the word budget unchanged.
+- **The page stays private.** It is a private artifact where the agent can
+  publish one, else a local file under `.agent-kit/evidence/`. The script
+  refuses a folder git would track. Neither the page nor its link goes in a PR.
+- **Evidence goes up the chain** as an `Evidence:` line in the report that
+  `coordinate` and `parallel` share.
+- **Which merges wait for the user's yes is one line** in `ship`'s Merge step.
+  Every other file points to it.
+
+### How a yes fits the session chain
+
+ADR 0076 says a relayed message is not the user's approval for an irreversible
+step or a permission prompt. A squash-merge to `main` is neither: a later
+commit can undo it. So the user's own words, naming the PR and quoted word for
+word down the chain, release a merge that waits. Three limits hold:
+
+- No session gives the yes itself, and "the user is fine with it" is not a
+  quote.
+- A merge whose effect cannot be undone (deleting live data, say) stays an
+  irreversible step: the user answers in the session that waits for it.
+- The yes covers the change the evidence showed. If the code behind it changes,
+  `ship` captures and asks again.
+
+A headless child cannot wait. It ends with a stop marker, the coordinator adds
+the user's quote to the marker, and the next run reads it and merges.
+
+## Open
+
+Which merges wait. Until the user decides, the line reads "none", which is
+ADR 0076's standing approval unchanged.
+
+## Consequences
+
+- Amends [ADR 0076](0076-session-chain.md): the standing approval now covers a
+  merge only after its evidence was shown, and the merge approval may also be
+  the user's relayed quote, no longer only the rules each session loads.
+- Every `ship` run costs one more capture on `origin/main`.
+- Tests check the script and the text; whether an agent takes honest captures
+  is only visible on the page.

@@ -41,7 +41,8 @@ flowchart LR
   spec([Brief or task]) --> build["Build test-first<br/>on its own branch"]
   build --> review["Independent<br/>review"]:::gate
   review --> ci["Pull request<br/>+ CI"]:::gate
-  ci --> merge(["Merge and<br/>clean up"])
+  ci --> evidence["Before/after<br/>evidence"]
+  evidence --> merge(["Merge and<br/>clean up"])
 ```
 
 Amber: a human decision. Blue: an independent check. Green: one agent
@@ -61,7 +62,8 @@ session.
   - Docker clean-up only by label.
 - **Five skills** ([plugin/skills/](plugin/skills/)):
   - `spec` writes a brief;
-  - `ship` lands one change (`--pr-only` stops at a green PR);
+  - `ship` lands one change and shows you before/after evidence first
+    (`--pr-only` stops at a green PR);
   - `parallel` lands several at once;
   - `coordinate` links sessions through one coordinator per repo and one
     manager, the only one you talk to;

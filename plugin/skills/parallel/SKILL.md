@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 You coordinate. Each brief ships through its own child `ship`, and you plan
 the waves, start the children, hear them and report. Asking for `parallel`
-approves every child's `ship`, merges included. With goal text, the only
+approves every child's `ship`, merges included unless `ship` makes one wait. With goal text, the only
 stop for the user is the approval of the split.
 
 Flags: `--headless`, `--max N` (default 3), `--minutes N` (a child's time
@@ -55,8 +55,9 @@ send the user (the `coordinate` skill); approvals stay the user's.
    user one message: first a **Needs you** block when a child waits (one
    numbered item each: what it needs, options A/B, your recommendation,
    what is blocked meanwhile; never approve a permission prompt for the
-   user), then a table `| Child | Brief | Wave | State | PR | Next |`. Pass
-   the user's answers to the child, quoting them. A wave ends when each
+   user), then a table `| Child | Brief | Wave | State | PR | Evidence | Next |`.
+   Pass the user's answers to the child, quoting them; for a headless child,
+   add the quote to its stop marker and launch it again. A wave ends when each
    child merged or stopped; then launch the next. When a stopped child
    later merges, launch the briefs skipped because of it.
 5. **Done children.** Check the PR is merged (`gh pr view <PR> --json
@@ -70,7 +71,7 @@ send the user (the `coordinate` skill); approvals stay the user's.
    local `main` when it is checked out and clean.
 7. **Report.** `Done: <n> of <m> merged`, then one table: brief, wave,
    status (`merged`, `stopped`, `timed out`, `skipped`, `excluded`), PR,
-   attempts. Then each stop's reason from `.agent-kit/ship-stop/<slug>.md`,
+   evidence (a headless child's is in its log), attempts. Then each stop's reason from `.agent-kit/ship-stop/<slug>.md`,
    the overlaps, the suite result on `main`, and the leftovers. Rerunning
    the same `parallel` continues the batch: merged briefs are skipped and
    each `ship` resumes its branch.
@@ -85,6 +86,7 @@ to its squash-merge on main. End each turn with a report that starts:
   Status: <done | stopped | needs-user> - <one-line summary>
   Branch: feat/<slug>
   PR: <url or none>
+  Evidence: <link or file path>
 For needs-user only, add Question, Options (A, B), Recommend and Blocked
 meanwhile lines, and send it only for a decision only the user can make
 (scope, business, irreversible) with no reversible answer to go on with.

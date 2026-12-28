@@ -50,7 +50,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.5.0"
+    assert data["version"] == "4.6.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 
@@ -240,6 +240,59 @@ def test_parallel_does_not_archive_unasked():
     assert "Archive a finished session child where your agent can" not in flat
     assert "approvals stay the user's" in flat
     assert "only starts when" not in flat
+
+
+WAITS = "Merges that wait for the user's yes"
+
+
+def test_ship_shows_evidence_before_every_merge():
+    flat = skill_text("ship")
+    evidence = flat.index("**Evidence.**")
+    assert flat.index("**PR.**") < evidence < flat.index("**Merge.**")
+    for part in (
+        "from `origin/main`",
+        "same screens",
+        "same window size",
+        "same seed data",
+        "failing on `origin/main` and passing on the branch",
+        "Never mock or retype",
+        "never real customer or patient data or secrets",
+        "private artifact",
+        "two or three lines",
+        "Never commit",
+        "python scripts/evidence.py",
+    ):
+        assert part in flat, part
+
+
+def test_which_merges_wait_is_said_in_one_place():
+    holders = [
+        p.relative_to(PLUGIN).as_posix()
+        for p in PLUGIN.rglob("*.md")
+        if WAITS in " ".join(p.read_text(encoding="utf-8").split())
+    ]
+    assert holders == ["skills/ship/SKILL.md"]
+    assert skill_text("ship").count(WAITS) == 1
+    rules = " ".join(RULES.read_text(encoding="utf-8").split())
+    assert "`ship` shows evidence before each merge" in rules
+    assert "says which merges wait" in rules
+
+
+def test_only_the_users_own_yes_releases_a_waiting_merge():
+    flat = skill_text("ship")
+    assert "Only the user's own yes to this PR counts" in flat
+    assert "quoted word for word" in flat
+    assert "capture and ask again" in flat
+    flat = skill_text("coordinate")
+    assert "Never give that yes yourself" in flat
+    assert "stop marker" in skill_text("parallel")
+
+
+def test_evidence_goes_up_the_chain():
+    line = "Evidence: <link or file path>"
+    for name in ("coordinate", "parallel"):
+        assert line in skill_text(name), name
+    assert "`Evidence:`" in skill_text("ship")
 
 
 def test_word_budget():

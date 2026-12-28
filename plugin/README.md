@@ -7,16 +7,14 @@ five skills, written in the two formats most agents read natively,
 | Skill | What it does |
 |---|---|
 | `spec` | Asks only the decisions a change needs, then writes a 10–30 line brief. |
-| `ship` | Lands a task (plain words or a brief) on `main`: worktree, test-first build, one fresh review, PR, green CI, squash-merge, verify, clean up. `--pr-only` stops at a green PR. |
+| `ship` | Lands a task (plain words or a brief) on `main`: worktree, test-first build, one fresh review, PR, green CI, before/after evidence, squash-merge, verify, clean up. `--pr-only` stops at a green PR. |
 | `parallel` | Ships several briefs at once, one child `ship` each, in waves of briefs that touch disjoint files. |
 | `coordinate` | Links sessions in one chain: working sessions, one coordinator per repo, one manager that talks to you. |
 | `handoff` | Writes the per-branch handoff file the next session continues from. |
 
-The rules ([rules.md](rules.md)) are about 20 lines: worktrees from
-`origin/main`, ask before scope or irreversible choices, a code change in your
-own repos is approved up to its merge, one reporting chain, test first and never
-weaken a test, never delete unmerged work or a repository, ADRs for lasting
-decisions, Docker clean-up only by label.
+The rules ([rules.md](rules.md)) are about 20 lines: worktrees, what to ask
+and what is approved, tests first, safe clean-up, ADRs, Docker and one
+reporting chain.
 
 ## Install
 
@@ -49,16 +47,13 @@ Optional skills in [extras/](extras/), not installed by default:
 - `audit`, `audit-deep`: a read-only, cited audit of a repository or a
   Claude Code setup.
 - `new-project`: a new project, or the conventions added to an existing one
-  (`--adopt`): AGENTS.md, knowledge and decisions folders, CI per stack,
-  secret scan, PR template, pre-push hook.
+  (`--adopt`), with CI, secret scan, PR template and pre-push hook.
 - `pr-review-respond`: works through the review comments on your PR.
 - `eval-factory`: builds the eval for one AI feature.
-- `present`: an animated, timed HTML deck from a repo, brief or plan, with a
-  presenter window.
+- `present`: an animated, timed HTML deck from a repo, brief or plan.
 - `graphify-setup`, `supabase-cli`, `docker-compact`,
   `statusline` (Claude), `token-report` (Claude).
 
 ## Going back
 
-v3 is tagged `v3.1.1`: `git checkout v3.1.1 && python plugin/install.py`, or
-`git checkout v3.1.1 -- <path>` for one piece.
+v3 is tagged `v3.1.1`: `git checkout v3.1.1 && python plugin/install.py`.
