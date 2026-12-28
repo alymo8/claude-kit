@@ -1,4 +1,4 @@
-# ADR 0081: Learn from the user's corrections once a week
+# ADR 0082: Learn from the user's corrections once a week
 
 - **Status:** accepted
 - **Date:** 2026-12-29
