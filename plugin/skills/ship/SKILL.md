@@ -94,8 +94,8 @@ Report or `Stopped:` line.
    or that touch data, permissions or money. Every other merge goes ahead. For
    one that waits, add the evidence link and the commit it shows to the stop
    marker and stop with `Status: needs-user`. Only the user's own yes to this
-   PR, or a pick under `versions.md`, counts, given here, or quoted word for word by the session above or in
-   the stop marker. If `origin/main` moved, update as in step 5; after a
+   PR counts, given here, or quoted word for word by the session above or in
+   the stop marker; a pick under `versions.md` is one. If `origin/main` moved, update as in step 5; after a
    conflict or a change to what the evidence shows, capture and ask again.
 
    From the main checkout, never the worktree,
