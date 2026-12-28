@@ -73,6 +73,7 @@ session.
   - project scaffolding with CI, secret scan and PR template;
   - PR review replies;
   - animated HTML decks;
+  - a weekly look at what you keep repeating, with proposed rule changes;
   - Graphify, Supabase CLI, Docker disk compaction, a status line
     and token reports.
 
