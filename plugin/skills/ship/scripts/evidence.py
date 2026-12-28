@@ -24,6 +24,19 @@ outside resources. The manifest, with paths relative to its folder:
 A capture is a PNG or JPEG screenshot, or a UTF-8 text file holding a
 command's real output (redirect its error stream too). The two screenshots of
 one item must have the same size.
+
+To compare two or three versions of one UI change (versions.md), leave out
+"after_ref", add these two keys, and give each item one capture per letter:
+
+  "versions": [
+    {"name": "A", "title": "What it is", "tradeoff": "One line: gain and cost",
+     "ref": "<branch> <sha>"},
+    {"name": "B", ...}
+  ],
+  "recommend": {"version": "A", "why": "One line"},
+  "items": [{"caption": "What to look at", "before": "today.png",
+             "A": "a.png", "B_missing": "Why there is no capture"}]
+
 Exit 1 names every problem and writes no page.
 """
 
@@ -33,6 +46,7 @@ import argparse
 import base64
 import codecs
 import html
+import itertools
 import json
 import re
 import struct
@@ -43,7 +57,7 @@ from pathlib import Path
 IMAGES = {".png", ".jpg", ".jpeg"}
 PNG, JPEG = b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-SIDES = ("before", "after")
+LETTERS = ("A", "B", "C")
 STYLE = """
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);
 --ink:light-dark(#16181b,#eceef0);--soft:light-dark(#5a6068,#a5acb5);
@@ -78,6 +92,10 @@ border:1px solid var(--line)}
 .same{color:var(--soft);margin:10px 0 0}
 .unchecked{background:var(--note);border:0;padding:20px}
 .unchecked ul{margin:0;padding-left:20px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.versions ul{margin:0 0 16px;padding:0;list-style:none}
+.versions li{padding:10px 0;border-top:1px solid var(--line)}
+.versions i{font-style:normal;font-size:14px;font-weight:600;color:var(--after)}
 @media(max-width:560px){.pair{grid-template-columns:minmax(0,1fr)}
 .pair>label{display:none}}
 """
@@ -141,6 +159,56 @@ def read_side(item: dict, side: str, folder: Path, where: str, errors: list) -> 
     return {"path": path, "data": data, "text": text}
 
 
+def one_line(value: object) -> bool:
+    text = str(value or "").strip()
+    return bool(text) and "\n" not in text
+
+
+def check_versions(data: dict, errors: list) -> list[str]:
+    """The letters being compared, with every problem in what describes them."""
+    versions = data["versions"]
+    if not isinstance(versions, list) or len(versions) not in (2, 3):
+        errors.append("'versions' must list two or three versions")
+        return []
+    letters = list(LETTERS[: len(versions)])
+    for n, version in enumerate(versions, 1):
+        if not isinstance(version, dict):
+            errors.append(f"version {n} is not an object")
+            continue
+        errors += [
+            f"version {n}: {key!r} must be one line"
+            for key in ("title", "tradeoff", "ref")
+            if not one_line(version.get(key))
+        ]
+    if [v.get("name") for v in versions if isinstance(v, dict)] != letters:
+        errors.append(f"name the versions {', '.join(letters)}, in that order")
+    pick = data.get("recommend")
+    if (
+        not isinstance(pick, dict)
+        or pick.get("version") not in letters
+        or not one_line(pick.get("why"))
+    ):
+        errors.append(
+            "'recommend' needs a 'version' from the list and a one-line 'why'"
+        )
+    if data.get("after_ref"):
+        errors.append("'after_ref' does not go with 'versions'; each has its 'ref'")
+    return letters
+
+
+def same_versions(items: list, letters: list) -> list[str]:
+    """An error for each pair of versions with the same captures throughout."""
+    shown = {
+        letter: [item["sides"][n].get("data") for item in items]
+        for n, letter in enumerate(letters, 1)
+    }
+    return [
+        f"{a} and {b} look the same on every screen; versions must differ"
+        for a, b in itertools.combinations(letters, 2)
+        if shown[a] == shown[b] and any(shown[a])
+    ]
+
+
 def load(manifest: Path) -> tuple[dict, list[str]]:
     """The manifest with its captures read, and every problem found."""
     try:
@@ -149,9 +217,10 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
         return {}, [f"cannot read {manifest}: {exc}"]
     if not isinstance(data, dict):
         return {}, [f"{manifest} is not a JSON object"]
+    refs = ("before_ref",) if "versions" in data else ("before_ref", "after_ref")
     errors = [
         f"{key!r} is empty"
-        for key in ("title", "summary", "before_ref", "after_ref")
+        for key in ("title", "summary", *refs)
         if not str(data.get(key) or "").strip()
     ]
     for key in ("items", "not_checked"):
@@ -160,6 +229,8 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
             data[key] = []
     if any(not str(x or "").strip() for x in data["not_checked"]):
         errors.append("'not_checked' has a blank entry")
+    letters = check_versions(data, errors) if "versions" in data else []
+    sides = ["before", *(letters or ["after"])]
     for n, item in enumerate(data["items"], 1):
         where = f"item {n}"
         if not isinstance(item, dict):
@@ -167,16 +238,20 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
             continue
         if not str(item.get("caption") or "").strip():
             errors.append(f"{where}: no 'caption' saying what to look at")
-        before, after = (
-            read_side(item, side, manifest.parent, where, errors) for side in SIDES
-        )
-        item["sides"] = (before, after)
-        a, b = before.get("size"), after.get("size")
-        if a and b and a != b:
-            errors.append(
-                f"{where}: before is {a[0]}x{a[1]} and after is {b[0]}x{b[1]}; "
-                "capture both at the same size"
-            )
+        captures = [
+            read_side(item, side, manifest.parent, where, errors) for side in sides
+        ]
+        item["sides"] = captures
+        sized = [
+            (s, c["size"])
+            for s, c in zip(sides, captures, strict=True)
+            if c.get("size")
+        ]
+        if len({size for _, size in sized}) > 1:
+            found = " and ".join(f"{s} is {w}x{h}" for s, (w, h) in sized)
+            errors.append(f"{where}: {found}; capture all at the same size")
+    if letters and not errors:
+        errors += same_versions(data["items"], letters)
     return data, errors
 
 
@@ -199,36 +274,75 @@ def tracked_by_git(path: Path) -> bool:
     return ignored.returncode != 0
 
 
-def figure(side: str, ref: str, capture: dict) -> str:
+def figure(side: str, label: str, ref: str, capture: dict) -> str:
     if "mime" in capture:
         body = base64.b64encode(capture["data"]).decode("ascii")
-        shown = f'<img alt="{side}" src="data:{capture["mime"]};base64,{body}">'
+        shown = f'<img alt="{label}" src="data:{capture["mime"]};base64,{body}">'
     elif "text" in capture:
         text = html.escape(capture["text"])
         shown = f'<pre tabindex="0">{text}</pre>'
     else:
         shown = f'<p class="missing">No capture: {html.escape(capture["missing"])}</p>'
     return (
-        f'<figure class="{side}"><figcaption><b>{side.title()}</b> '
+        f'<figure class="{side}"><figcaption><b>{label}</b> '
         f"<span>{html.escape(ref)}</span></figcaption>{shown}</figure>"
+    )
+
+
+def choices(data: dict) -> str:
+    """What each version is, the recommendation, and how to answer."""
+    pick = data["recommend"]
+    rows = []
+    for version in data["versions"]:
+        name, title, tradeoff = (
+            html.escape(str(version[key])) for key in ("name", "title", "tradeoff")
+        )
+        why = ""
+        if name == pick["version"]:
+            why = f"<br><i>Recommended: {html.escape(str(pick['why']))}</i>"
+        rows.append(f"<li><strong>{name}: {title}</strong><br>{tradeoff}{why}</li>")
+    *first, last = (version["name"] for version in data["versions"])
+    return (
+        '<section class="versions"><h2>The versions</h2>'
+        f"<ul>{''.join(rows)}</ul>"
+        f"<p>Reply in the chat with {', '.join(first)} or {last}, describe a mix, or "
+        "say none. A letter also approves merging that version as shown. The "
+        "versions you do not pick will be deleted.</p></section>"
     )
 
 
 def render(data: dict) -> str:
     title = html.escape(str(data["title"]))
+    columns = [("before", "Before", data["before_ref"])]
     parts = []
+    if "versions" in data:
+        columns = [("before", "Today", data["before_ref"])]
+        columns += [("after", v["name"], v["ref"]) for v in data["versions"]]
+        parts.append(choices(data))
+    else:
+        columns.append(("after", "After", data["after_ref"]))
+    layout = "pair three" if len(columns) == 3 else "pair"
     for n, item in enumerate(data["items"], 1):
-        before, after = item["sides"]
+        before, *others = item["sides"]
         zoom = ""
-        if "mime" in before or "mime" in after:
+        if any("mime" in capture for capture in item["sides"]):
             zoom = f'<input type="checkbox" id="z{n}"><label for="z{n}">Larger</label>'
-        same = before.get("data") is not None and before["data"] == after.get("data")
+        shown = "".join(
+            figure(side, label, str(ref), capture)
+            for (side, label, ref), capture in zip(columns, item["sides"], strict=True)
+        )
+        same = [
+            label
+            for (_, label, _), capture in zip(columns[1:], others, strict=True)
+            if before.get("data") is not None and before["data"] == capture.get("data")
+        ]
+        note = "Identical before and after."
+        if "versions" in data:
+            note = f"Identical to today: {', '.join(same)}."
         parts.append(
             f"<section><h2>{html.escape(str(item['caption']))}</h2>"
-            f'<div class="pair">{zoom}'
-            f"{figure('before', str(data['before_ref']), before)}"
-            f"{figure('after', str(data['after_ref']), after)}</div>"
-            + ('<p class="same">Identical before and after.</p>' if same else "")
+            f'<div class="{layout}">{zoom}{shown}</div>'
+            + (f'<p class="same">{note}</p>' if same else "")
             + "</section>"
         )
     unchecked = "".join(f"<li>{html.escape(str(x))}</li>" for x in data["not_checked"])

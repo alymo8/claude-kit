@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file. Lands it on main, asking only before a merge that must wait for a yes: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
+description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file, or two or three working versions of a UI change to pick from. Lands it on main, asking only before a merge that must wait for a yes: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
 argument-hint: "[--pr-only] <task text | brief.md>"
 ---
 
@@ -54,7 +54,8 @@ Report or `Stopped:` line.
    red tests are the work to finish.
 2. **Build.** For each piece of the change: write the failing test that
    defines done, make it pass, run the full suite, commit. Never weaken or
-   delete a test to make it pass.
+   delete a test to make it pass. When the user asks for options or versions
+   of a UI change, follow `versions.md` in this skill's folder first.
 3. **Review.** Get one fresh review of `git diff origin/main...HEAD` against
    the brief or task: a subagent with no memory of this session if your
    agent has them, else a separate pass that rereads both from disk. Ask for
@@ -93,7 +94,7 @@ Report or `Stopped:` line.
    or that touch data, permissions or money. Every other merge goes ahead. For
    one that waits, add the evidence link and the commit it shows to the stop
    marker and stop with `Status: needs-user`. Only the user's own yes to this
-   PR counts, given here, or quoted word for word by the session above or in
+   PR, or a pick under `versions.md`, counts, given here, or quoted word for word by the session above or in
    the stop marker. If `origin/main` moved, update as in step 5; after a
    conflict or a change to what the evidence shows, capture and ask again.
 
