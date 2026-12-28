@@ -26,7 +26,7 @@ does not apply and stop. Run every command below in PowerShell.
    the command with nothing changed.
 3. If the distro is running (`wsl -l --running -q` lists `docker-desktop`),
    run `wsl -d docker-desktop -- fstrim -v /mnt/docker-desktop-disk`. Report a
-   failure and continue.
+   failure; continue.
 4. Ask the user to quit Docker Desktop from its tray icon and confirm. Then
    run `wsl --shutdown`.
 5. If the line said `not sparse`, ask a separate yes/no question. On yes, run

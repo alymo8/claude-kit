@@ -7,8 +7,8 @@ one fails, is unclear, or needs them.
 **In:**
 - `plugin/extras/due-checks/` (new): `SKILL.md` and `scripts/due-checks.py`.
 - `plugin/skills/ship/SKILL.md`: after-merge issues get a label and a `Due:` line.
-- `plugin/extras/supabase-cli/SKILL.md`: repeated text removed, to pay for the
-  new words inside the tested budget.
+- The `supabase-cli`, `graphify-setup`, `docker-compact` and `audit` extras:
+  repeated text removed, to pay for the new words inside the tested budget.
 - `tests/`, both READMEs, `plugin.json`, ADR 0080 and the index.
 
 **Out:** fixing what a check finds, merging, session-start hooks, any file that

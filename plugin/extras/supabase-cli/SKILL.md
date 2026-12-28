@@ -23,7 +23,7 @@ project dev-dependency (`npm i -D supabase` then `npx supabase ...`).
 ## Core principle: migrations are the source of truth
 
 Every schema change goes through a **migration file** in `supabase/migrations/`. Never edit the
-remote database directly (SQL editor / Table Editor) — it bypasses
+remote database directly (SQL editor / Table Editor) once you're using migrations — it bypasses
 migration history and makes `db push` fail with sync errors. Local Dashboard changes are fine
 because you capture them with `db diff`.
 
