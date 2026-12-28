@@ -72,18 +72,18 @@ Report or `Stopped:` line.
    full suite passing locally counts instead; say so in the PR.
 5. **Evidence.** `git fetch origin`; if `origin/main` is not an ancestor of
    `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
-   wait for green CI again. Then capture the same thing twice, in a detached
-   temporary worktree from `origin/main` and on the branch:
+   wait for green CI again. Then capture the same thing twice, from
+   `origin/main` and from the branch:
    - UI change: the same screens (the changed ones, four at most), at the
-     same window size with the same seed data.
-   - Any other: the output of the same command or API call, or the new tests
-     failing on `origin/main` and passing on the branch.
+     same window size with the same seed data. Use a detached temporary
+     worktree, then remove it and stop what you started.
+   - Any other: a command or API call, or the new tests failing on
+     `origin/main` and passing on the branch. The script runs both sides.
 
-   Remove that worktree and stop what you started. Use seed or test data,
-   never real customer or patient data or secrets. Never mock or retype a
-   capture; if one is impossible, say why. Save them in the main checkout's
-   `.agent-kit/evidence/<slug>/` and build the page with this skill's
-   `python scripts/evidence.py` (`--help` shows the format). Publish it as a
+   Use seed or test data, never real customer or patient data or secrets.
+   Never mock or retype a capture; if one is impossible, say why. Save them in
+   the main checkout's `.agent-kit/evidence/<slug>/` and build the page with
+   this skill's `python scripts/evidence.py` (see `--help`). Publish it as a
    private artifact if your agent can. Never commit the page or captures, or
    put them or the link in a PR. In the chat, say in two or three lines what
    changed and what was not checked, then `Evidence: <link or file path>`;

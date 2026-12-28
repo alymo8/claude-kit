@@ -3,28 +3,34 @@
 
 Usage: python evidence.py <folder>/evidence.json
 
-The page is written next to the manifest as evidence.html: one file with no
-outside resources. The manifest, with paths relative to its folder:
+Run it from the branch's worktree. The page is written next to the manifest as
+evidence.html: one file with no outside resources. The manifest:
 
 {
   "title": "The finding, as one short sentence",
   "summary": "Two or three lines: what changed and how it now behaves",
-  "before_ref": "origin/main <sha>",
-  "after_ref": "<branch> <sha>",
   "items": [
-    {"caption": "What to look at", "before": "home-before.png",
+    {"caption": "What to look at", "run": "pytest tests/test_new.py",
+     "copy": ["tests/test_new.py"]},
+    {"caption": "Look at the Save button", "before": "home-before.png",
      "after": "home-after.png"},
-    {"caption": "New test", "before": "main.txt", "after": "branch.txt"},
     {"caption": "New screen", "after": "new.png",
      "before_missing": "Why there is no capture"}
   ],
   "not_checked": ["What nobody checked"]
 }
 
-A capture is a PNG or JPEG screenshot, or a UTF-8 text file holding a
-command's real output (redirect its error stream too). The two screenshots of
-one item must have the same size.
-Exit 1 names every problem and writes no page.
+"run" makes both captures itself: it runs the command in a temporary worktree
+of origin/main, after copying the branch's "copy" files (the new tests) there,
+and then on the branch. It prints the end of both outputs: check that "before"
+fails for the right reason, not for packages the bare worktree lacks.
+
+"before" and "after" are your own captures, relative to the manifest: a PNG or
+JPEG screenshot, or a UTF-8 text file holding a command's real output (redirect
+its error stream too). The two screenshots of one item must have the same size.
+
+"before_ref" (default origin/main) and "after_ref" (default HEAD) name the two
+sides on the page. Exit 1 names every problem and writes no page.
 """
 
 from __future__ import annotations
@@ -35,15 +41,20 @@ import codecs
 import html
 import json
 import re
+import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 IMAGES = {".png", ".jpg", ".jpeg"}
 PNG, JPEG = b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 SIDES = ("before", "after")
+BASE = "origin/main"
+RUN_LIMIT = 900  # seconds
+KEEP = 20_000  # characters of one command's output
 STYLE = """
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);
 --ink:light-dark(#16181b,#eceef0);--soft:light-dark(#5a6068,#a5acb5);
@@ -151,7 +162,7 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
         return {}, [f"{manifest} is not a JSON object"]
     errors = [
         f"{key!r} is empty"
-        for key in ("title", "summary", "before_ref", "after_ref")
+        for key in ("title", "summary")
         if not str(data.get(key) or "").strip()
     ]
     for key in ("items", "not_checked"):
@@ -167,6 +178,8 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
             continue
         if not str(item.get("caption") or "").strip():
             errors.append(f"{where}: no 'caption' saying what to look at")
+        if item.get("run"):
+            continue
         before, after = (
             read_side(item, side, manifest.parent, where, errors) for side in SIDES
         )
@@ -197,6 +210,72 @@ def tracked_by_git(path: Path) -> bool:
     except OSError:
         return False
     return ignored.returncode != 0
+
+
+def git(*args: str) -> str:
+    """Output of a git command in the current folder; raises when it fails."""
+    res = subprocess.run(["git", *args], capture_output=True)
+    if res.returncode:
+        raise RuntimeError(res.stderr.decode("utf-8", "replace").strip())
+    return res.stdout.decode("utf-8", "replace").strip()
+
+
+def name_refs(data: dict) -> None:
+    """Fill in the two sides' names from git."""
+    for key, ref in (("before_ref", BASE), ("after_ref", "HEAD")):
+        if not str(data.get(key) or "").strip():
+            sha = git("rev-parse", "--short", ref)
+            name = ref
+            if ref == "HEAD":
+                name = git("rev-parse", "--abbrev-ref", ref)
+            data[key] = f"{name} {sha}"
+
+
+def run(command: str, cwd: Path) -> dict:
+    """A command's real output and exit code, as a capture."""
+    try:
+        res = subprocess.run(
+            command,
+            shell=True,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=RUN_LIMIT,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{command!r} ran over {RUN_LIMIT} seconds") from None
+    text = ANSI.sub("", res.stdout.decode("utf-8", "replace"))
+    text = text.replace("\r\n", "\n").replace("\r", "\n").rstrip()
+    if len(text) > KEEP:
+        text = f"[only the last {KEEP} characters]\n{text[-KEEP:]}"
+    text = f"$ {command}\n{text}\nexit code {res.returncode}"
+    return {"data": text.encode("utf-8"), "text": text}
+
+
+def run_both_sides(items: list[dict]) -> None:
+    """Capture every "run" item on origin/main and on the branch."""
+    top = Path(git("rev-parse", "--show-toplevel"))
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise RuntimeError("the branch has uncommitted changes; commit them first")
+    temp = Path(tempfile.mkdtemp(prefix="evidence-"))
+    base = temp / "base"
+    try:
+        git("worktree", "add", "--detach", str(base), BASE)
+        for item in items:
+            for name in item.get("copy") or []:
+                if not (top / name).is_file():
+                    raise RuntimeError(f"cannot copy {name}: no such file")
+                (base / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(top / name, base / name)
+            command = str(item["run"])
+            item["sides"] = (run(command, base), run(command, top))
+    finally:
+        subprocess.run(
+            ["git", "worktree", "remove", "--force", str(base)], capture_output=True
+        )
+        shutil.rmtree(temp, ignore_errors=True)
+        subprocess.run(["git", "worktree", "prune"], capture_output=True)
 
 
 def figure(side: str, ref: str, capture: dict) -> str:
@@ -257,6 +336,14 @@ def main(argv: list[str] | None = None) -> int:
     data, errors = load(manifest)
     body = b""
     if not errors:
+        runs = [item for item in data["items"] if item.get("run")]
+        try:
+            name_refs(data)
+            if runs:
+                run_both_sides(runs)
+        except (OSError, RuntimeError) as exc:
+            errors.append(str(exc))
+    if not errors:
         captures = [c for item in data["items"] for c in item["sides"] if "path" in c]
         for path in [page, manifest, *(c["path"] for c in captures)]:
             if tracked_by_git(path):
@@ -272,6 +359,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(f"evidence.py: {e}" for e in errors), file=sys.stderr)
         return 1
     page.write_bytes(body)
+    for item in runs:
+        for side, capture in zip(SIDES, item["sides"], strict=True):
+            print(f"--- {side}:", *capture["text"].splitlines()[-6:], sep="\n")
     print(page)
     return 0
 
