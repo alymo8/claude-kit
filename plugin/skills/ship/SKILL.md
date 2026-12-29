@@ -103,11 +103,6 @@ Report or `Stopped:` line.
    From the main checkout, never the worktree,
    `gh pr merge --squash --delete-branch` and confirm `MERGED` with
    `gh pr view --json state`.
-
-   **Release** in such a repo: ask the user once, for every PR merged since
-   the last release. `python scripts/evidence.py --release` joins their
-   evidence folders into one page, which names the commit and each PR without
-   evidence. The yes covers that commit only.
 7. **Verify and clean up.** `git fetch origin`. In a detached temporary
    worktree of `origin/main` outside the repo, run the suite, then remove it.
    Remove the feature worktree, `git worktree prune`, delete `feat/<slug>`
@@ -118,7 +113,14 @@ Report or `Stopped:` line.
    merge, open a GitHub issue that names the check and when it is due.
 8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
-   answered yourself, the findings left, the suite result, and any issue
+   answered yourself, a visible change that waits for the release, the findings left, the suite result, and any issue
    opened, and name any gotcha you recorded. End a merged run with
    `Ready to archive.` Report to the coordinator when there is one (not the
    headless runner), its `Status:` lines first.
+
+**Release.** Only when the user or the repo's own steps start one, never as
+part of a merge, in a repo that wants the user's yes to it: `python
+scripts/evidence.py --release` (see `--help`) makes one page of every PR
+merged since the last release and refuses to leave one out. Ask the user once.
+The yes covers the commit the page names; a release that cannot be undone needs
+it in this session. On a no, fix forward and ask again.

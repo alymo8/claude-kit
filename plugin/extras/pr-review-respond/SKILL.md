@@ -24,7 +24,7 @@ show its stderr and stop. A `warning:` line on stderr means only the first
   branch's PR). Keep its output: it is the step-1 snapshot.
 - Stop and tell the user if:
   - `state` is not `OPEN`;
-  - `author` is not `viewer` (this skill is for the PR's author);
+  - `author` is not `viewer`;
   - `git branch --show-current` is not `head`;
   - `git status --porcelain` is non-empty.
 - If `git status -sb` shows the branch ahead of its upstream (local commits
@@ -113,7 +113,7 @@ as "resolved or answered meanwhile (no reply posted)", and the rest as "new
 and still unanswered: run the skill again". Then post:
 
 - **Threads:** one reply each. Write the reply to a temp file outside the
-  repo (the session scratchpad when there is one) and run
+  repo and run
   `gh api repos/{owner}/{repo}/pulls/<pr>/comments/<reply_to>/replies -F body=@<file>`
   (leave `{owner}` and `{repo}` as they are). A **fix** reply names its commit's
   short SHA.

@@ -341,26 +341,33 @@ def test_a_visible_change_waits_for_the_release_where_the_repo_says_so():
     )
     assert "unless merging alone puts it in front of them" in rule
     assert "If any of this is unclear, it waits" in rule
+    assert "evidence.py --release" not in rule
+    release = flat[flat.index("**Release.**") :]
+    assert flat.index("**Report.**") < flat.index("**Release.**")
     for part in (
-        "**Release**",
-        "ask the user once",
+        "Only when the user or the repo's own steps start one, never as part of",
+        "Ask the user once",
         "every PR merged since the last release",
         "python scripts/evidence.py --release",
-        "without evidence",
-        "names the commit",
+        "refuses to leave one out",
+        "covers the commit the page names",
+        "cannot be undone needs it in this session",
+        "On a no, fix forward",
     ):
-        assert part in rule, part
+        assert part in release, part
+    assert "a visible change that waits for the release" in flat
 
 
 def test_only_the_manager_writes_to_the_user():
     flat = skill_text("coordinate")
     manager = flat[flat.index("## Manager") : flat.index("## Limits")]
-    assert (
-        "only for a decision, a failure nobody below can fix or a finished" in manager
-    )
+    assert "Always answer the user. Unasked, write only for" in manager
+    assert "a permission prompt" in manager
+    assert "a failure nobody below can fix or a finished release" in manager
     assert "one daily summary" in manager
     assert "On any other wake, end the turn without a message" in manager
     assert "With no manager open, the coordinator takes that part" in flat
+    assert "with neither, the session itself does" in flat
     assert "it answers there" in flat
     coordinator = flat[flat.index("## Coordinator") : flat.index("## Manager")]
     assert "Report to the manager, never the user" in coordinator
@@ -379,15 +386,17 @@ def test_an_answer_is_shared_before_the_work_starts():
     assert "before starting the work" in flat
     assert "coordinator and the manager" in flat
     assert "close it everywhere it was asked" in flat
+    assert "closes only in the session that waits" in flat
     assert "Before repeating a question, check with the session that owns it" in flat
     assert "is not the user's approval" in flat
     rules = " ".join(RULES.read_text(encoding="utf-8").split())
-    assert "Pass the user's answers up before acting on them" in rules
+    assert "Pass the user's decisions up before acting on them" in rules
 
 
 def test_parallel_does_not_message_on_every_wake():
     flat = skill_text("parallel")
-    assert "When one waits or stopped, send the user one message" in flat
+    assert "When one waits or ended without merging, send the user one message" in flat
+    assert "A wave ends when each child has ended, merged or not" in flat
 
 
 def test_word_budget():

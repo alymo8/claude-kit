@@ -50,12 +50,12 @@ send the user (the `coordinate` skill); approvals stay the user's.
      your own permission mode or a lower one.
 4. **Coordinate.** Stay idle while children work; never poll on a timer. On
    every wake, read the children's reports or status files. When one waits or
-   stopped, send the user one message: a numbered **Needs you** block (what it
+   ended without merging, send the user one message: a numbered **Needs you** block (what it
    needs, options A/B, your recommendation, what is blocked; never approve a
    permission prompt for the user), then a table `| Child | Brief | Wave | State | PR | Evidence | Next |`.
    Pass the user's answers to the child, quoting them; for a headless child,
    add the quote to its stop marker and launch it again. A wave ends when each
-   child merged or stopped; then launch the next. When a stopped child
+   child has ended, merged or not; then launch the next. When a stopped child
    later merges, launch the briefs skipped because of it.
 5. **Done children.** Check the PR is merged (`gh pr view <PR> --json
    state`) and the clean-up happened (no worktree, no local or remote

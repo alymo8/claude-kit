@@ -18,9 +18,8 @@ stop. Run every command below in PowerShell.
      `docker-desktop` distro was not running), then go on to step 2: the user
      decides.
    - Run the script again with `--path` and keep the printed disk path.
-   - If the disk path has a character outside ASCII, stop now, before
-     anything is stopped, and tell the user to run diskpart by hand with the
-     four lines under step 6 (diskpart reads the script as ASCII).
+   - If the disk path has a character outside ASCII, stop now and tell
+     the user to run diskpart by hand with the four lines under step 6 (diskpart reads the script as ASCII).
 2. **Ask the user before anything else.** Compacting stops Docker Desktop and
    every container, and needs one UAC prompt. Wait for a clear yes. A no ends
    the command with nothing changed.
@@ -53,8 +52,7 @@ stop. Run every command below in PowerShell.
 8. Run `Remove-Item -Recurse -Force "$env:TEMP\dcompact"`, whether or not
    diskpart succeeded.
 9. Report the outcome from step 7 and the file size before and after, in GiB.
-   Tell the user to start Docker Desktop again, then run the status script
-   once more for the full line.
+   Tell the user to start Docker Desktop again, then run the status script again.
 
 ## Rule
 

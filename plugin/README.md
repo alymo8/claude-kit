@@ -32,12 +32,11 @@ python plugin/install.py --agent claude   # or codex, cursor, pi, vibe
 Rerun the installer after pulling: for agents other than Claude it copies the
 rules text. In Claude Code the marketplace works too
 (`/plugin marketplace add alymo8/claude-kit`, then
-`/plugin install agent-kit@agent-kit`); run the installer once afterwards so
-the rules are imported.
+`/plugin install agent-kit@agent-kit`); then run the installer once, for the rules.
 
 ## Extras
 
-Optional skills in [extras/](extras/):
+Optional skills in [extras/](extras/), off by default:
 `python plugin/install.py --agent <agent> --extra <name>` links one
 (`--extra list` names them all).
 

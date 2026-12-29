@@ -24,33 +24,39 @@ The user agreed to three changes on 2026-12-29.
 - A change that touches data, permissions or money still waits at its merge.
   So does any change when merging alone puts it in front of users, or when it
   is unclear whether the repo has such a release step.
-- The rule stays in the one place ADR 0079 gave it, `ship`'s Merge step, with
-  the release step under it.
+- The rule stays in the one place ADR 0079 gave it, `ship`'s Merge step. How to
+  ask for the release is a paragraph at the end of `ship`; it applies only when
+  the user or the repo's own steps start a release, never after a merge.
 - `evidence.py --release` joins the pages of the release's changes into one. It
-  refuses a folder without a page, so a change without evidence has to be named
-  on the page. The yes covers the commit the page names.
-- The list of changes comes from the PRs merged since the last release, not
-  from a ledger that a session could forget to update.
+  reads the merged PRs from git, not from a ledger that a session could forget
+  to update, and refuses to leave one out: each has its evidence folder, or is
+  listed on the page with the reason it has none.
+- The yes covers the commit the page names. A release that cannot be undone
+  needs that yes in the session that releases, not a relayed one.
 
 ### Only the manager writes to the user
 
-- It writes for a decision, a failure nobody below can fix or a finished
-  release, and in one daily summary. A coordinator reports to the manager and
-  takes its part when none is open. A session the user writes to answers there.
+- It always answers the user. Unasked, it writes for a decision, a permission
+  prompt, a failure nobody below can fix or a finished release, and in one
+  daily summary. A coordinator reports to the manager and takes its part when
+  none is open. A session the user writes to answers there.
 - **The trigger for the summary is the first wake of a new day,** if anything
   changed since the last one. Every report from a session is a wake, so no
-  schedule is needed. A day on which nothing wakes the manager gets no summary.
+  schedule is needed. A day on which nothing wakes the manager gets no summary, so
+  work that ends on a Friday evening can be summed up on Monday.
 - Rejected: a scheduled task. It runs whether or not anything happened, exists
   only in some agents, and needs the user's OK to create.
 - The summary is at most ten lines. A fuller morning page was offered to the
   user separately and is not part of this.
-- `parallel` messages the user when a child waits or stopped, not on every wake.
+- `parallel` messages the user when a child waits or ended without merging, not on
+  every wake.
 
 ### Answers are shared at once
 
 - The session the user answers quotes the answer to its coordinator, the
   manager and the session that asked, before it starts the work. They close the
-  question everywhere it was asked.
+  question everywhere it was asked. An irreversible step closes only in the
+  session that waits for it.
 - Before repeating a question, a session checks with the session that owns it.
 - The rules carry this in one sentence, because a session that the user answers
   may never have loaded `coordinate`.
@@ -63,13 +69,12 @@ The user agreed to three changes on 2026-12-29.
   the exception above. The evidence for a merge that does not wait is shown in
   the session that ships it and linked in the summary.
 - A relayed message is still not the user's approval for an irreversible step.
-  A release that cannot be undone is approved in the session that releases.
 - The evidence lives in the main checkout's `.agent-kit/evidence/`. A change
   shipped from another machine shows up as one without evidence.
 - A visible change can sit on `main` before the user has seen it. A repo opts in
   with its own line, so nothing changes for the others.
 - No word budget was raised: the words were paid for in `coordinate`,
-  `parallel`, `plugin/README.md` and the `audit-deep`, `docker-compact` and
-  `pr-review-respond` extras.
+  `parallel`, `plugin/README.md` and the `audit-deep`, `docker-compact`,
+  `eval-factory` and `pr-review-respond` extras.
 - Tests check the text and the script. Whether the user gets fewer messages can
   only be seen in use.

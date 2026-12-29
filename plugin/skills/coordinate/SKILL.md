@@ -12,7 +12,7 @@ The user talks to one session. Everything else reaches them through it:
 
 Report to the session directly above you; skip a level nobody fills. Only the
 manager writes to the user unasked. With no manager open, the coordinator takes
-that part. When the user writes to another session, it answers there. If your
+that part; with neither, the session itself does. When the user writes to another session, it answers there. If your
 agent cannot message other sessions, the user can start `parallel --headless`.
 
 ## Take a role
@@ -60,7 +60,8 @@ the report.
 
 **Share the user's answer at once.** The session they answer quotes it to its
 coordinator and the manager, and to the session that asked, before starting the
-work. They close it everywhere it was asked. Before repeating a question, check with the session that owns it
+work. They close it everywhere it was asked; an irreversible step
+closes only in the session that waits. Before repeating a question, check with the session that owns it
 whether it was answered.
 
 ## Coordinator
@@ -80,8 +81,9 @@ whether it was answered.
 
 ## Manager
 
-- Write to the user only for a decision, a failure nobody below can fix or a
-  finished release, and in one daily summary. On any other wake, end the turn
+- Always answer the user. Unasked, write only for a decision, a permission
+  prompt, a failure nobody below can fix or a finished release, and in one daily
+  summary. On any other wake, end the turn
   without a message.
 - Ask a decision once, in a **Needs you** block: question, options,
   recommendation, what is blocked, evidence.

@@ -18,4 +18,4 @@
   merge included (`spec` plans one, `parallel` lands several).
   `ship` shows evidence before each merge and says which merges wait.
 - Report and ask up the chain: the `Coordinator:` in your prompt, else the session that
-  started you, else an open `Coordinator: <repo>`, then the manager, then the user (`coordinate`). Pass the user's answers up before acting on them.
+  started you, else an open `Coordinator: <repo>`, then the manager, then the user (`coordinate`). Pass the user's decisions up before acting on them.

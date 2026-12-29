@@ -7,8 +7,7 @@ argument-hint: "[path-to-repo]"
 
 # Deep audit
 
-A phased audit for repos too big or unfamiliar for one pass. Each area gets a
-fresh context. The user reviews the repo map first, because every later phase
+A phased audit for repos too big or unfamiliar for one pass. The user reviews the repo map first, because every later phase
 inherits its errors.
 
 Names used below, each path absolute:
@@ -77,8 +76,7 @@ opening the cited file first.
 
 ## Phase H: duplicate intent (this session)
 
-Subagents cannot dispatch subagents, so this session runs it. Read DUPES and
-follow it with REPO as the repo. Write `REPO/docs/audit/07-duplicates.md`: a
+Read DUPES and follow it with REPO as the repo. Write `REPO/docs/audit/07-duplicates.md`: a
 `# Duplicate intent` heading, BAR, the date, then the counts line or the skip
 line, then the rest of the pass's output in DUPES's order. Run CHECKER on it,
 as for the other files.
