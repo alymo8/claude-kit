@@ -39,7 +39,8 @@ only for a third real direction.
    always needs its own yes: build it on `feat/<slug>`, then show it.
 6. **Clean up** after the merge, the green PR with `--pr-only`, or a "none".
    Delete only the branches and worktrees in your list, with nothing
-   uncommitted and the tip at the listed commit; else ask. First stop their servers, keep each commit
-   with `git update-ref refs/agent-kit/versions/<slug>-a <commit>`, then delete
-   them, and the list last. Report each commit: `git branch <name> <commit>`
-   restores it. After a "none", ask whether `feat/<slug>` goes too.
+   uncommitted and the tip at the listed commit; else ask. First stop their
+   servers, keep each commit with
+   `git update-ref refs/agent-kit/versions/<slug>-a <commit>`, then delete them,
+   and the list last. Report each commit: `git branch <name> <commit>` restores
+   it. After a "none", ask whether `feat/<slug>` goes too.

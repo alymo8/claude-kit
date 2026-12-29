@@ -56,5 +56,8 @@ branches, so the user's quoted answer covers them.
 - A run with versions costs two or three builds and one stop for the user.
 - Review happens after the pick, on one version. A finding that changes the
   screen costs a second look.
+- The cap on the plugin's total instruction text goes from 18,500 to 19,150
+  words, approved by the user on 2026-12-29. Most of the increase is
+  `versions.md`. The core cap stays at 5,000.
 - Tests check the page and the text. Whether two versions differ in a way that
   matters is only visible on the page.
