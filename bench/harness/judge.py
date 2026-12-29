@@ -94,7 +94,7 @@ def ask(prompt, log):
     scratch = WORK / "judge"
     scratch.mkdir(parents=True, exist_ok=True)
     r = claude(["-p", "--model", MODEL, "--plugin-dir", str(vdir), "--output-format", "json",
-                "--strict-mcp-config", "--permission-mode", "default", "--tools", ""],
+                "--permission-mode", "default", "--tools", ""],
                scratch, dict(os.environ), log, timeout=600, stdin_text=prompt)
     return parse((r["result"] or {}).get("result") or ""), usage_of(r["result"])["cost"]
 
