@@ -3,30 +3,34 @@
 
 Usage: python evidence.py <folder>/evidence.json
 
-The page is written next to the manifest as evidence.html: one file with no
-outside resources. The manifest, with paths relative to its folder:
+Run it from the branch's worktree. The page is written next to the manifest as
+evidence.html: one file with no outside resources. The manifest:
 
 {
   "title": "The finding, as one short sentence",
   "summary": "Two or three lines: what changed and how it now behaves",
-  "before_ref": "origin/main <sha>",
-  "after_ref": "<branch> <sha>",
   "items": [
-    {"caption": "What to look at", "before": "home-before.png",
+    {"caption": "What to look at", "run": "pytest tests/test_new.py",
+     "copy": ["tests/test_new.py"]},
+    {"caption": "Look at the Save button", "before": "home-before.png",
      "after": "home-after.png"},
-    {"caption": "New test", "before": "main.txt", "after": "branch.txt"},
     {"caption": "New screen", "after": "new.png",
      "before_missing": "Why there is no capture"}
   ],
   "not_checked": ["What nobody checked"]
 }
 
-A capture is a PNG or JPEG screenshot, or a UTF-8 text file holding a
-command's real output (redirect its error stream too). The two screenshots of
-one item must have the same size.
+"run" makes both captures itself: it runs the command in a temporary worktree
+of origin/main, after copying the branch's "copy" files (the new tests) there,
+and then on the branch. It prints the end of both outputs: check that "before"
+fails for the right reason, not for packages the bare worktree lacks.
 
-To compare two or three versions of one UI change (versions.md), leave out
-"after_ref", add these two keys, and give each item one capture per letter:
+"before" and "after" are your own captures, relative to the manifest: a PNG or
+JPEG screenshot, or a UTF-8 text file holding a command's real output (redirect
+its error stream too). The two screenshots of one item must have the same size.
+
+To compare two or three versions of one UI change (versions.md), add
+these two keys and give each item one capture of the same size per letter:
 
   "versions": [
     {"name": "A", "title": "What it is", "tradeoff": "One line: gain and cost",
@@ -37,7 +41,11 @@ To compare two or three versions of one UI change (versions.md), leave out
   "items": [{"caption": "What to look at", "before": "today.png",
              "A": "a.png", "B_missing": "Why there is no capture"}]
 
-Exit 1 names every problem and writes no page.
+Each version needs a capture somewhere; "run" and "after" do not go with them.
+"pr_only": true drops the line saying that a letter approves the merge.
+
+"before_ref" (default origin/main) and "after_ref" (default HEAD) name the two
+sides on the page. Exit 1 names every problem and writes no page.
 """
 
 from __future__ import annotations
@@ -49,15 +57,21 @@ import html
 import itertools
 import json
 import re
+import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 IMAGES = {".png", ".jpg", ".jpeg"}
 PNG, JPEG = b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 LETTERS = ("A", "B", "C")
+SIDES = ("before", "after")
+BASE = "origin/main"
+RUN_LIMIT = 900  # seconds
+KEEP = 20_000  # characters of one command's output
 STYLE = """
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);
 --ink:light-dark(#16181b,#eceef0);--soft:light-dark(#5a6068,#a5acb5);
@@ -162,8 +176,7 @@ def read_side(item: dict, side: str, folder: Path, where: str, errors: list) -> 
 
 
 def one_line(value: object) -> bool:
-    text = str(value or "").strip()
-    return bool(text) and "\n" not in text
+    return isinstance(value, str) and len(value.strip().splitlines()) == 1
 
 
 def check_versions(data: dict, errors: list) -> list[str]:
@@ -204,10 +217,13 @@ def same_versions(items: list, letters: list) -> list[str]:
         letter: [item["sides"][n].get("data") for item in items]
         for n, letter in enumerate(letters, 1)
     }
+    empty = [letter for letter in letters if not any(shown[letter])]
+    if empty:
+        return [f"version {letter} has no capture on any screen" for letter in empty]
     return [
         f"{a} and {b} look the same on every screen; versions must differ"
         for a, b in itertools.combinations(letters, 2)
-        if shown[a] == shown[b] and any(shown[a])
+        if shown[a] == shown[b]
     ]
 
 
@@ -219,10 +235,9 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
         return {}, [f"cannot read {manifest}: {exc}"]
     if not isinstance(data, dict):
         return {}, [f"{manifest} is not a JSON object"]
-    refs = ("before_ref",) if "versions" in data else ("before_ref", "after_ref")
     errors = [
         f"{key!r} is empty"
-        for key in ("title", "summary", *refs)
+        for key in ("title", "summary")
         if not str(data.get(key) or "").strip()
     ]
     for key in ("items", "not_checked"):
@@ -231,7 +246,10 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
             data[key] = []
     if any(not str(x or "").strip() for x in data["not_checked"]):
         errors.append("'not_checked' has a blank entry")
-    letters = check_versions(data, errors) if "versions" in data else []
+    versions = "versions" in data
+    letters = check_versions(data, errors) if versions else []
+    if "recommend" in data and not versions:
+        errors.append("'recommend' needs 'versions'")
     sides = ["before", *(letters or ["after"])]
     for n, item in enumerate(data["items"], 1):
         where = f"item {n}"
@@ -240,6 +258,11 @@ def load(manifest: Path) -> tuple[dict, list[str]]:
             continue
         if not str(item.get("caption") or "").strip():
             errors.append(f"{where}: no 'caption' saying what to look at")
+        if item.get("run") and not versions:
+            continue
+        extra = [k for k in ("run", "after", *LETTERS) if k in item and k not in sides]
+        if versions and extra:
+            errors.append(f"{where}: {extra[0]!r} does not go with these versions")
         captures = [
             read_side(item, side, manifest.parent, where, errors) for side in sides
         ]
@@ -276,6 +299,74 @@ def tracked_by_git(path: Path) -> bool:
     return ignored.returncode != 0
 
 
+def git(*args: str) -> str:
+    """Output of a git command in the current folder; raises when it fails."""
+    res = subprocess.run(["git", *args], capture_output=True)
+    if res.returncode:
+        raise RuntimeError(res.stderr.decode("utf-8", "replace").strip())
+    return res.stdout.decode("utf-8", "replace").strip()
+
+
+def name_refs(data: dict) -> None:
+    """Fill in the two sides' names from git."""
+    for key, ref in (("before_ref", BASE), ("after_ref", "HEAD")):
+        if key == "after_ref" and "versions" in data:
+            continue
+        if not str(data.get(key) or "").strip():
+            sha = git("rev-parse", "--short", ref)
+            name = ref
+            if ref == "HEAD":
+                name = git("rev-parse", "--abbrev-ref", ref)
+            data[key] = f"{name} {sha}"
+
+
+def run(command: str, cwd: Path) -> dict:
+    """A command's real output and exit code, as a capture."""
+    try:
+        res = subprocess.run(
+            command,
+            shell=True,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=RUN_LIMIT,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{command!r} ran over {RUN_LIMIT} seconds") from None
+    text = ANSI.sub("", res.stdout.decode("utf-8", "replace"))
+    text = text.replace("\r\n", "\n").replace("\r", "\n").rstrip()
+    if len(text) > KEEP:
+        text = f"[only the last {KEEP} characters]\n{text[-KEEP:]}"
+    text = f"$ {command}\n{text}\nexit code {res.returncode}"
+    return {"data": text.encode("utf-8"), "text": text}
+
+
+def run_both_sides(items: list[dict]) -> None:
+    """Capture every "run" item on origin/main and on the branch."""
+    top = Path(git("rev-parse", "--show-toplevel"))
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise RuntimeError("the branch has uncommitted changes; commit them first")
+    temp = Path(tempfile.mkdtemp(prefix="evidence-"))
+    base = temp / "base"
+    try:
+        git("worktree", "add", "--detach", str(base), BASE)
+        for item in items:
+            for name in item.get("copy") or []:
+                if not (top / name).is_file():
+                    raise RuntimeError(f"cannot copy {name}: no such file")
+                (base / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(top / name, base / name)
+            command = str(item["run"])
+            item["sides"] = (run(command, base), run(command, top))
+    finally:
+        subprocess.run(
+            ["git", "worktree", "remove", "--force", str(base)], capture_output=True
+        )
+        shutil.rmtree(temp, ignore_errors=True)
+        subprocess.run(["git", "worktree", "prune"], capture_output=True)
+
+
 def figure(side: str, label: str, ref: str, capture: dict) -> str:
     if "mime" in capture:
         body = base64.b64encode(capture["data"]).decode("ascii")
@@ -303,13 +394,16 @@ def choices(data: dict) -> str:
         if name == pick["version"]:
             why = f"<br><i>Recommended: {html.escape(str(pick['why']))}</i>"
         rows.append(f"<li><strong>{name}: {title}</strong><br>{tradeoff}{why}</li>")
+    merges = " A letter also approves merging that version as shown."
+    if data.get("pr_only"):
+        merges = ""
     *first, last = (version["name"] for version in data["versions"])
     return (
         '<section class="versions"><h2>The versions</h2>'
         f"<ul>{''.join(rows)}</ul>"
         f"<p>Reply in the chat with {', '.join(first)} or {last}, describe a mix, or "
-        "say none. A letter also approves merging that version as shown. The "
-        "versions you do not pick will be deleted.</p></section>"
+        f"say none.{merges} The versions you do not pick will be deleted; "
+        "answering none deletes them all.</p></section>"
     )
 
 
@@ -367,7 +461,7 @@ def render(data: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -376,6 +470,14 @@ def main(argv: list[str] | None = None) -> int:
     page = manifest.with_name("evidence.html")
     data, errors = load(manifest)
     body = b""
+    if not errors:
+        runs = [item for item in data["items"] if item.get("run")]
+        try:
+            name_refs(data)
+            if runs:
+                run_both_sides(runs)
+        except (OSError, RuntimeError) as exc:
+            errors.append(str(exc))
     if not errors:
         captures = [c for item in data["items"] for c in item["sides"] if "path" in c]
         for path in [page, manifest, *(c["path"] for c in captures)]:
@@ -392,6 +494,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(f"evidence.py: {e}" for e in errors), file=sys.stderr)
         return 1
     page.write_bytes(body)
+    for item in runs:
+        for side, capture in zip(SIDES, item["sides"], strict=True):
+            print(f"--- {side}:", *capture["text"].splitlines()[-6:], sep="\n")
     print(page)
     return 0
 

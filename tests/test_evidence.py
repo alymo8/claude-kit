@@ -214,5 +214,87 @@ def test_a_failed_build_keeps_the_earlier_page(tmp_path):
 def test_help_shows_the_manifest():
     res = run_script(SCRIPT, "--help")
     assert res.returncode == 0
-    for key in ("before_missing", "not_checked", "caption", "before_ref"):
+    for key in (
+        "before_missing",
+        "not_checked",
+        "caption",
+        "before_ref",
+        "run",
+        "copy",
+    ):
         assert key in res.stdout, key
+
+
+def git(repo, *args):
+    who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    return subprocess.run(
+        ["git", *who, *args], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+@pytest.fixture
+def branch(tmp_path):
+    """A repo whose branch fixes answer.txt and adds check.py, its new test."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "answer.txt").write_text("41", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "base")
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repo, "switch", "-qc", "feat/answer")
+    (repo / "answer.txt").write_text("42", encoding="utf-8")
+    (repo / "check.py").write_text(
+        "import sys\nn = open('answer.txt').read()\n"
+        "print('got', n)\nsys.exit(n != '42')\n",
+        encoding="utf-8",
+    )
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "fix")
+    return repo
+
+
+def run_page(repo, folder, **item):
+    folder.mkdir(exist_ok=True)
+    data = {
+        "title": "The answer is right",
+        "summary": "It was 41.",
+        "items": [
+            {"caption": "New check", "run": "python check.py", "copy": ["check.py"]}
+            | item
+        ],
+        "not_checked": ["Other answers"],
+    }
+    manifest = folder / "evidence.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    return run_script(SCRIPT, str(manifest), cwd=repo)
+
+
+def test_script_runs_the_new_test_on_both_sides(tmp_path, branch):
+    out = tmp_path / "out"
+    res = run_page(branch, out)
+    assert res.returncode == 0, res.stderr
+    page = (out / "evidence.html").read_text(encoding="utf-8")
+    for text in ("python check.py", "got 41", "got 42", "exit code 1", "exit code 0"):
+        assert text in page, text
+    assert page.index("got 41") < page.index("got 42")
+    assert f"origin/main {git(branch, 'rev-parse', '--short', 'origin/main')}" in page
+    assert f"feat/answer {git(branch, 'rev-parse', '--short', 'HEAD')}" in page
+    # The agent sees both results without opening the page.
+    assert "got 41" in res.stdout and "exit code 1" in res.stdout
+    assert "got 42" in res.stdout and "exit code 0" in res.stdout
+    assert len(git(branch, "worktree", "list").splitlines()) == 1
+    assert git(branch, "status", "--porcelain") == ""
+
+
+def test_run_refuses_uncommitted_changes(tmp_path, branch):
+    (branch / "answer.txt").write_text("43", encoding="utf-8")
+    res = run_page(branch, tmp_path / "out")
+    assert res.returncode == 1 and "uncommitted" in res.stderr
+
+
+def test_run_names_a_missing_copy_and_leaves_no_worktree(tmp_path, branch):
+    res = run_page(branch, tmp_path / "out", copy=["nope.py"])
+    assert res.returncode == 1 and "nope.py" in res.stderr
+    assert "Traceback" not in res.stderr
+    assert len(git(branch, "worktree", "list").splitlines()) == 1

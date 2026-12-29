@@ -36,13 +36,18 @@ brief is in
   pick, so the user can still change their mind while `ship` runs. Only
   branches and worktrees this run listed go, and only at the commit it
   recorded.
+- **The run's list lives in `.agent-kit/versions/<slug>.md`,** not in the stop
+  marker, which `ship` rewrites and deletes. A resumed run uses it to know its
+  own branches, and `ship`'s clean-up to notice versions left behind.
 
 ### Why a relayed pick may delete branches
 
 ADR 0076 does not accept a relayed message for an irreversible step. This one
-can be undone: the report names each deleted commit, and git keeps it for about
-two weeks. The question names the branches, so the user's quoted answer covers
-them.
+can be undone: before a branch goes, its commit is kept under a local
+`refs/agent-kit/versions/` ref, which git never prunes, and the report names it.
+Relying on git's own grace period was rejected: it counts from the age of the
+commit, so a late pick could lose the work at once. The question names the
+branches, so the user's quoted answer covers them.
 
 ## Consequences
 

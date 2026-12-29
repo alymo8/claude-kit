@@ -64,6 +64,7 @@ def test_today_and_every_version_share_one_page(tmp_path, names):
             assert text in page, text
     assert re.search(r"Recommended.*Fewest clicks", page, re.S)
     assert page.count("Recommended") == 1
+    assert "Recommended" in re.search(r"<li><strong>B:.*?</li>", page, re.S)[0]
     assert re.search(r"Not checked.*Safari", page, re.S)
     assert not re.search(r"""(?:src|href)=["'](?!data:)""", page)
 
@@ -83,16 +84,62 @@ def test_the_page_says_how_to_answer_and_what_is_deleted(tmp_path):
     _, page = build(tmp_path, "ABC")
     assert "A, B or C" in page
     assert "a mix" in page and "none" in page
-    assert "deleted" in page
+    assert "deleted" in page and "none deletes them all" in page
+    assert "approves merging that version as shown" in page
     _, page = build(tmp_path, "AB")
     assert "A or B" in page
 
 
 def test_text_from_the_manifest_is_escaped(tmp_path):
-    versions = [version("A", tradeoff="<b>x</b>"), version("B", title="<i>y</i>")]
-    res, page = build(tmp_path, versions=versions)
+    versions = [
+        version("A", tradeoff="<b>x</b>", ref="<u>r</u>"),
+        version("B", title="<i>y</i>"),
+    ]
+    recommend = {"version": "B", "why": "<s>w</s>"}
+    res, page = build(tmp_path, versions=versions, recommend=recommend)
     assert res.returncode == 0, res.stderr
-    assert "<b>x</b>" not in page and "<i>y</i>" not in page
+    for text in ("<b>x</b>", "<i>y</i>", "<u>r</u>", "<s>w</s>"):
+        assert text not in page, text
+
+
+def test_a_pr_only_page_asks_for_no_merge(tmp_path):
+    res, page = build(tmp_path, pr_only=True)
+    assert res.returncode == 0, res.stderr
+    assert "approves merging" not in page and "deleted" in page
+
+
+def test_a_version_that_looks_like_today_is_named(tmp_path):
+    item = {"caption": "c", "before": "today.png", "A": "today.png", "B": "B.png"}
+    _, page = build(tmp_path, items=[item])
+    assert "Identical to today: A." in page
+
+
+def test_a_version_with_no_capture_at_all_is_refused(tmp_path):
+    item = {"caption": "c", "before": "today.png", "A": "A.png", "B_missing": "x"}
+    res, page = build(tmp_path, items=[item])
+    assert res.returncode == 1 and page is None
+    assert "version B has no capture" in res.stderr
+
+
+@pytest.mark.parametrize("key", ["C", "after", "run"])
+def test_a_capture_that_no_column_shows_is_refused(tmp_path, key):
+    item = {"caption": "c", "before": "today.png", "A": "A.png", "B": "B.png"}
+    res, page = build(tmp_path, items=[{**item, key: "A.png"}])
+    assert res.returncode == 1 and page is None
+    assert repr(key) in res.stderr
+
+
+def test_a_recommendation_needs_versions(tmp_path):
+    res, page = build(tmp_path, drop=["versions"])
+    assert res.returncode == 1 and page is None
+    assert "'recommend' needs 'versions'" in res.stderr
+
+
+def test_a_name_that_is_not_unicode_gives_no_traceback(tmp_path):
+    item = {"caption": "c", "before": "\ud83d.png", "A": "A.png", "B": "B.png"}
+    res, page = build(tmp_path, items=[item])
+    assert res.returncode == 1 and page is None
+    assert "Traceback" not in res.stderr
 
 
 @pytest.mark.parametrize("name", ["today.png", "A.png", "B.png"])
@@ -127,7 +174,8 @@ def test_a_version_without_a_capture_needs_its_reason(tmp_path):
     assert res.returncode == 1 and page is None
     assert "B_missing" in res.stderr
     item["B_missing"] = "This version has no such screen"
-    res, page = build(tmp_path, items=[item])
+    other = {"caption": "d", "before": "today.png", "A": "A.png", "B": "B.png"}
+    res, page = build(tmp_path, items=[item, other])
     assert res.returncode == 0, res.stderr
     assert "This version has no such screen" in page
 
@@ -148,7 +196,8 @@ def test_a_version_without_a_capture_needs_its_reason(tmp_path):
         ({"recommend": {"version": "A", "why": ""}}, "recommend"),
         ({"recommend": "A"}, "recommend"),
         ({"after_ref": "feat/x 2222222"}, "after_ref"),
-        ({"before_ref": ""}, "before_ref"),
+        ({"versions": [version("A"), version("B", tradeoff=["x"])]}, "one line"),
+        ({"versions": [version("A"), version("B", ref="a\u2028b")]}, "one line"),
         ({"not_checked": []}, "not_checked"),
     ],
 )
@@ -173,7 +222,6 @@ def test_help_shows_the_versions_manifest():
 
 def test_ship_reads_the_procedure_only_when_versions_are_wanted():
     ship = flat(SHIP / "SKILL.md")
-    assert "asks for options or versions of a UI change" in ship
     assert "`versions.md`" in ship
     head = (SHIP / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[1]
     assert "versions of a UI change" in head
@@ -182,6 +230,12 @@ def test_ship_reads_the_procedure_only_when_versions_are_wanted():
 def test_versions_are_offered_rarely_and_in_one_place():
     spec = flat(PLUGIN / "skills" / "spec" / "SKILL.md")
     assert "versions" in spec and "has to see to decide" in spec
+    holders = [
+        p.parent.name
+        for p in PLUGIN.rglob("SKILL.md")
+        if re.search(r"two or three (working )?versions", flat(p))
+    ]
+    assert sorted(holders) == ["ship", "spec"]
     text = flat(SHIP / "versions.md")
     assert "Never for a small or already decided change" in text
     assert "costs about one more build" in text
@@ -213,6 +267,8 @@ def test_the_question_names_the_merge_and_the_deletion():
     assert "a mix" in question and "none" in question
     assert "needs-user" in question
     assert "Without an answer, keep everything" in question
+    assert "None deletes them all" in question
+    assert "With `--pr-only`, leave out the merge sentence" in question
 
 
 def test_the_pick_covers_only_what_the_user_saw():
@@ -223,13 +279,39 @@ def test_the_pick_covers_only_what_the_user_saw():
     assert "a pick under `versions.md`" in flat(SHIP / "SKILL.md")
 
 
+def test_a_resumed_run_knows_its_own_versions():
+    text = flat(SHIP / "versions.md")
+    assert "List each branch, before you create it" in text
+    assert "not in your list" in text
+    assert "each version's commit in your list" in text
+    assert "the picked branch in your list" in text
+    ship = flat(SHIP / "SKILL.md")
+    verify = ship[ship.index("**Verify and clean up.**") :]
+    assert "`.agent-kit/versions/<slug>.md` exists" in verify
+
+
+def test_the_page_behind_the_pick_is_kept():
+    text = flat(SHIP / "versions.md")
+    assert ".agent-kit/evidence/<slug>-versions/" in text
+
+
+def test_ship_may_stop_for_the_pick():
+    ship = flat(SHIP / "SKILL.md")
+    stop = ship[ship.index("**Stop** only") : ship.index("Then write `.agent-kit")]
+    assert "a pick" in stop
+    assert "the user or the brief asks for options or versions" in ship
+
+
 def test_only_this_runs_versions_are_deleted_and_after_the_merge():
     text = flat(SHIP / "versions.md")
     clean = text[text.index("**Clean up") :]
     assert "after the merge" in clean
     assert "only the branches and worktrees in your list" in clean
     assert "nothing uncommitted" in clean
+    keep = clean.index("git update-ref refs/agent-kit/versions/")
+    assert keep < clean.index("then delete")
     assert "git branch <name> <commit>" in clean
+    assert "stop their servers" in clean
     assert ".agent-kit/versions/<slug>.md" in text
 
 

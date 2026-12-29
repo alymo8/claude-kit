@@ -17,7 +17,9 @@ as a before and after of a UI change on a page they can look at.
   the same command or API call twice, or the new tests failing on
   `origin/main` and passing on the branch.
 - **One page, built by a script.** `skills/ship/scripts/evidence.py` puts the
-  captures side by side in one self-contained HTML file. It refuses screens of
+  captures side by side in one self-contained HTML file. For a
+  command it makes both captures itself, in a temporary worktree of
+  `origin/main` and on the branch: one call, and nobody retypes the output. It refuses screens of
   different sizes, an empty or unreadable capture, a missing one without its
   reason, and a page that does not say what was not checked. The rules it enforces need no words in the
   skill, which kept the word budget unchanged.
@@ -60,6 +62,10 @@ the user's quote to the marker, and the next run reads it and merges.
   waits may be the user's relayed quote.
 - A `parallel` batch pauses at a waiting merge: briefs that depend on it start
   after the user's yes.
-- Every `ship` run costs one more capture on `origin/main`.
+- Every `ship` run costs one more capture on `origin/main`. The first version,
+  with captures made by hand, took 1.37 times as long in the quick harness check
+  (limit 1.20), so the script took over running both sides.
+- The bench's sandbox note now forbids publishing: its headless runs had put
+  sample pages in the user's account.
 - Tests check the script and the text; whether an agent takes honest captures
   is only visible on the page.

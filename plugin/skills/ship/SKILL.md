@@ -25,7 +25,7 @@ trailing `-design`; for plain text, the task's first five words other than
 **Stop** only when the tests stay red after 3 fix attempts, a review finding
 needs a product decision the brief does not settle, the merge is refused
 (never bypass a branch protection or a required review) or waits for the
-user's yes (step 6), or merging would do something irreversible that the task
+user's yes (step 6), a pick is needed (`versions.md`), or merging would do something irreversible that the task
 does not name, such as deleting live data.
 Then write `.agent-kit/ship-stop/<slug>.md` in the main checkout (the reason,
 what you tried, the branch, the PR; add `.agent-kit/` to `.git/info/exclude`
@@ -54,8 +54,8 @@ Report or `Stopped:` line.
    red tests are the work to finish.
 2. **Build.** For each piece of the change: write the failing test that
    defines done, make it pass, run the full suite, commit. Never weaken or
-   delete a test to make it pass. When the user asks for options or versions
-   of a UI change, follow `versions.md` in this skill's folder first.
+   delete a test to make it pass. When the user or the brief asks for
+   options or versions of a UI change, follow `versions.md` in this skill's folder first.
 3. **Review.** Get one fresh review of `git diff origin/main...HEAD` against
    the brief or task: a subagent with no memory of this session if your
    agent has them, else a separate pass that rereads both from disk. Ask for
@@ -73,18 +73,18 @@ Report or `Stopped:` line.
    full suite passing locally counts instead; say so in the PR.
 5. **Evidence.** `git fetch origin`; if `origin/main` is not an ancestor of
    `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
-   wait for green CI again. Then capture the same thing twice, in a detached
-   temporary worktree from `origin/main` and on the branch:
+   wait for green CI again. Then capture the same thing twice, from
+   `origin/main` and from the branch:
    - UI change: the same screens (the changed ones, four at most), at the
-     same window size with the same seed data.
-   - Any other: the output of the same command or API call, or the new tests
-     failing on `origin/main` and passing on the branch.
+     same window size with the same seed data. Use a detached temporary
+     worktree, then remove it and stop what you started.
+   - Any other: a command or API call, or the new tests failing on
+     `origin/main` and passing on the branch. The script runs both sides.
 
-   Remove that worktree and stop what you started. Use seed or test data,
-   never real customer or patient data or secrets. Never mock or retype a
-   capture; if one is impossible, say why. Save them in the main checkout's
-   `.agent-kit/evidence/<slug>/` and build the page with this skill's
-   `python scripts/evidence.py` (`--help` shows the format). Publish it as a
+   Use seed or test data, never real customer or patient data or secrets.
+   Never mock or retype a capture; if one is impossible, say why. Save them in
+   the main checkout's `.agent-kit/evidence/<slug>/` and build the page with
+   this skill's `python scripts/evidence.py` (see `--help`). Publish it as a
    private artifact if your agent can. Never commit the page or captures, or
    put them or the link in a PR. In the chat, say in two or three lines what
    changed and what was not checked, then `Evidence: <link or file path>`;
@@ -107,7 +107,8 @@ Report or `Stopped:` line.
    locally and on `origin`, delete the stop marker if present, and
    fast-forward local `main` if it is checked out and clean. Clean up anything
    else the task created (containers, images, volumes: only those it
-   labelled), but keep the evidence. For each check the brief marks as after
+   labelled), but keep the evidence. If `.agent-kit/versions/<slug>.md` exists,
+   finish with the last step of `versions.md`. For each check the brief marks as after
    merge, open a GitHub issue that names the check and when it is due.
 8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
