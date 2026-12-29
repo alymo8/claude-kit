@@ -5,7 +5,9 @@ Every transcript here is made up.
 
 import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from helpers import PLUGIN, load_module, run_script
@@ -296,3 +298,118 @@ def test_a_transcript_untouched_since_the_window_is_not_read(mod, tmp_path):
     old = (START - timedelta(days=1)).timestamp()
     os.utime(path, (old, old))
     assert said(mod, tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "DB_PASSWORD=hunter2 ok",
+        "OPENAI_API_KEY=hunter2 ok",
+        "client_secret=hunter2 ok",
+        "AWS_SECRET_ACCESS_KEY=abc/hunter2 ok",
+        '{"password": "hunter2"} ok',
+        "Authorization: Bearer hunter2hunter2 ok",
+        "npm_" + "hunter2" * 4 + " ok",
+        "hf_" + "hunter2" * 4 + " ok",
+        "passphrase: hunter2 ok",
+        'password: "my long hunter2 pass" ok',
+        "postgres://u:p@hunter2@host/db ok",
+        "the token is hunter2 ok",
+    ],
+)
+def test_common_secret_shapes_are_masked(mod, text):
+    out = mod.clean(text)
+    assert "hunter2" not in out and "[secret]" in out and out.endswith("ok")
+
+
+@pytest.mark.parametrize("field", ["textNotTyped", "mayNotBeTyped"])
+def test_other_marks_of_untyped_text_are_buttons_too(mod, tmp_path, field):
+    Log().user("Merge both and deploy", **{field: True}).save(tmp_path)
+    week = mod.collect(tmp_path, START, NOW)
+    assert week.entries == [] and week.buttons == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        ("<create-pr-command>\nCreate a pull request\n</create-pr-command>", ""),
+        (
+            "<artifact-content-authored-by-others>x</artifact-content-authored-by-others>"
+            " tidy it",
+            "tidy it",
+        ),
+        (
+            "fix `<system-reminder>` handling please",
+            "fix `<system-reminder>` handling please",
+        ),
+        ("why does <ide_x> show? use tabs", "why does <ide_x> show? use tabs"),
+        ("```x``` breaks the build", "```x``` breaks the build"),
+        ("see\n~~~\nlog\n~~~\nfix it", "see [pasted] fix it"),
+    ],
+)
+def test_app_text_goes_and_tags_the_user_names_stay(mod, text, left):
+    assert mod.clean(text) == left
+
+
+def test_answers_and_refusal_feedback_are_cleaned_too(mod, tmp_path):
+    paste = '<pasted_content id="1">\nPASTE BODY\n</pasted_content id="1">'
+    answers = {"Which log?": paste, "Which ones?": ["A", "B"]}
+    log = Log().tool("AskUserQuestion", "answered", {"answers": answers})
+    refusal = "The user doesn't want to do this; the user said:\n"
+    log.tool("Bash", refusal + "<system-reminder>SECRET</system-reminder>wait")
+    log.save(tmp_path)
+    assert said(mod, tmp_path, "answered") == [
+        "Which log? -> [pasted]",
+        "Which ones? -> A, B",
+    ]
+    assert said(mod, tmp_path, "stopped") == ["refused Bash: wait"]
+
+
+def test_half_an_emoji_does_not_lose_the_digest(tmp_path):
+    log = Log()
+    log.clock = datetime.now(UTC) - timedelta(hours=1)
+    log.user("broken \ud83d emoji").save(tmp_path)
+    done = run_script(SCRIPT, "--root", str(tmp_path))
+    assert done.returncode == 0, done.stderr
+    assert "broken ? emoji" in done.stdout
+
+
+def test_short_repeats_group_and_opposites_do_not(mod, tmp_path):
+    log = Log().user("use tabs").user("always use tabs in here")
+    log.user("never use tabs in here").user("don’t push to main").save(tmp_path)
+    Log().user("Use tabs!").user("push to main now").save(tmp_path, "s2")
+    groups = mod.repeats(mod.collect(tmp_path, START, NOW).entries)
+    assert [[e.text for e in g] for g in groups] == [["use tabs", "Use tabs!"]]
+
+
+def test_a_cut_digest_keeps_the_newest_session(mod, tmp_path):
+    old, new = Log(), Log()
+    old.clock -= timedelta(days=3)
+    for number in range(40):
+        old.user(f"older request {number} " + "x" * 60)
+    old.save(tmp_path, "old")
+    new.user("newest request").save(tmp_path, "new")
+    out = mod.render(mod.collect(tmp_path, START, NOW), max_chars=1500)
+    assert "newest request" in out and "lines left out" in out
+
+
+def test_repo_name_climbs_to_the_repository(mod, tmp_path):
+    (tmp_path / "shop" / ".git").mkdir(parents=True)
+    (tmp_path / "shop" / "src").mkdir()
+    assert mod.repo_name(str(tmp_path / "shop" / "src")) == "shop"
+    assert mod.repo_name(str(Path.home())) == "home folder"
+
+
+def test_a_title_the_user_gave_wins(mod, tmp_path):
+    log = Log().add(type="custom-title", customTitle="Mine")
+    log.add(type="ai-title", aiTitle="Guess").save(tmp_path)
+    assert mod.collect(tmp_path, START, NOW).titles == {"s1": "Mine"}
+
+
+def test_hostile_input_stays_fast(mod):
+    started = time.monotonic()
+    mod.clean("<command-name>" * 4000)
+    mod.clean("x " + "<command-name>" * 4000)
+    mod.clean("eyJaaaaaaaaaaa-" * 4000)
+    mod.clean("token" * 10000)
+    assert time.monotonic() - started < 5

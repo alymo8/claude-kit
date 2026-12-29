@@ -1,14 +1,16 @@
 ---
 name: learn-corrections
-description: Use when the user asks what they keep repeating or correcting, or when the scheduled weekly learn-corrections task runs. Reads the user's own words from recent Claude Code sessions and proposes at most three rule changes; applies none.
+description: Use when the user asks what they keep repeating or correcting, or when its weekly task runs. Reads the user's own words from recent Claude Code sessions and proposes at most three rule changes.
 ---
 
 # learn-corrections
 
-1. Read the last four reports in `~/.agent-kit/corrections/`. Run
-   `python scripts/corrections.py` into a temporary file (`--help` explains
-   it) and read all of it. Never open the transcripts; `--session <id>` shows
-   one session in more detail.
+Weekly: schedule a task that says `Use the learn-corrections skill`.
+
+1. Read the last four reports in `~/.agent-kit/corrections/`. Run this skill's
+   `python scripts/corrections.py` (`--help`) into a temporary file and read
+   all of it. Never open the transcripts; `--session <id>` shows one in more
+   detail.
 2. Look for what cost the user time in more than one session: an instruction
    or correction repeated in other words, a question asked again, an approval
    that is always yes, a step done by hand.

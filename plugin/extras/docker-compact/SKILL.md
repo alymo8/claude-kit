@@ -51,8 +51,7 @@ PowerShell.
 8. Run `Remove-Item -Recurse -Force "$env:TEMP\dcompact"`, whether or not
    diskpart succeeded.
 9. Report the outcome from step 7 and the file size before and after, in GiB.
-   Tell the user to start Docker Desktop again, then run the status script
-   once more for the full line.
+   Tell the user to start Docker Desktop, then run the script once more.
 
 ## Rule
 

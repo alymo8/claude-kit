@@ -24,6 +24,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 
 CLIP = 300
@@ -33,31 +34,39 @@ MAX_CHARS = 80_000
 SIMILAR = 0.6
 # Cheap test before parsing: transcripts reach many MB, mostly tool output.
 WANTED = ('"user"', '"assistant"', '"queued_command"', '"custom-title"', '"ai-title"')
+# Only whole blocks: a user can name one of these tags in a sentence.
+# Only whole blocks: a user can name one of these tags in a sentence.
 INJECTED = re.compile(
-    r"<(system-reminder|artifact-view-context|ide_\w+|local-command-\w+)\b[^>]*>"
-    r".*?(?:</\1[^>]*>|\Z)",
+    r"<(system-reminder|artifact-view-context|artifact-content-authored-by-others"
+    r"|create-pr-command|ide_\w+|local-command-\w+)\b[^>]*>.*?</\1[^>]*>",
     re.S,
 )
 PASTED = re.compile(
     r"<pasted_content\b[^>]*>.*?(?:</pasted_content[^>]*>|\Z)"
-    r"|^[ \t]*```.*?(?:^[ \t]*```[ \t]*$|\Z)"
+    r"|^[ \t]*```[^`\n]*\n.*?(?:^[ \t]*```[ \t]*$|\Z)"
+    r"|^[ \t]*~~~[^\n]*\n.*?(?:^[ \t]*~~~[ \t]*$|\Z)"
     r"|^>[^\n]*$",
     re.S | re.M,
 )
-COMMAND = re.compile(r"<command-name>\s*(.*?)\s*</command-name>", re.S)
+COMMAND = re.compile(r"<command-name>([^<]*)</command-name>")
 ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
 SECRET = re.compile(
-    r"\b(?:sk|pk|rk|gh[a-z]|github_pat|xox[a-z]|glpat|AKIA|AIza)[-_A-Za-z0-9]{16,}"
-    r"|\beyJ[\w-]{10,}\.[\w.-]+"
+    r"\b(?:sk|pk|rk|gh[a-z]|github_pat|xox[a-z]|glpat|npm|hf|AKIA|AIza)"
+    r"[-_A-Za-z0-9]{16,}"
+    r"|(?<![\w-])eyJ[\w-]{10,}\.[\w.-]+"
     r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
-    r"|(?<=://)[^\s/:@]+:[^\s/@]+(?=@)"
-    r"|(?i:\b(?:password|passwd|pwd|secret|token|api[_ -]?key)\b"
-    r"(?:\s*[:=]\s*|\s+is\s+))\S+",
+    r"|(?<=://)[^\s/]+(?=@)"
+    r"|(?i:\bbearer\s+[^\s\"']{8,})"
+    r"|(?i:password|passwd|passphrase|pwd|secret|token|api[_ -]?key|access[_-]?key)"
+    r"[\w-]{0,30}[\"']?(?:\s*[:=]\s*|\s+is\s+)"
+    r"(?:\"[^\"\n]*\"|'[^'\n]*'|\S+)",
     re.S,
 )
 REFUSED = "The user doesn't want to"
 FEEDBACK = "the user said:"
 INTERRUPTED = "[Request interrupted by user"
+NOT_TYPED = ("hostSaysNotTyped", "textNotTyped", "mayNotBeTyped")
+NEGATIONS = set("no not never don't dont stop without isn't can't doesn't".split())
 WORKTREE = re.compile(r"/(?:\.claude/worktrees|\.worktrees)/.*$")
 YES = set(
     "yes yep yeah yup ok okay sure go approved agreed perfect great good fine lgtm "
@@ -150,10 +159,10 @@ def one_line(text: str) -> str:
 def clean(text: str) -> str:
     """The words the user wrote; empty when nothing is left."""
     text = INJECTED.sub(" ", text)
-    command = COMMAND.search(text)
-    if command and text.lstrip().startswith("<command-"):
+    starts = text.lstrip().startswith("<command-")
+    if starts and (command := COMMAND.search(text)):
         args = ARGS.search(text)
-        text = f"{command.group(1)} {args.group(1) if args else ''}"
+        text = f"{command.group(1).strip()} {args.group(1) if args else ''}"
     text = one_line(PASTED.sub(" [pasted] ", text))
     text = re.sub(r"\[pasted\](?: \[pasted\])+", "[pasted]", text)
     return "" if not text.replace("[pasted]", "").strip() else text
@@ -168,7 +177,7 @@ def clip(text: str, limit: int) -> str:
 
 
 def words(text: str) -> list[str]:
-    return re.findall(r"[^\W_]+(?:'\w+)?", text.lower())
+    return re.findall(r"[^\W_]+(?:'\w+)?", text.lower().replace("’", "'"))
 
 
 def is_approval(text: str) -> bool:
@@ -178,9 +187,18 @@ def is_approval(text: str) -> bool:
     return found[0] in YES and all(w in YES_MORE for w in found)
 
 
-def repo_name(cwd: object) -> str:
-    path = str(cwd or "").replace("\\", "/")
-    return WORKTREE.sub("", path).rstrip("/").rsplit("/", 1)[-1] or "?"
+@cache
+def repo_name(cwd: str) -> str:
+    path = WORKTREE.sub("", cwd.replace("\\", "/")).rstrip("/")
+    if not path:
+        return "?"
+    folder = Path(path)
+    if folder == Path.home():
+        return "home folder"
+    for parent in (folder, *folder.parents):
+        if (parent / ".git").exists():
+            return parent.name or "?"
+    return path.rsplit("/", 1)[-1]
 
 
 def results(record: dict, tools: dict[str, str]) -> Iterator[tuple[str, str]]:
@@ -193,11 +211,14 @@ def results(record: dict, tools: dict[str, str]) -> Iterator[tuple[str, str]]:
         name = tools.get(str(block.get("tool_use_id")), "a call")
         if name == "AskUserQuestion" and isinstance(answers, dict):
             for question, answer in answers.items():
-                yield "answered", f"{clip(one_line(question), CLIP)} -> {answer}"
+                chosen = answer if isinstance(answer, list) else [answer]
+                reply = clean(", ".join(map(str, chosen))) or "[pasted]"
+                yield "answered", f"{clip(one_line(question), CLIP)} -> {reply}"
         text = block_text(block.get("content"))
         if text.startswith(REFUSED):
             _, found, said = text.partition(FEEDBACK)
-            yield "stopped", f"refused {name}" + (f": {said}" if found else "")
+            said = clean(said) if found else ""
+            yield "stopped", f"refused {name}" + (f": {said}" if said else "")
 
 
 def scan(path: Path, week: Week, seen: set[str], limit: int, after: int) -> None:
@@ -224,7 +245,7 @@ def scan(path: Path, week: Week, seen: set[str], limit: int, after: int) -> None
         # Mask before cutting, so a cut cannot hide half a secret from the mask.
         before = one_line(last)
         before = before if len(before) <= after else f"...{before[-after:]}"
-        repo = repo_name(record.get("cwd"))
+        repo = repo_name(str(record.get("cwd") or ""))
         text = clip(one_line(text), limit)
         week.entries.append(Entry(when, repo, session, kind, text, before))
 
@@ -261,9 +282,8 @@ def scan(path: Path, week: Week, seen: set[str], limit: int, after: int) -> None
                 if not text.startswith(f"{INTERRUPTED} for tool use"):
                     add(record, "stopped", "interrupted Claude")
             elif is_users(record) and (text := clean(text)):
-                add(
-                    record, "button" if record.get("hostSaysNotTyped") else "said", text
-                )
+                button = any(record.get(k) for k in NOT_TYPED)
+                add(record, "button" if button else "said", text)
 
 
 def collect(
@@ -288,14 +308,15 @@ def collect(
 
 
 def repeats(entries: list[Entry]) -> list[list[Entry]]:
-    """Groups of near-equal messages of three words or more, largest first."""
+    """Groups of near-equal messages, largest first; opposites stay apart."""
     groups: list[tuple[set[str], list[Entry]]] = []
     for entry in entries:
         found = set(words(entry.text))
-        if entry.kind != "said" or len(found) < 3:
+        if entry.kind != "said" or not found:
             continue
         for known, members in groups:
-            if len(found & known) / len(found | known) >= SIMILAR:
+            alike = len(found & known) / len(found | known) >= SIMILAR
+            if alike and found & NEGATIONS == known & NEGATIONS:
                 members.append(entry)
                 break
         else:
@@ -334,7 +355,8 @@ def render(week: Week, max_chars: int = MAX_CHARS) -> str:
     by_session: dict[str, list[Entry]] = {}
     for entry in said:
         by_session.setdefault(entry.session, []).append(entry)
-    for session, group in by_session.items():
+    # Newest session first, so a cut drops the oldest.
+    for session, group in reversed(by_session.items()):
         title = week.titles.get(session, "untitled")
         out.append(f"\n### {session[:8]} {group[0].repo}: {title}")
         out += [f"- {e.when:%m-%d %H:%M} {e.text}{tail(e)}" for e in group]
@@ -359,7 +381,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-chars", type=int, default=MAX_CHARS)
     parser.add_argument("--root", type=Path, default=Path.home() / ".claude/projects")
     args = parser.parse_args(argv)
-    sys.stdout.reconfigure(encoding="utf-8")
+    # "replace" is for half an emoji, which JSON allows and UTF-8 does not.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     now = datetime.now(UTC)
     sizes = {"limit": 2000, "after": 600} if args.session else {}
     start = now - timedelta(days=args.days)
