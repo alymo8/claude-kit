@@ -1,4 +1,4 @@
-# ADR 0080: Run after-merge checks when they are due
+# ADR 0081: Run after-merge checks when they are due
 
 - **Status:** accepted
 - **Date:** 2026-12-29

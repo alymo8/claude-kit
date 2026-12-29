@@ -9,7 +9,7 @@ one fails, is unclear, or needs them.
 - `plugin/skills/ship/SKILL.md`: after-merge issues get a label and a `Due:` line.
 - The `supabase-cli`, `graphify-setup`, `docker-compact` and `audit` extras:
   repeated text removed, to pay for the new words inside the tested budget.
-- `tests/`, both READMEs, `plugin.json`, ADR 0080 and the index.
+- `tests/`, both READMEs, `plugin.json`, ADR 0081 and the index.
 
 **Out:** fixing what a check finds, merging, session-start hooks, any file that
 tracks checks in a repo.
