@@ -131,6 +131,8 @@ The skills keep the rules and leave out the reasons; the reasons are here.
   native-argument quoting drops `"` and mangles non-ASCII; single quotes
   keep backticks and `$` literal; a literal command passes the worktree
   isolation guard, which refuses command substitution.
+- **Merge from the main checkout:** `gh pr merge` can fail inside a worktree,
+  and Windows cannot remove the worktree you stand in.
 - **Print-mode wait ceiling:** `claude -p` ends a `run_in_background`
   command after 10 minutes (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`), so
   `run-child.py` sets it to `0` for headless `parallel` children.

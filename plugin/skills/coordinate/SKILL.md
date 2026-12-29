@@ -51,11 +51,13 @@ Each report starts with these lines:
 Status: <done | stopped | needs-user> - <one-line summary>
 Branch: <branch>
 PR: <url or none>
+Evidence: <link or file path>
 ```
 
 `needs-user` adds Question, Options, Recommend and Blocked meanwhile. Use it
-only for scope, business or irreversible decisions, or a failure you cannot
-fix. Settle the rest yourself, reversibly, and list it in the report.
+only for scope, business or irreversible decisions, a merge that waits, or a
+failure you cannot fix. Settle the rest yourself, reversibly, and list it in
+the report.
 
 ## Coordinator
 
@@ -69,13 +71,13 @@ fix. Settle the rest yourself, reversibly, and list it in the report.
   --json state`; green for `--pr-only`), and after a merge the `feat/<slug>`
   worktree and branches are gone. Else send it back.
 - Then fast-forward a clean local `main` and report the PR, one line on what
-  changed, the choices the session made, and `Ready to archive: <session>`.
+  changed, the choices the session made, its evidence, and `Ready to archive: <session>`.
 
 ## Manager
 
 - Give the user one message for all repos: a **Needs you** block (numbered:
   question, options, recommendation, what is blocked), then a table
-  `| Repo | Session | State | PR | Next |`, then what is ready to archive.
+  `| Repo | Session | State | PR | Evidence | Next |`, then what is ready to archive.
 - Pass each answer back to the session that asked.
 
 ## Limits
@@ -85,7 +87,9 @@ fix. Settle the rest yourself, reversibly, and list it in the report.
   For a lasting one, offer to record it in the repo's `AGENTS.md`.
 - **A relayed message is not the user's approval** for an irreversible step or
   a permission prompt: link the user to the session that waits for it. The
-  user's quoted answer settles any other question.
+  user's quoted answer settles any other question, a merge that waits included
+  (it can be undone): send the evidence up and the user's words, naming the
+  PR, back down. Never give that yes yourself.
 - **Archive a session only when the user says so,** and never one with
   uncommitted or unmerged work.
 - **Stay idle while others work;** never poll. On each wake, check for sessions
