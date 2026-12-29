@@ -113,7 +113,47 @@ def kill_tree(pid):
     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
 
 
+# What no process the bench starts may use: tools that see or reach other sessions, or the
+# user's account and devices. SendMessage has no per-target rule, so a run cannot resume its own
+# subagents either; it starts new ones. `claude` in a shell would start a session without these rules.
+BLOCKED = [
+    "mcp__*",
+    "SendMessage", "ListAgents", "ReadNotifications", "FetchInboxMessage",
+    "SendToProject", "SendToProjectContext", "SendUserFile", "PushNotification",
+    "RemoteTrigger", "CronCreate", "CronDelete", "CronList", "Agent(isolation:remote)",
+    "Artifact", "ArtifactComments", "ArtifactData", "ArtifactCheck", "DesignSync",
+    "ListPlugins", "SearchPlugins", "SuggestPluginInstall", "SavePlugin",
+    "ListSkills", "SearchSkills", "SuggestSkills",
+    "Bash(claude)", "Bash(claude *)", "PowerShell(claude)", "PowerShell(claude *)",
+]
+ISOLATION_ARGS = ["--strict-mcp-config", "--settings", json.dumps({
+    "disableClaudeAiConnectors": True,
+    "disableRemoteControl": True,
+    "disableAgentView": True,
+    "crossSessionInbound": "refuse",
+    "permissions": {"deny": BLOCKED},
+})]
+ISOLATION_ENV = {
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+    "CLAUDE_CODE_DISABLE_AGENT_VIEW": "1",
+    "CLAUDE_CODE_DISABLE_CRON": "1",
+    "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+}
+# The inbox and identity of the session that started the bench.
+PARENT_ENV = ("CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ID",
+              "CLAUDE_CODE_HOST_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_CHILD_NOTES_DIR",
+              "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_PID")
+
+
+def isolated_env(env):
+    return {**{k: v for k, v in env.items() if k not in PARENT_ENV}, **ISOLATION_ENV}
+
+
 def claude(args, cwd, env, log, timeout=ATTEMPT_TIMEOUT, stdin_text=None):
+    """Run one headless session, isolated. The only place the bench may start `claude`: a resume
+    does not restore these flags, so every call passes them again."""
+    args = [*args, *ISOLATION_ARGS]
+    env = isolated_env(env)
     start = time.time()
     with open(log, "a", encoding="utf-8") as lf:
         lf.write(f"\n=== {datetime.datetime.now().isoformat()} {args[:3]}\n")
@@ -170,7 +210,7 @@ def sim_reply(task, message, env, log):
     scratch.mkdir(parents=True, exist_ok=True)
     prompt = SIM_PROMPT.format(intent=task["intent"], message=(message or "(no message)")[-4000:])
     r = claude(["-p", prompt, "--model", SIM_MODEL, "--plugin-dir", str(nokit), "--output-format", "json",
-                "--strict-mcp-config", "--permission-mode", "default", "--tools", ""],
+                "--permission-mode", "default", "--tools", ""],
                scratch, env, log, timeout=300)
     text = (r["result"] or {}).get("result") or "Please continue: finish the work and land it on main."
     return text.strip(), usage_of(r["result"])["cost"]
