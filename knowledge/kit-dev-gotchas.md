@@ -299,7 +299,9 @@ How to run it and what it measured: [`bench/harness/RESULTS.md`](../bench/harnes
   cuts it off from other sessions, claude.ai connectors and artifacts.
   Before 2026-12-29 it did not: runs of a kit with the `coordinate` skill
   messaged the user's real Manager session. `SendMessage` cannot be limited
-  to a run's own subagents, so it is denied: the old gated variants, which
-  resumed subagents with it, are not comparable with their earlier results.
+  to a run's own subagents, so it is denied. Compare only arms run under the
+  same harness: absolute numbers from before that date do not carry over.
+  Limit: a run that searches `~/.claude/projects` from a shell can still read
+  old transcripts; it cannot contact anyone.
 - `claude -p --resume` does not restore the tool and permission flags of the
   first call: pass every flag again.

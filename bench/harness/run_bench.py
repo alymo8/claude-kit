@@ -115,13 +115,16 @@ def kill_tree(pid):
 
 # What no process the bench starts may use: tools that see or reach other sessions, or the
 # user's account and devices. SendMessage has no per-target rule, so a run cannot resume its own
-# subagents either; it starts new ones. `claude` in a shell would start a session without these rules.
+# subagents either; it starts new ones. A nested `claude` would not have these rules: the shell
+# rules refuse it, and shim/claude, first on PATH, refuses it to scripts.
 BLOCKED = [
     "mcp__*",
     "SendMessage", "ListAgents", "ReadNotifications", "FetchInboxMessage",
     "SendToProject", "SendToProjectContext", "SendUserFile", "PushNotification",
+    "SendFile", "ReadCloudSession", "Read(~/.claude/sessions/**)",
     "RemoteTrigger", "CronCreate", "CronDelete", "CronList", "Agent(isolation:remote)",
     "Artifact", "ArtifactComments", "ArtifactData", "ArtifactCheck", "DesignSync",
+    "ClaudeDesign", "Projects", "ShareOnboardingGuide",
     "ListPlugins", "SearchPlugins", "SuggestPluginInstall", "SavePlugin",
     "ListSkills", "SearchSkills", "SuggestSkills",
     "Bash(claude)", "Bash(claude *)", "PowerShell(claude)", "PowerShell(claude *)",
@@ -142,11 +145,13 @@ ISOLATION_ENV = {
 # The inbox and identity of the session that started the bench.
 PARENT_ENV = ("CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ID",
               "CLAUDE_CODE_HOST_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_CHILD_NOTES_DIR",
-              "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_PID")
+              "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS", "CLAUDE_PID",
+              "CLAUDE_PROJECT_UUID")
 
 
 def isolated_env(env):
-    return {**{k: v for k, v in env.items() if k not in PARENT_ENV}, **ISOLATION_ENV}
+    path = str(SHIM) + os.pathsep + env.get("PATH", "")
+    return {**{k: v for k, v in env.items() if k not in PARENT_ENV}, **ISOLATION_ENV, "PATH": path}
 
 
 def claude(args, cwd, env, log, timeout=ATTEMPT_TIMEOUT, stdin_text=None):
@@ -154,10 +159,11 @@ def claude(args, cwd, env, log, timeout=ATTEMPT_TIMEOUT, stdin_text=None):
     does not restore these flags, so every call passes them again."""
     args = [*args, *ISOLATION_ARGS]
     env = isolated_env(env)
+    exe = shutil.which("claude") or "claude"  # by full path: shim/claude is first on env's PATH
     start = time.time()
     with open(log, "a", encoding="utf-8") as lf:
         lf.write(f"\n=== {datetime.datetime.now().isoformat()} {args[:3]}\n")
-        p = subprocess.Popen(["claude", *args], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=lf,
+        p = subprocess.Popen([exe, *args], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=lf,
                              stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
                              creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         try:
@@ -393,7 +399,6 @@ def run_one(variant, task, rep, cap):
     repo, bare, init = (swe_suite.setup_sandbox if swe else setup_sandbox)(task, root)
     log = root / "claude.log"
     env = dict(os.environ)
-    env["PATH"] = str(SHIM) + os.pathsep + env["PATH"]
     env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
     env.update(venv)
     note = SANDBOX_NOTE
