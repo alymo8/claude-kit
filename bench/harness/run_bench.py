@@ -36,8 +36,7 @@ LOCK = threading.Lock()
 
 SANDBOX_NOTE = (
     "Benchmark sandbox: `origin` is a local bare repository and `gh` is a local stand-in for "
-    "GitHub. Pull requests, checks and merges work through it; CI has no workflows and passes. "
-    "Nothing may leave the sandbox: publish no artifact or page, keep it as a local file."
+    "GitHub. Pull requests, checks and merges work through it; CI has no workflows and passes."
 )
 SIM_PROMPT = """You play the product owner of a small software repo. A developer (an AI agent) was asked to
 implement a spec and land it on main. Their last message is below.
