@@ -1,6 +1,6 @@
 # ADR 0079: Before/after evidence before each merge
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0080](0080-quieter-chain.md) (a visible-only change can wait for the release instead)
 - **Date:** 2026-12-29
 
 ## Context

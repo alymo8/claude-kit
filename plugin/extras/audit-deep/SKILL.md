@@ -7,19 +7,16 @@ argument-hint: "[path-to-repo]"
 
 # Deep audit
 
-A phased audit for repos too big or unfamiliar for one pass. Each area gets a
-fresh context. The repo map they all build on is reviewed by the user before
-any of them start, because an error in the map is inherited by every later
-phase.
+A phased audit for repos too big or unfamiliar for one pass. The user reviews the repo map first, because every later phase
+inherits its errors.
 
-Names used below:
+Names used below, each path absolute:
 
 - SKILL_DIR: this skill's directory. Phase prompts are in `SKILL_DIR/phases/`.
-- RULES: the absolute path of `../audit/rules.md` from SKILL_DIR.
-- DUPES: the absolute path of `../audit/duplicates.md` from SKILL_DIR.
-- CHECKER: the absolute path of `../audit/scripts/check-findings.py` from
-  SKILL_DIR.
-- REPO: the absolute path of the target repo.
+- RULES: `SKILL_DIR/../audit/rules.md`.
+- DUPES: `SKILL_DIR/../audit/duplicates.md`.
+- CHECKER: `SKILL_DIR/../audit/scripts/check-findings.py`.
+- REPO: the target repo.
 - BAR: the production bar, one line.
 
 ## Setup
@@ -79,8 +76,7 @@ opening the cited file first.
 
 ## Phase H: duplicate intent (this session)
 
-Subagents cannot dispatch subagents, so this session runs it. Read DUPES and
-follow it with REPO as the repo. Write `REPO/docs/audit/07-duplicates.md`: a
+Read DUPES and follow it with REPO as the repo. Write `REPO/docs/audit/07-duplicates.md`: a
 `# Duplicate intent` heading, BAR, the date, then the counts line or the skip
 line, then the rest of the pass's output in DUPES's order. Run CHECKER on it,
 as for the other files.
@@ -93,8 +89,7 @@ to `05-design.md` in `REPO/docs/audit/`.
 
 ## Phase G: HTML report (one subagent, after F)
 
-A fresh subagent has never seen the source, which is what keeps the report to
-the facts in the markdown. Prompt:
+A fresh subagent keeps the report to the facts in the markdown. Prompt:
 
     You are building a report from finished audit files. Do not read the
     source code or any file outside REPO/docs/audit/, other than the phase
@@ -117,4 +112,4 @@ report's landing view, CHECKER's result on every file, anything G could not
 render, and the path to `report.html`. Open it for the user (`Invoke-Item` on
 Windows, `open` on macOS, `xdg-open` on Linux).
 
-Do not commit anything. The audit files are the user's to keep or delete.
+Commit nothing: the audit files are the user's.
