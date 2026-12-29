@@ -443,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--since", metavar="COMMIT")
     parser.add_argument("--commit")
     parser.add_argument("--missing", action="append", default=[], metavar="PR=WHY")
-    args = parser.parse_args(argv)
+    args = parser.parse_intermixed_args(argv)
     if args.release:
         if not args.since or not args.commit:
             parser.error("--release needs --since and --commit")
