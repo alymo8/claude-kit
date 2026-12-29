@@ -5,12 +5,12 @@ description: Use when working with a Supabase project from the command line — 
 
 # Supabase CLI
 
-## Install / update (Windows, this machine)
+## Install / update (Windows)
 
 Installed via **Scoop** at `%USERPROFILE%\scoop\shims\supabase.exe` (on PATH).
 
 ```bash
-supabase --version            # verify
+supabase --version
 scoop update supabase         # upgrade to latest
 ```
 
@@ -52,14 +52,6 @@ because you capture them with `db diff`.
 
 Run `supabase <command> --help` for full flag lists — don't guess flags.
 
-## Migration workflow (write SQL yourself)
-
-```bash
-supabase migration new create_employees_table   # 1. create file in supabase/migrations/
-#    -> edit supabase/migrations/<timestamp>_create_employees_table.sql, add DDL
-supabase migration up                            # 2. apply to local db
-```
-
 ## Diffing workflow (build in the Dashboard, capture as SQL)
 
 ```bash
@@ -83,8 +75,8 @@ at a time: migrations apply in timestamp order.
    migration file, commit it, then resume the normal workflow.
 3. Tracking table wrong (schema already matches but history is off)?
    `supabase migration repair --status applied <ts>` (mark as applied), or
-   `--status reverted <ts>` (mark as not-applied). Repair edits the tracking table only — it
-   never runs or reverts SQL, so it does not fix schema drift: use `db pull` for that.
+   `--status reverted <ts>` (mark as not-applied). Repair does not fix schema
+   drift: use `db pull` for that.
 
 ## Tools
 

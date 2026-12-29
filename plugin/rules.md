@@ -15,6 +15,7 @@
   that task's label filter, and never remove what existed before the task.
 - Keep private repo names, usernames and secrets out of public repos.
 - Asking for a code change in the user's own repos approves the whole `ship` flow,
-  merge included, without check-ins (`spec` plans one, `parallel` lands several).
+  merge included (`spec` plans one, `parallel` lands several).
+  `ship` shows evidence before each merge and says which merges wait.
 - Report and ask up the chain: the `Coordinator:` in your prompt, else the session that
-  started you, else an open `Coordinator: <repo>`, then the manager, then the user (`coordinate`).
+  started you, else an open `Coordinator: <repo>`, then the manager, then the user (`coordinate`). Pass the user's decisions up before acting on them.

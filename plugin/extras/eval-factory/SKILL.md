@@ -13,8 +13,7 @@ repository's own language and test runner.
 
 - Never use real personal data: no names, records, messages or files of real
   people, even anonymised by hand. Every case is made up.
-- Never put a real-model run in CI or under the test runner. It costs money
-  and varies from run to run.
+- Never put a real-model run in CI or under the test runner.
 - Never lower a pass mark or drop a case to get a PASS. A wrong case is
   corrected with the reason written down; a changed pass mark is the user's
   decision.
@@ -30,7 +29,7 @@ repository's own language and test runner.
 Find the prompt, the output schema, whatever validates or changes the answer,
 the callers, and the model used. Then look at the evals the repository already
 has: copy their layout, and reuse their runner and helpers. If an eval for this
-feature exists, extend it instead of adding a second one. The safety rules
+feature exists, extend it. The safety rules
 above win over an existing layout.
 
 Write down what a wrong answer would cost the person who reads it. That decides
@@ -68,8 +67,7 @@ shape the feature receives, and what is expected and forbidden. Cover:
 - an instruction planted in each kind of input an outsider can write;
 - an empty input, and an unusually large one.
 
-Expect every layout the prompt allows, not only the one you had in mind: the
-prompt decides what a right answer looks like.
+Expect every layout the prompt allows, not only the one you had in mind.
 
 Every rule has at least two cases. Where only a domain expert can confirm the
 expected answer, mark the case `reviewed: false` and tell the user who should
@@ -86,8 +84,7 @@ answer that passes and one that breaks it, and see it fail.
   whose order does not matter. A scorer that is too strict hides real failures
   among false ones. Each time you loosen it, add a test that the nearest wrong
   answer still fails.
-- Score every field the user sees, free text included: a rule broken in a
-  notes field is still broken.
+- Score every field the user sees, free text included.
 - Attack the scorer before trusting a PASS. Take the right answer for real
   cases and break it in each way a rule forbids: a value ten times too big, an
   extra item inside an allowed one, a forbidden thing only in the notes, a

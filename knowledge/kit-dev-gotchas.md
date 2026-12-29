@@ -131,6 +131,8 @@ The skills keep the rules and leave out the reasons; the reasons are here.
   native-argument quoting drops `"` and mangles non-ASCII; single quotes
   keep backticks and `$` literal; a literal command passes the worktree
   isolation guard, which refuses command substitution.
+- **Merge from the main checkout:** `gh pr merge` can fail inside a worktree,
+  and Windows cannot remove the worktree you stand in.
 - **Print-mode wait ceiling:** `claude -p` ends a `run_in_background`
   command after 10 minutes (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`), so
   `run-child.py` sets it to `0` for headless `parallel` children.
@@ -300,3 +302,13 @@ How to run it and what it measured: [`bench/harness/RESULTS.md`](../bench/harnes
 - `judge.py --cap` is checked only before each review starts, so reviews
   already running overshoot it by up to `--workers` reviews (as `run_bench.py --cap` does
   by up to `--workers` runs); set it below the budget.
+- Every bench session starts through `claude()` in `run_bench.py`, which
+  cuts it off from other sessions, claude.ai connectors and artifacts.
+  Before 2026-12-29 it did not: runs of a kit with the `coordinate` skill
+  messaged the user's real Manager session. `SendMessage` cannot be limited
+  to a run's own subagents, so it is denied. Compare only arms run under the
+  same harness: absolute numbers from before that date do not carry over.
+  Limit: a run that searches `~/.claude/projects` from a shell can still read
+  old transcripts; it cannot contact anyone.
+- `claude -p --resume` does not restore the tool and permission flags of the
+  first call: pass every flag again.

@@ -243,6 +243,163 @@ def test_parallel_does_not_archive_unasked():
     assert "only starts when" not in flat
 
 
+WAITS = "Merges that wait for the user's yes"
+
+
+def test_ship_shows_evidence_before_every_merge():
+    flat = skill_text("ship")
+    evidence = flat.index("**Evidence.**")
+    assert flat.index("**PR.**") < evidence < flat.index("**Merge.**")
+    for part in (
+        "from `origin/main`",
+        "same screens",
+        "same window size",
+        "same seed data",
+        "failing on `origin/main` and passing on the branch",
+        "Never mock or retype",
+        "never real customer or patient data or secrets",
+        "private artifact",
+        "two or three lines",
+        "Never commit",
+        "python scripts/evidence.py",
+    ):
+        assert part in flat, part
+
+
+def test_which_merges_wait_is_said_in_one_place():
+    holders = [
+        p.relative_to(PLUGIN).as_posix()
+        for p in PLUGIN.rglob("*.md")
+        if WAITS in " ".join(p.read_text(encoding="utf-8").split())
+    ]
+    assert holders == ["skills/ship/SKILL.md"]
+    assert skill_text("ship").count(WAITS) == 1
+    rules = " ".join(RULES.read_text(encoding="utf-8").split())
+    assert "`ship` shows evidence before each merge" in rules
+    assert "says which merges wait" in rules
+
+
+def test_only_visible_or_sensitive_merges_wait():
+    # The user's decision of 2026-12-29 (ADR 0079).
+    flat = skill_text("ship")
+    rule = "changes that users see, or that touch data, permissions or money"
+    assert f"{WAITS}:** {rule}. Every other merge goes ahead" in flat
+    everywhere = " ".join(
+        " ".join(p.read_text(encoding="utf-8").split()) for p in PLUGIN.rglob("*.md")
+    )
+    assert everywhere.count(rule) == 1
+    description = frontmatter(PLUGIN / "skills" / "ship" / "SKILL.md")["description"]
+    assert "without further check-ins" not in description
+
+
+def test_only_the_users_own_yes_releases_a_waiting_merge():
+    flat = skill_text("ship")
+    assert "Only the user's own yes to this PR counts" in flat
+    assert "quoted word for word" in flat
+    assert "capture and ask again" in flat
+    assert "or in the stop marker" in flat
+    assert "the commit it shows" in flat
+    assert "a merge that waits" in skill_text("parallel")
+    flat = skill_text("coordinate")
+    assert "decisions, a merge that waits, or a failure" in flat
+    assert "Never give that yes yourself" in flat
+    assert "stop marker" in skill_text("parallel")
+
+
+def test_evidence_goes_up_the_chain():
+    line = "Evidence: <link or file path>"
+    for name in ("coordinate", "parallel", "ship"):
+        assert line in skill_text(name), name
+    assert "keep the evidence" in skill_text("ship")
+
+
+def test_ship_step_references_point_at_the_right_steps():
+    text = (PLUGIN / "skills" / "ship" / "SKILL.md").read_text(encoding="utf-8")
+    steps = re.findall(r"^(\d)\. \*\*([\w ]+)\.\*\*", text, re.M)
+    assert [name for _, name in steps] == [
+        "Worktree",
+        "Build",
+        "Review",
+        "PR",
+        "Evidence",
+        "Merge",
+        "Verify and clean up",
+        "Report",
+    ]
+    flat = " ".join(text.split())
+    assert "--state merged`), go to step 7" in flat
+    assert "With `--pr-only`, go to step 8" in flat
+    assert "waits for the user's yes (step 6)" in flat
+
+
+def test_a_visible_change_waits_for_the_release_where_the_repo_says_so():
+    # The user's decision of 2026-12-29 (ADR 0080).
+    flat = skill_text("ship")
+    rule = flat[flat.index(WAITS) : flat.index("**Verify and clean up.**")]
+    assert "only visible to users" in rule
+    assert (
+        "`AGENTS.md` or `CLAUDE.md` says that releases need the user's own yes" in rule
+    )
+    assert "unless merging alone puts it in front of them" in rule
+    assert "If any of this is unclear, it waits" in rule
+    assert "evidence.py --release" not in rule
+    release = flat[flat.index("**Release.**") :]
+    assert flat.index("**Report.**") < flat.index("**Release.**")
+    for part in (
+        "Only when the user or the repo's own steps start one, never as part of",
+        "Ask the user once",
+        "every PR merged since the last release",
+        "python scripts/evidence.py --release",
+        "refuses to leave one out",
+        "covers the commit the page names",
+        "cannot be undone needs it in this session",
+        "On a no, fix forward",
+    ):
+        assert part in release, part
+    assert "a visible change that waits for the release" in flat
+
+
+def test_only_the_manager_writes_to_the_user():
+    flat = skill_text("coordinate")
+    manager = flat[flat.index("## Manager") : flat.index("## Limits")]
+    assert "Always answer the user. Unasked, write only for" in manager
+    assert "a permission prompt" in manager
+    assert "a failure nobody below can fix or a finished release" in manager
+    assert "one daily summary" in manager
+    assert "On any other wake, end the turn without a message" in manager
+    assert "With no manager open, the coordinator takes that part" in flat
+    assert "with neither, the session itself does" in flat
+    assert "it answers there" in flat
+    coordinator = flat[flat.index("## Coordinator") : flat.index("## Manager")]
+    assert "Report to the manager, never the user" in coordinator
+
+
+def test_the_daily_summary_needs_no_schedule():
+    flat = skill_text("coordinate")
+    assert "on the first wake of a new day" in flat
+    assert "if anything changed since the last one" in flat
+    assert "at most ten lines" in flat
+    assert "never poll" in flat
+
+
+def test_an_answer_is_shared_before_the_work_starts():
+    flat = skill_text("coordinate")
+    assert "before starting the work" in flat
+    assert "coordinator and the manager" in flat
+    assert "close it everywhere it was asked" in flat
+    assert "closes only in the session that waits" in flat
+    assert "Before repeating a question, check with the session that owns it" in flat
+    assert "is not the user's approval" in flat
+    rules = " ".join(RULES.read_text(encoding="utf-8").split())
+    assert "Pass the user's decisions up before acting on them" in rules
+
+
+def test_parallel_does_not_message_on_every_wake():
+    flat = skill_text("parallel")
+    assert "When one waits or ended without merging, send the user one message" in flat
+    assert "A wave ends when each child has ended, merged or not" in flat
+
+
 def test_word_budget():
     core = [RULES, *sorted((PLUGIN / "skills").glob("*/SKILL.md"))]
     assert words(core) <= 5000

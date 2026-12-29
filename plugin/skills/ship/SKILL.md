@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file. Lands it on main without further check-ins: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
+description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file. Lands it on main, asking only before a merge that must wait for a yes: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
 argument-hint: "[--pr-only] <task text | brief.md>"
 ---
 
@@ -10,8 +10,8 @@ Ship what the user named: a brief file (a `*.md` path) or a task in plain
 words. With no argument, take the newest `*.md` under
 `docs/superpowers/specs/`. Text after a brief path is a coordinator's note.
 Asking for `ship`, or for a code change in one of the user's own repos, is
-the user's approval for every step below, the merge included: do not ask
-anything. Use `--pr-only` when the user or the repo's rules want to merge
+the user's approval for every step below, the merge included unless step 6
+makes it wait: do not ask anything else. Use `--pr-only` when the user or the repo's rules want to merge
 themselves, or the repo is not the user's. Where the
 brief leaves a question open, take the simplest answer that keeps the change
 reversible, note it for the PR under **Questions**, and go on.
@@ -24,12 +24,13 @@ trailing `-design`; for plain text, the task's first five words other than
 
 **Stop** only when the tests stay red after 3 fix attempts, a review finding
 needs a product decision the brief does not settle, the merge is refused
-(never bypass a branch protection or a required review), or merging would do
-something irreversible that the task does not name, such as deleting live data.
+(never bypass a branch protection or a required review) or waits for the
+user's yes (step 6), or merging would do something irreversible that the task
+does not name, such as deleting live data.
 Then write `.agent-kit/ship-stop/<slug>.md` in the main checkout (the reason,
 what you tried, the branch, the PR; add `.agent-kit/` to `.git/info/exclude`
 if missing), reply `Stopped: <reason>`, and end. A later `ship` of the same
-task continues from there. Never write that marker to record progress.
+task reads it and continues from there. Never write that marker to record progress.
 
 When the prompt has a `Coordinator:` line, a coordinator started this run:
 never ask the user (send a question you would stop on, and the Report or
@@ -41,7 +42,7 @@ Report or `Stopped:` line.
    `Coordinator: <repo>` your task and the files you expect to touch; do not
    wait for a reply. When none is open, see Start work in the `coordinate`
    skill. `git fetch origin`. If a merged PR from `feat/<slug>` has
-   `<title>` (`gh pr list --head feat/<slug> --state merged`), go to step 6.
+   `<title>` (`gh pr list --head feat/<slug> --state merged`), go to step 7.
    Earlier work resumes: use an existing worktree on `feat/<slug>`, else
    `git worktree add .worktrees/<slug> feat/<slug>` when the branch exists
    locally or on `origin`, else
@@ -68,26 +69,60 @@ Report or `Stopped:` line.
    findings left; with `--pr-only`, also the checks the brief marks as after
    merge. `gh pr checks --watch`; on red, fix, push, repeat. When the repo has
    no CI (no workflow or other check set up, not just none reported yet), the
-   full suite passing locally counts instead; say so in the PR. With
-   `--pr-only`, go to step 7 once CI is green.
-5. **Merge.** `git fetch origin`; if `origin/main` is not an ancestor of
+   full suite passing locally counts instead; say so in the PR.
+5. **Evidence.** `git fetch origin`; if `origin/main` is not an ancestor of
    `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
-   wait for green CI again. Then, from the main checkout (`gh pr merge` can
-   fail inside a worktree, and Windows cannot remove the worktree you stand
-   in), `gh pr merge --squash --delete-branch` and confirm `MERGED` with
+   wait for green CI again. Then capture the same thing twice, from
+   `origin/main` and from the branch:
+   - UI change: the same screens (the changed ones, four at most), at the
+     same window size with the same seed data. Use a detached temporary
+     worktree, then remove it and stop what you started.
+   - Any other: a command or API call, or the new tests failing on
+     `origin/main` and passing on the branch. The script runs both sides.
+
+   Use seed or test data, never real customer or patient data or secrets.
+   Never mock or retype a capture; if one is impossible, say why. Save them in
+   the main checkout's `.agent-kit/evidence/<slug>/` and build the page with
+   this skill's `python scripts/evidence.py` (see `--help`). Publish it as a
+   private artifact if your agent can. Never commit the page or captures, or
+   put them or the link in a PR. In the chat, say in two or three lines what
+   changed and what was not checked, then `Evidence: <link or file path>`;
+   repeat that line in the report. A resume repeats this step unless the stop
+   marker names the commit at `HEAD`. With `--pr-only`, go to step 8.
+6. **Merge.** **Merges that wait for the user's yes:** changes that users see,
+   or that touch data, permissions or money. Every other merge goes ahead. So
+   does a change that is only visible to users, in a repo whose `AGENTS.md` or
+   `CLAUDE.md` says that releases need the user's own yes, unless merging alone
+   puts it in front of them. If any of this is unclear, it waits. For one that
+   waits, add the evidence link and the commit it shows to the stop marker and
+   stop with `Status: needs-user`. Only the user's own yes to this
+   PR counts, given here, or quoted word for word by the session above or in
+   the stop marker. If `origin/main` moved, update as in step 5; after a
+   conflict or a change to what the evidence shows, capture and ask again.
+
+   From the main checkout, never the worktree,
+   `gh pr merge --squash --delete-branch` and confirm `MERGED` with
    `gh pr view --json state`.
-6. **Verify and clean up.** `git fetch origin`. In a detached temporary
-   worktree of `origin/main` outside the repo, run the suite, then remove
-   it. Remove the feature worktree, `git worktree prune`, delete `feat/<slug>` locally and
-   on `origin`, delete the stop marker if present, and fast-forward local
-   `main` if it is checked out and clean. Clean up anything else the task
-   created (containers, images, volumes: only those it labelled). For each
-   check the brief marks as after merge, open a GitHub issue that names the
-   check, with the label `after-merge-check` (create it if missing) and a line
-   `Due: YYYY-MM-DD` (for an event, the day to look for it).
-7. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
+7. **Verify and clean up.** `git fetch origin`. In a detached temporary
+   worktree of `origin/main` outside the repo, run the suite, then remove it.
+   Remove the feature worktree, `git worktree prune`, delete `feat/<slug>`
+   locally and on `origin`, delete the stop marker if present, and
+   fast-forward local `main` if it is checked out and clean. Clean up anything
+   else the task created (containers, images, volumes: only those it
+   labelled), but keep the evidence. For each check the brief marks as after
+   merge, open a GitHub issue that names the check, with the label
+   `after-merge-check` (create it if missing) and a line `Due: YYYY-MM-DD` (for
+   an event, the day to look for it).
+8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
-   answered yourself, the findings left, the suite result, and any issue
+   answered yourself, a visible change that waits for the release, the findings left, the suite result, and any issue
    opened, and name any gotcha you recorded. End a merged run with
    `Ready to archive.` Report to the coordinator when there is one (not the
    headless runner), its `Status:` lines first.
+
+**Release.** Only when the user or the repo's own steps start one, never as
+part of a merge, in a repo that wants the user's yes to it: `python
+scripts/evidence.py --release` (see `--help`) makes one page of every PR
+merged since the last release and refuses to leave one out. Ask the user once.
+The yes covers the commit the page names; a release that cannot be undone needs
+it in this session. On a no, fix forward and ask again.
