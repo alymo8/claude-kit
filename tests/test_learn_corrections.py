@@ -413,3 +413,9 @@ def test_hostile_input_stays_fast(mod):
     mod.clean("eyJaaaaaaaaaaa-" * 4000)
     mod.clean("token" * 10000)
     assert time.monotonic() - started < 5
+
+
+def test_a_relative_folder_is_not_looked_up_from_here(mod, tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert mod.repo_name("code/shop") == "shop"

@@ -195,7 +195,8 @@ def repo_name(cwd: str) -> str:
     folder = Path(path)
     if folder == Path.home():
         return "home folder"
-    for parent in (folder, *folder.parents):
+    # A path from another system is relative here: do not climb from this folder.
+    for parent in (folder, *folder.parents) if folder.is_absolute() else ():
         if (parent / ".git").exists():
             return parent.name or "?"
     return path.rsplit("/", 1)[-1]
