@@ -45,7 +45,8 @@ How it differs from the removed steps:
   loosens a permission, a safety check or a confirmation before something
   irreversible.
 - **The word budget stays at 18,500.** Repeated text in `graphify-setup`,
-  `docker-compact` and `pr-review-respond` was cut to make room.
+  `docker-compact`, `pr-review-respond`, `supabase-cli` and `audit-deep` was
+  cut to make room.
 
 ## Consequences
 
