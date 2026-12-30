@@ -14,7 +14,7 @@ without them, at a fraction of the cost, so v4 keeps only the flow
 
 A change worth writing down starts as a short brief I approve. Small
 changes skip that. From there the agent ships it on its own, asking only
-when it gets stuck. A bigger goal is split into several briefs that ship in
+when it gets stuck or before a merge that matters. A bigger goal is split into several briefs that ship in
 parallel, one session each.
 
 ```mermaid
@@ -41,7 +41,8 @@ flowchart LR
   spec([Brief or task]) --> build["Build test-first<br/>on its own branch"]
   build --> review["Independent<br/>review"]:::gate
   review --> ci["Pull request<br/>+ CI"]:::gate
-  ci --> merge(["Merge and<br/>clean up"])
+  ci --> evidence["Before/after<br/>evidence"]
+  evidence --> merge(["Merge and<br/>clean up"])
 ```
 
 Amber: a human decision. Blue: an independent check. Green: one agent
@@ -53,15 +54,20 @@ session.
   - worktrees from `origin/main`;
   - ask before scope or irreversible choices;
   - asking for a code change in your own repos approves its merge, once review
-    and CI pass;
-  - sessions report and ask through one chain;
+    and CI pass; you see before/after evidence first, and a change that users
+    see, or that touches data, permissions or money, waits for your yes (in a
+    repo that says its releases need your yes, a visible-only change waits for
+    the release instead);
+  - sessions report and ask through one chain, and only its top session
+    writes to you: a decision, a failure, a finished release or a daily summary;
   - tests first and never weakened;
   - never delete unmerged work or a repository;
   - ADRs for lasting decisions;
   - Docker clean-up only by label.
 - **Five skills** ([plugin/skills/](plugin/skills/)):
   - `spec` writes a brief;
-  - `ship` lands one change (`--pr-only` stops at a green PR);
+  - `ship` lands one change and shows you before/after evidence first
+    (`--pr-only` stops at a green PR);
   - `parallel` lands several at once;
   - `coordinate` links sessions through one coordinator per repo and one
     manager, the only one you talk to;
@@ -73,6 +79,7 @@ session.
   - project scaffolding with CI, secret scan and PR template;
   - PR review replies;
   - animated HTML decks;
+  - a daily run of the after-merge checks that are due;
   - a weekly look at what you keep repeating, with proposed rule changes;
   - Graphify, Supabase CLI, Docker disk compaction, a status line
     and token reports.

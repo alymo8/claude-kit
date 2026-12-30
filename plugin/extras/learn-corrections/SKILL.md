@@ -9,8 +9,7 @@ Weekly: schedule a task that says `Use the learn-corrections skill`.
 
 1. Read the last four reports in `~/.agent-kit/corrections/`. Run this skill's
    `python scripts/corrections.py` (`--help`) into a temporary file and read
-   all of it. Never open the transcripts; `--session <id>` shows one in more
-   detail.
+   all of it. Never open the transcripts: `--session <id>` shows more of one.
 2. Look for what cost the user time in more than one session: an instruction
    or correction repeated in other words, a question asked again, an approval
    that is always yes, a step done by hand.

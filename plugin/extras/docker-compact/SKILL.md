@@ -12,9 +12,9 @@ PowerShell.
 1. Run `python "<skill>/scripts/docker-disk.py"` and show the line it
    prints (`<skill>` is the folder that holds this file).
    - If the line says `skipped`, report it and stop.
-   - If the verdict lacks `compact suggested`, say so (when it shows
-     `used ?`, say the `docker-desktop` distro was not running, so used space
-     is unknown), then go on to step 2: the user decides.
+   - If the verdict lacks `compact suggested`, say so (`used ?` means the
+     `docker-desktop` distro was not running), then go on to step 2: the user
+     decides.
    - Run the script again with `--path` and keep the printed disk path.
    - If the disk path has a character outside ASCII, stop now and tell the
      user to run diskpart by hand with the four lines under step 6 (diskpart
@@ -30,22 +30,20 @@ PowerShell.
    `wsl --manage docker-desktop --set-sparse true`.
 6. Create the folder `%TEMP%\dcompact`
    (`New-Item -ItemType Directory -Force "$env:TEMP\dcompact"`) and write
-   `compact.txt` in it with `Set-Content -Encoding ascii` (ASCII, no BOM),
-   with these lines:
+   `compact.txt` in it with `Set-Content -Encoding ascii` with these lines:
    ```
    select vdisk file="<disk path>"
    attach vdisk readonly
    compact vdisk
    detach vdisk
    ```
-   Keep this short path: a longer one failed, and diskpart's `/s` has
-   quoting problems.
+   Keep this short, fixed path.
 7. Note the file size with `(Get-Item <disk path>).Length`. Then, in one
    PowerShell call, run:
    ```
    try { $p = Start-Process diskpart -ArgumentList "/s `"$env:TEMP\dcompact\compact.txt`"" -Verb RunAs -Wait -PassThru -ErrorAction Stop; $p.ExitCode } catch { 'declined' }
    ```
-   Keep `-ArgumentList` one string, so a `%TEMP%` path with a space works.
+   Keep `-ArgumentList` one quoted string.
    `declined` means the UAC prompt was declined and nothing was compacted.
    `ExitCode` 0 is success; anything else, or an empty result, is a failure.
 8. Run `Remove-Item -Recurse -Force "$env:TEMP\dcompact"`, whether or not
@@ -55,5 +53,4 @@ PowerShell.
 
 ## Rule
 
-Never remove Docker objects or touch volumes: compaction only gives back
-unused blocks of the disk file.
+Never remove Docker objects, touch volumes or empty anything.

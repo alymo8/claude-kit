@@ -145,7 +145,7 @@ yes for that step, after saying what it does:
   `uv tool install "graphifyy[mcp]"`).
 
 `graphify watch` rebuilds the graph on file changes (it needs the `watch`
-extra). Never run it; name it as a next step for the user.
+extra). Only name it as a next step; never run it.
 
 This skill does not set up the hosted MCP server (`api.graphify.com`): it sends the graph off the machine.
 
