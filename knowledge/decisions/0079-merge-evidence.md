@@ -65,7 +65,5 @@ the user's quote to the marker, and the next run reads it and merges.
 - Every `ship` run costs one more capture on `origin/main`. The first version,
   with captures made by hand, took 1.37 times as long in the quick harness check
   (limit 1.20), so the script took over running both sides.
-- The bench's sandbox note now forbids publishing: its headless runs had put
-  sample pages in the user's account.
 - Tests check the script and the text; whether an agent takes honest captures
   is only visible on the page.

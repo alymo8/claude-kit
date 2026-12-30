@@ -265,6 +265,11 @@ counts as a failure.
 
 ## Caveats
 
+- **Every number above predates the isolation of 2026-12-29.** Agents could
+  then use MCP servers, artifacts and `SendMessage`; now they cannot
+  (`BLOCKED` in `run_bench.py`). This changes the prompt for every variant,
+  the gated ones can no longer resume a subagent, and the teams ones could
+  not message a teammate. Compare new runs only with runs made since.
 - Synthetic tasks with hidden tests that match the spec. The hard round
   added vague, trap, bug-hunt, refactor and long-spec tasks, and the plain
   prompt still passed them; tasks of a size this bench cannot afford
