@@ -33,7 +33,7 @@ when a measured need appears.
 
 ## 3. Variants from brainstorming (spec #4)
 
-- **Status:** done for UI changes (ADR 0082,
+- **Status:** done for UI changes (ADR 0083,
   [spec](../superpowers/specs/2026-12-29-ui-versions.md)): `ship` builds two
   or three versions and the user picks from one evidence page. Versions of
   anything other than a UI change are not started

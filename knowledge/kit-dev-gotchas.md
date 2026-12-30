@@ -156,6 +156,11 @@ The skills keep the rules and leave out the reasons; the reasons are here.
   replayed as-is on every resume until compaction, whatever text the new
   launch passes. A killed attempt writes no JSON result and no session
   totals.
+- **`docker-compact`'s diskpart call:** its script sits in a short, fixed
+  folder because the session scratchpad failed on a long-path error
+  (2026-10-21) and diskpart's `/s` has quoting problems; `-ArgumentList` is one
+  quoted string because Windows PowerShell 5.1 does not quote list elements, so
+  a `%TEMP%` path with a space would split.
 - **Git lock retry:** every worktree shares one `.git` directory, so
   concurrent worktrees (`parallel` children) collide on its lock files.
 

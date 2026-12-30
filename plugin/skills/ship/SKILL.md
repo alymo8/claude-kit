@@ -91,12 +91,15 @@ Report or `Stopped:` line.
    repeat that line in the report. A resume repeats this step unless the stop
    marker names the commit at `HEAD`. With `--pr-only`, go to step 8.
 6. **Merge.** **Merges that wait for the user's yes:** changes that users see,
-   or that touch data, permissions or money. Every other merge goes ahead. For
-   one that waits, add the evidence link and the commit it shows to the stop
-   marker and stop with `Status: needs-user`. Only the user's own yes to this
+   or that touch data, permissions or money. Every other merge goes ahead. So
+   does a change that is only visible to users, in a repo whose `AGENTS.md` or
+   `CLAUDE.md` says that releases need the user's own yes, unless merging alone
+   puts it in front of them. If any of this is unclear, it waits. For one that
+   waits, add the evidence link and the commit it shows to the stop marker and
+   stop with `Status: needs-user`. Only the user's own yes to this
    PR counts, given here, or quoted word for word by the session above or in
-   the stop marker; a pick under `versions.md` is one. If `origin/main` moved, update as in step 5; after a
-   conflict or a change to what the evidence shows, capture and ask again.
+   the stop marker; a pick under `versions.md` is one. If `origin/main` moved,
+   update as in step 5; after a conflict or a change to what the evidence shows, capture and ask again.
 
    From the main checkout, never the worktree,
    `gh pr merge --squash --delete-branch` and confirm `MERGED` with
@@ -108,11 +111,20 @@ Report or `Stopped:` line.
    fast-forward local `main` if it is checked out and clean. Clean up anything
    else the task created (containers, images, volumes: only those it
    labelled), but keep the evidence. If `.agent-kit/versions/<slug>.md` exists,
-   finish with the last step of `versions.md`. For each check the brief marks as after
-   merge, open a GitHub issue that names the check and when it is due.
+   finish with the last step of `versions.md`. For each check the brief marks as
+   after merge, open a GitHub issue that names the check, with the label
+   `after-merge-check` (create it if missing) and a line `Due: YYYY-MM-DD` (for
+   an event, the day to look for it).
 8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
-   answered yourself, the findings left, the suite result, and any issue
+   answered yourself, a visible change that waits for the release, the findings left, the suite result, and any issue
    opened, and name any gotcha you recorded. End a merged run with
    `Ready to archive.` Report to the coordinator when there is one (not the
    headless runner), its `Status:` lines first.
+
+**Release.** Only when the user or the repo's own steps start one, never as
+part of a merge, in a repo that wants the user's yes to it: `python
+scripts/evidence.py --release` (see `--help`) makes one page of every PR
+merged since the last release and refuses to leave one out. Ask the user once.
+The yes covers the commit the page names; a release that cannot be undone needs
+it in this session. On a no, fix forward and ask again.

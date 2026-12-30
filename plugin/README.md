@@ -24,20 +24,19 @@ python plugin/install.py --agent claude   # or codex, cursor, pi, vibe
 | Agent | Skills go to | Rules go to | Hooks |
 |---|---|---|---|
 | Claude Code | the plugin (`~/.claude/skills/agent-kit` link, or the marketplace copy) | an `@` import in `~/.claude/CLAUDE.md` | worktree audit, handoff load and refresh |
-| Codex | `~/.agents/skills` | `~/.codex/AGENTS.md` | the same, through `hooks/run.py` |
-| Cursor | `~/.agents/skills` | printed, to paste into user rules | the same, through `hooks/run.py` |
+| Codex | `~/.agents/skills` | `~/.codex/AGENTS.md` | the same (`hooks/run.py`) |
+| Cursor | `~/.agents/skills` | printed, to paste into user rules | the same (`hooks/run.py`) |
 | Pi | `~/.pi/agent/skills` | `~/.pi/agent/AGENTS.md` | none |
-| Vibe | `~/.agents/skills` | `~/.vibe/AGENTS.md` | the same, through `hooks/run.py` |
+| Vibe | `~/.agents/skills` | `~/.vibe/AGENTS.md` | the same (`hooks/run.py`) |
 
 Rerun the installer after pulling: for agents other than Claude it copies the
 rules text. In Claude Code the marketplace works too
 (`/plugin marketplace add alymo8/claude-kit`, then
-`/plugin install agent-kit@agent-kit`); run the installer once afterwards so
-the rules are imported.
+`/plugin install agent-kit@agent-kit`); then run the installer once, for the rules.
 
 ## Extras
 
-Optional skills in [extras/](extras/), not installed by default:
+Optional skills in [extras/](extras/), off by default:
 `python plugin/install.py --agent <agent> --extra <name>` links one
 (`--extra list` names them all).
 
@@ -47,6 +46,8 @@ Optional skills in [extras/](extras/), not installed by default:
   (`--adopt`), with CI, secret scan, PR template and pre-push hook.
 - `pr-review-respond`: works through the review comments on your PR.
 - `eval-factory`: builds the eval for one AI feature.
+- `due-checks`: runs the after-merge checks `ship` left, once they are due.
+- `learn-corrections` (Claude): proposes rule changes from what you repeat.
 - `present`: an animated, timed HTML deck from a repo, brief or plan.
 - `graphify-setup`, `supabase-cli`, `docker-compact`,
   `statusline` (Claude), `token-report` (Claude).

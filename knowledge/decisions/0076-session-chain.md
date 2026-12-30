@@ -1,6 +1,7 @@
 # ADR 0076: One session chain, and standing approval to merge
 
 - **Status:** accepted; amended by [ADR 0079](0079-merge-evidence.md) (evidence before each merge, some merges wait for a yes, how a yes is relayed)
+  and [ADR 0080](0080-quieter-chain.md) (who writes to the user and when, answers shared at once)
 - **Date:** 2026-12-24
 
 ## Context

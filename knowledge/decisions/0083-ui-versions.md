@@ -1,4 +1,4 @@
-# ADR 0082: Pick a UI change from working versions
+# ADR 0083: Pick a UI change from working versions
 
 - **Status:** accepted
 - **Date:** 2026-12-29
@@ -32,6 +32,10 @@ brief is in
   captures again before the merge; a visible difference, or a new effect on
   data, permissions or money, needs a new yes. So does a mix, which nobody has
   seen yet.
+- **A repo's release rule does not skip the pick.** Under
+  [ADR 0080](0080-quieter-chain.md) a visible-only change may merge there
+  without a yes. Choosing between versions is the user's own decision, so the
+  pick, and the second look after a visible change, are still asked.
 - **The versions not picked are deleted after the merge,** not right after the
   pick, so the user can still change their mind while `ship` runs. Only
   branches and worktrees this run listed go, and only at the commit it

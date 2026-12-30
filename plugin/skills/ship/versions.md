@@ -35,8 +35,9 @@ only for a third real direction.
    Record the pick in the brief as the only version in scope, `git merge` the
    picked branch in your list into `feat/<slug>`, then `ship` from step 3. If
    step 5's new captures differ visibly from the picked ones, or the effect on
-   data, permissions or money changed, show the new page and ask again. A mix
-   always needs its own yes: build it on `feat/<slug>`, then show it.
+   data, permissions or money changed, show the new page and ask again. A
+   repo's release rule never skips the pick or this second look. A mix always
+   needs its own yes: build it on `feat/<slug>`, then show it.
 6. **Clean up** after the merge, the green PR with `--pr-only`, or a "none".
    Delete only the branches and worktrees in your list, with nothing
    uncommitted and the tip at the listed commit; else ask. First stop their

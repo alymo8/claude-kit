@@ -298,3 +298,129 @@ def test_run_names_a_missing_copy_and_leaves_no_worktree(tmp_path, branch):
     assert res.returncode == 1 and "nope.py" in res.stderr
     assert "Traceback" not in res.stderr
     assert len(git(branch, "worktree", "list").splitlines()) == 1
+
+
+@pytest.fixture
+def merged(tmp_path):
+    """A repo with two PRs and one direct commit since v1, and both PRs' pages."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "exclude").write_text(".agent-kit/\n", encoding="utf-8")
+    subjects = ["Old (#9)", "Save (#12)", "Search, see (#3) (#13)", "By hand (no PR)"]
+    for subject in subjects:
+        git(repo, "commit", "-q", "--allow-empty", "-m", subject)
+        if subject.startswith("Old"):
+            git(repo, "tag", "v1")
+    folders = {}
+    for number, title in ((12, "Save is <visible>"), (13, "Search is faster")):
+        folder = repo / ".agent-kit" / "evidence" / f"pr{number}"
+        folder.mkdir(parents=True)
+        png(folder / "a.png", 4, 3)
+        png(folder / "b.png", 4, 3, shade=number)
+        res, _ = build(folder, title=title)
+        assert res.returncode == 0, res.stderr
+        folders[number] = f"{number}={folder}"
+    sha = git(repo, "rev-parse", "--short", "HEAD")
+    return repo, folders, sha
+
+
+def release(repo, *args, page=None, since="v1"):
+    out = page or repo / ".agent-kit" / "release" / "evidence.html"
+    res = run_script(
+        SCRIPT, "--release", str(out), "--since", since, "--commit", "HEAD",
+        *args, cwd=repo,
+    )  # fmt: skip
+    assert "Traceback" not in res.stderr
+    return res, out
+
+
+def test_release_puts_every_merged_pr_on_one_page(merged):
+    repo, folders, sha = merged
+    why = f"{sha}=committed <by hand>"
+    res, out = release(repo, "--missing", why, folders[13], folders[12])
+    assert res.returncode == 0, res.stderr
+    assert str(out) in res.stdout and "2 with evidence, 1 without" in res.stdout
+    page = out.read_text(encoding="utf-8")
+    assert page.count("<body>") == page.count("<!DOCTYPE html>") == 1
+    assert page.count("data:image/png;base64,") == 4
+    # Merge order, not argument order.
+    assert page.index("PR 12: Save is &lt;visible&gt;") < page.index("PR 13: Search")
+    # HEAD is resolved: the yes covers one fixed commit.
+    assert f"Release of {sha}" in page and "Release of HEAD" not in page
+    assert "By hand (no PR): committed &lt;by hand&gt;" in page
+    assert "PR 9" not in page
+    assert page.count("Not checked") == 2
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert len(ids) == len(set(ids))
+    assert set(re.findall(r'\bfor="([^"]+)"', page)) <= set(ids)
+    assert set(re.findall(r'href="#([^"]+)"', page)) <= set(ids)
+    assert not re.search(r"""(?:src|href)=["'](?!data:|#)""", page)
+
+
+def test_release_refuses_a_pr_nobody_named(merged):
+    repo, folders, sha = merged
+    res, out = release(repo, folders[12], "--missing", f"{sha}=by hand")
+    assert res.returncode == 1 and not out.exists()
+    assert "PR 13" in res.stderr and "--missing" in res.stderr
+    assert not out.parent.exists()
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["13=gone"], "gone"),
+        (["--missing", "13= "], "13"),
+        (["13"], "<PR>=<folder>"),
+    ],
+)
+def test_release_refuses_loose_input(merged, extra, message):
+    repo, folders, sha = merged
+    res, out = release(repo, folders[12], *extra, "--missing", f"{sha}=by hand")
+    assert res.returncode == 1 and not out.exists()
+    assert message in res.stderr
+
+
+def test_release_refuses_a_pr_outside_it_or_named_twice(merged):
+    repo, folders, sha = merged
+    both = (folders[12], folders[13], "--missing", f"{sha}=by hand")
+    folder = folders[12].split("=", 1)[1]
+    res, _ = release(repo, *both, "--missing", "9=old")
+    assert res.returncode == 1 and "9 is not in" in res.stderr
+    res, _ = release(repo, *both, "--missing", "12=twice")
+    assert res.returncode == 1 and "12 is named twice" in res.stderr
+    res, _ = release(repo, *both, f"9={folder}")
+    assert res.returncode == 1
+
+
+def test_release_refuses_an_unknown_commit(merged):
+    repo, folders, _ = merged
+    res, out = release(repo, folders[12], since="v9")
+    assert res.returncode == 1 and not out.exists() and "v9" in res.stderr
+
+
+def test_release_never_overwrites_the_evidence_of_a_change(merged):
+    repo, folders, sha = merged
+    page = repo / ".agent-kit" / "evidence" / "pr12" / "evidence.html"
+    before = page.read_bytes()
+    args = (folders[12], folders[13], "--missing", f"{sha}=by hand")
+    res, _ = release(repo, *args, page=page)
+    assert res.returncode == 1 and page.read_bytes() == before
+    res, _ = release(repo, *args, page=page.parent)
+    assert res.returncode == 1
+
+
+def test_release_page_is_never_written_where_git_would_track_it(merged):
+    repo, folders, sha = merged
+    args = (folders[12], folders[13], "--missing", f"{sha}=by hand")
+    res, out = release(repo, *args, page=repo / "new" / "evidence.html")
+    assert res.returncode == 1 and "git would track" in res.stderr
+    assert not out.parent.exists()
+
+
+def test_release_flags_go_together(tmp_path):
+    res = run_script(SCRIPT, "--release", "x.html", "12=a", cwd=tmp_path)
+    assert res.returncode == 2 and "--commit" in res.stderr
+    res = run_script(SCRIPT, "evidence.json", "--commit", "HEAD", cwd=tmp_path)
+    assert res.returncode == 2 and "--release" in res.stderr

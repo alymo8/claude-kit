@@ -1,4 +1,4 @@
-"""Two or three working versions of a UI change on one page (ADR 0082)."""
+"""Two or three working versions of a UI change on one page (ADR 0083)."""
 
 from __future__ import annotations
 
@@ -277,6 +277,12 @@ def test_the_pick_covers_only_what_the_user_saw():
     assert "A mix always needs its own yes" in text
     assert "data, permissions or money" in text
     assert "a pick under `versions.md`" in flat(SHIP / "SKILL.md")
+
+
+def test_a_release_rule_never_skips_the_pick():
+    text = flat(SHIP / "versions.md")
+    ship_pick = text[text.index("**Ship the pick") : text.index("**Clean up")]
+    assert "release rule never skips the pick or this second look" in ship_pick
 
 
 def test_a_resumed_run_knows_its_own_versions():
