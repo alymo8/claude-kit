@@ -79,6 +79,7 @@ session.
   - project scaffolding with CI, secret scan and PR template;
   - PR review replies;
   - animated HTML decks;
+  - a daily run of the after-merge checks that are due;
   - Graphify, Supabase CLI, Docker disk compaction, a status line
     and token reports.
 

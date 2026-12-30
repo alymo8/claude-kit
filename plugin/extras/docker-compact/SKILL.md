@@ -5,8 +5,7 @@ disable-model-invocation: true
 ---
 
 Give back the unused space inside Docker Desktop's virtual disk (the
-`.vhdx` file) on Windows. Not on Windows: say so and
-stop. Run every command below in PowerShell.
+`.vhdx` file). Not on Windows: say so and stop. Run every command below in PowerShell.
 
 ## Steps
 
@@ -39,16 +38,15 @@ stop. Run every command below in PowerShell.
    compact vdisk
    detach vdisk
    ```
-   Keep this short, fixed path: a longer one failed, and diskpart's `/s`
-   has quoting problems.
+   Keep this short, fixed path.
 7. Note the file size with `(Get-Item <disk path>).Length`. Then, in one
    PowerShell call, run:
    ```
    try { $p = Start-Process diskpart -ArgumentList "/s `"$env:TEMP\dcompact\compact.txt`"" -Verb RunAs -Wait -PassThru -ErrorAction Stop; $p.ExitCode } catch { 'declined' }
    ```
-   Keep `-ArgumentList` one quoted string: `%TEMP%` may hold a space.
-   `declined` means the UAC prompt was declined and nothing was compacted. `ExitCode` 0 is success; any other code, or an empty result, is
-   a failure.
+   Keep `-ArgumentList` one quoted string.
+   `declined` means the UAC prompt was declined and nothing was compacted. `ExitCode`
+   0 is success; any other code, or an empty result, is a failure.
 8. Run `Remove-Item -Recurse -Force "$env:TEMP\dcompact"`, whether or not
    diskpart succeeded.
 9. Report the outcome from step 7 and the file size before and after, in GiB.
