@@ -7,8 +7,8 @@ argument-hint: "[path-to-repo]"
 
 # Deep audit
 
-A phased audit for repos too big or unfamiliar for one pass. The user reviews the repo map first, because every later phase
-inherits its errors.
+The user reviews the repo map first, because every later phase inherits its
+errors.
 
 Names used below, each path absolute:
 
@@ -89,7 +89,7 @@ to `05-design.md` in `REPO/docs/audit/`.
 
 ## Phase G: HTML report (one subagent, after F)
 
-A fresh subagent keeps the report to the facts in the markdown. Prompt:
+Prompt:
 
     You are building a report from finished audit files. Do not read the
     source code or any file outside REPO/docs/audit/, other than the phase
@@ -109,7 +109,6 @@ fixed.
 
 In chat: BAR, finding counts by severity per area, Phase H's counts line (or skip line), the merged Top 10 from the
 report's landing view, CHECKER's result on every file, anything G could not
-render, and the path to `report.html`. Open it for the user (`Invoke-Item` on
-Windows, `open` on macOS, `xdg-open` on Linux).
+render, and the path to `report.html`. Open it for the user.
 
 Commit nothing: the audit files are the user's.

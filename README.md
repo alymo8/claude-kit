@@ -80,6 +80,7 @@ session.
   - PR review replies;
   - animated HTML decks;
   - a daily run of the after-merge checks that are due;
+  - a weekly look at what you keep repeating, with proposed rule changes;
   - Graphify, Supabase CLI, Docker disk compaction, a status line
     and token reports.
 

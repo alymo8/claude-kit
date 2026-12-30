@@ -47,6 +47,7 @@ Optional skills in [extras/](extras/), off by default:
 - `pr-review-respond`: works through the review comments on your PR.
 - `eval-factory`: builds the eval for one AI feature.
 - `due-checks`: runs the after-merge checks `ship` left, once they are due.
+- `learn-corrections` (Claude): proposes rule changes from what you repeat.
 - `present`: an animated, timed HTML deck from a repo, brief or plan.
 - `graphify-setup`, `supabase-cli`, `docker-compact`,
   `statusline` (Claude), `token-report` (Claude).

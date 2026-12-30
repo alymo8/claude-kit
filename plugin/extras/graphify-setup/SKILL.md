@@ -5,19 +5,14 @@ description: Use when the user asks to set up, add or try Graphify, or wants a c
 
 # Graphify setup
 
-Sets up Graphify (PyPI package `graphifyy`, CLI `graphify`) in the current
-git repository, locally and privately, in one pass. Run every command from
-the repository root.
+Sets up Graphify (CLI `graphify`) in the current git repository, locally and
+privately. Run every command from the repository root.
 
 ## Rules
 
-- Install `graphifyy` only on the user's yes.
-- Build code-only with `GRAPHIFY_BACKEND=none`; never send repository
-  content to an LLM.
-- Exclude Graphify's files only in the repository's `info/exclude`; never
-  edit `.gitignore`.
-- Run only `graphify install --project`.
-  Plain `graphify install` (global) runs only on the user's yes.
+- Never send repository content to an LLM.
+- Exclude Graphify's files only in `info/exclude`; never edit `.gitignore`.
+- Plain `graphify install` (global) runs only on the user's yes.
 - Use only the `graphify` CLI and git; no `/graphify` slash command.
 - Never change a tracked file or an agent setup file without a yes, and
   undo only paths that were clean before the run.
@@ -28,14 +23,13 @@ the repository root.
    `Not inside a git repository.` Otherwise work from that folder.
 2. Record
    `git -c core.quotePath=false status --porcelain --untracked-files=all`
-   verbatim (`core.quotePath=false` keeps non-ASCII paths unescaped).
+   verbatim.
 3. For each status line, take the path after the two status characters and
    the space; strip surrounding double quotes. For a rename `old -> new`
    the path is `new`, and record `old` as `absent`. Run
    `git hash-object -w -- <path>` on each path that exists as a file
-   (`-w` stores the content, so Check can diff or restore it); record `absent` for any
-   listed path that does not exist as a file (for example ` D`, `D `,
-   `AD`). Mark every listed path "dirty before".
+   (`-w` stores the content, so Check can diff or restore it); record
+   `absent` for the others. Mark every listed path "dirty before".
 4. Also hash (`git hash-object -w -- <path>`) each of `CLAUDE.md`,
    `AGENTS.md`, `.claude/CLAUDE.md`, `.claude/settings.json` and
    `.claude/settings.local.json` that exists, ignored or not, and record
@@ -49,19 +43,19 @@ the repository root.
 2. If it is missing, ask the user once: the package is `graphifyy` (two
    y's, from PyPI), the command is `uv tool install graphifyy` (or
    `pipx install graphifyy` when `uv` is missing), and it installs a
-   user-level tool. Install nothing without a yes.
-3. On a yes, run `uv tool install graphifyy`; if `uv` is missing, run
-   `pipx install graphifyy`. If neither `uv` nor `pipx` exists, stop and
-   name both. Never install any other `graphify*` package.
+   user-level tool. Install nothing without a yes. If neither `uv` nor
+   `pipx` exists, stop and name both. Never install any other `graphify*`
+   package.
+3. On a yes, run that command.
 4. Run `graphify --version` again. If it fails, stop with its output; after
    a uv install, add the hint: run `uv tool update-shell`, then open a new
    shell.
 
 ## Exclude
 
-1. From the repository root, run `git rev-parse --git-path info/exclude`. A
-   relative result is relative to the repository root; in a linked worktree
-   it names the common repository's exclude file, which is correct.
+1. Run `git rev-parse --git-path info/exclude`
+   (in a linked worktree it names the common repository's file, which is
+   correct).
 2. Create the folder and the file if they are missing.
 3. The entries are `graphify-out/`, `.graphifyignore`, `.graphifyrc`,
    `.graphify_root` and `.claude/skills/graphify/`.
@@ -75,8 +69,7 @@ the repository root.
 
 ## Build
 
-1. Read `graphify extract --help`. In graphify 0.9.x it prints only a
-   pointer to `graphify --help`; then read the `extract` section of
+1. Read `graphify extract --help` and the `extract` section of
    `graphify --help`. If neither lists `--code-only`, stop with exactly
    `This graphify version has no build without an LLM; nothing was built.`
 2. Build from the repository root, with `GRAPHIFY_BACKEND=none` set for
@@ -85,24 +78,19 @@ the repository root.
      `$old=$env:GRAPHIFY_BACKEND; $env:GRAPHIFY_BACKEND='none'; graphify extract . --code-only; $env:GRAPHIFY_BACKEND=$old`
    - POSIX shell: `GRAPHIFY_BACKEND=none graphify extract . --code-only`
 3. If `graphify-out/graph.json` is missing afterwards, stop with the
-   command's output. A code-only build writes `graph.json`, `manifest.json`
-   and cache files under `graphify-out/`; it writes no `GRAPH_REPORT.md`
-   and no `graph.html`. Do not run `graphify cluster-only` to get a report:
-   it names communities with an LLM.
+   command's output. A code-only build writes no `GRAPH_REPORT.md`; do not
+   run `graphify cluster-only` to get one: it names communities with an LLM.
 
 ## Agent hint
 
 1. Run `graphify install --project`.
 2. In graphify 0.9.x it writes:
-   - `.claude/skills/graphify/` (`SKILL.md`, `references/`,
-     `.graphify_version`): Graphify's project skill, accepted and excluded
-     by the block;
-   - a `## graphify` section in `CLAUDE.md` (it creates the file when
-     missing), telling the agent to query the graph before reading files;
+   - `.claude/skills/graphify/`: Graphify's project skill, accepted and
+     excluded by the block;
+   - a `## graphify` section in `CLAUDE.md`, created when missing;
    - `.claude/CLAUDE.md`, pointing at the project skill;
-   - `.claude/settings.json` with Claude Code hooks: `PreToolUse` on
-     `Bash|Grep` and `Read|Glob` running `graphify hook-guard`, and
-     `SessionStart` on `compact`;
+   - `.claude/settings.json` with `PreToolUse` hooks that run
+     `graphify hook-guard`, and a `SessionStart` hook;
    - a lock file under `~/.cache/graphify/` (outside the repository).
 3. Everything but `.claude/skills/graphify/` is an agent setup file or a
    hook: the Check section asks about each one; never accept it silently.
@@ -179,13 +167,12 @@ Commands:
 - `graphify path "<A>" "<B>"`
 - `graphify update .` after a pull or a branch switch.
 - Removal: `graphify uninstall --purge` (it also deletes `graphify-out/`),
-  then delete the `# graphify (local only)` block from the exclude file
-  and check `git status` (uninstall may also edit `CLAUDE.md` or
-  `.claude/settings.json`);
+  then delete the `# graphify (local only)` block and check `git status`
+  (uninstall may also edit `CLAUDE.md` or `.claude/settings.json`);
   optionally `uv tool uninstall graphifyy` (or `pipx uninstall graphifyy`)
   when no other repository uses it.
 
 Answers marked `INFERRED` are leads; open the files before editing.
 
-Then list the Ask first offers and `graphify watch`. End with the token check: ask the
-same structure questions with and without the graph and compare.
+Then list the Ask first offers and `graphify watch`. End with the token
+check: ask the same structure questions with and without the graph and compare.

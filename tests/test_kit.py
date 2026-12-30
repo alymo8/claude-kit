@@ -20,6 +20,7 @@ EXTRAS = (
     "due-checks",
     "eval-factory",
     "graphify-setup",
+    "learn-corrections",
     "new-project",
     "pr-review-respond",
     "present",
@@ -51,7 +52,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.8.0"
+    assert data["version"] == "4.9.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 

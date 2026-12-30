@@ -87,3 +87,4 @@ the next number; superseded ones are never deleted.
 | [0079](0079-merge-evidence.md) | `ship` shows before/after evidence before each merge; merges that users see or that touch data, permissions or money wait for a yes | accepted; amended by 0080 | 2026-12-29 |
 | [0080](0080-quieter-chain.md) | Only the manager writes to the user, with one daily summary; visible-only changes can wait for one yes at release; answers are shared at once | accepted | 2026-12-29 |
 | [0081](0081-due-checks.md) | `due-checks` is an extra that runs the after-merge check issues once they are due | accepted | 2026-12-29 |
+| [0082](0082-learn-from-corrections.md) | `learn-corrections` proposes rule changes weekly from what the user repeats; it applies none | accepted | 2026-12-29 |
