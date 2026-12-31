@@ -408,12 +408,10 @@ def test_rules_close_a_task_clearly():
     done = next(line for line in lines if line.startswith("A feature is done"))
     assert "End a task with `Ready to archive.` or what is left and who does it" in done
     record = next(line for line in lines if line.startswith("Record lasting"))
-    assert "Save parked work or research in an issue before you end" in record
-    assert "public repo: ask first" in record
-    assert any(
-        line.startswith("Link directly to whatever the user must open")
-        for line in lines
-    )
+    assert "Save parked work or research in an issue before ending" in record
+    assert "(public repo: ask first, else report it)" in record
+    link = "Link directly to whatever the user must open, sign in to or answer."
+    assert link in lines
 
 
 def test_word_budget():
