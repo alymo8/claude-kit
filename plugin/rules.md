@@ -5,12 +5,12 @@
   irreversible, give the options with your pick and get the user's OK. Make
   engineering choices inside an agreed task yourself and say so in one line.
 - Check the result before saying it is done, and report the evidence.
-- Write the tests that define done first; never weaken or delete one to
-  make it pass.
+- Link directly to whatever the user must open, sign in to or answer.
+- Write the tests that define done first; never weaken or delete one to make it pass.
 - Never delete work with unmerged commits or uncommitted changes without
   asking. Clean-up never deletes a repository.
-- A feature is done when it is merged and its worktree and branches are gone.
-- Record lasting decisions as ADRs in `knowledge/decisions/`.
+- A feature is done when it is merged and its worktree and branches are gone. End a task with `Ready to archive.` or what is left and who does it.
+- Record lasting decisions as ADRs in `knowledge/decisions/`. Save parked work or research in an issue before you end (public repo: ask first).
 - Docker: label what a task creates, never run a `docker … prune` without
   that task's label filter, and never remove what existed before the task.
 - Keep private repo names, usernames and secrets out of public repos.

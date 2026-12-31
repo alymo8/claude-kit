@@ -89,3 +89,4 @@ the next number; superseded ones are never deleted.
 | [0081](0081-due-checks.md) | `due-checks` is an extra that runs the after-merge check issues once they are due | accepted | 2026-12-29 |
 | [0082](0082-learn-from-corrections.md) | `learn-corrections` proposes rule changes weekly from what the user repeats; it applies none | accepted | 2026-12-29 |
 | [0083](0083-ui-versions.md) | A UI change can be picked from two or three working versions on one evidence page | accepted | 2026-12-29 |
+| [0084](0084-close-a-task-clearly.md) | Every session ends a task with a verdict, saves parked work in an issue and links what the user must open | accepted | 2026-12-31 |
