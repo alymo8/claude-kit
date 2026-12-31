@@ -84,7 +84,8 @@ the next number; superseded ones are never deleted.
 | [0076](0076-session-chain.md) | One session chain (manager, coordinators, workers) and standing approval to merge | accepted; amended by 0079, 0080 | 2026-12-24 |
 | [0077](0077-remove-spec-html-and-archive-session.md) | The `spec-html` and `archive-session` extras are removed | accepted | 2026-12-26 |
 | [0078](0078-present-motion-engine.md) | `present` decks animate with a motion engine inside the single-file template | accepted | 2026-12-26 |
-| [0079](0079-merge-evidence.md) | `ship` shows before/after evidence before each merge; merges that users see or that touch data, permissions or money wait for a yes | accepted; amended by 0080 | 2026-12-29 |
+| [0079](0079-merge-evidence.md) | `ship` shows before/after evidence before each merge; merges that users see or that touch data, permissions or money wait for a yes | accepted; amended by 0080, 0083 | 2026-12-29 |
 | [0080](0080-quieter-chain.md) | Only the manager writes to the user, with one daily summary; visible-only changes can wait for one yes at release; answers are shared at once | accepted | 2026-12-29 |
 | [0081](0081-due-checks.md) | `due-checks` is an extra that runs the after-merge check issues once they are due | accepted | 2026-12-29 |
 | [0082](0082-learn-from-corrections.md) | `learn-corrections` proposes rule changes weekly from what the user repeats; it applies none | accepted | 2026-12-29 |
+| [0083](0083-ui-versions.md) | A UI change can be picked from two or three working versions on one evidence page | accepted | 2026-12-29 |

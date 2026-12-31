@@ -52,7 +52,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.9.0"
+    assert data["version"] == "4.10.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 
@@ -405,9 +405,9 @@ def test_word_budget():
     core = [RULES, *sorted((PLUGIN / "skills").glob("*/SKILL.md"))]
     assert words(core) <= 5000
     everything = [p for p in PLUGIN.rglob("*.md") if "templates" not in p.parts]
-    # 16000, plus 1500 for eval-factory (ADR 0075) and 1000 for coordinate
-    # (ADR 0076), each with the user's OK.
-    assert words(everything) <= 18500
+    # 16000, plus 1500 for eval-factory (ADR 0075), 1000 for coordinate
+    # (ADR 0076) and 650 for UI versions (ADR 0083), each with the user's OK.
+    assert words(everything) <= 19150
 
 
 def test_hooks_are_the_worktree_audit_and_handoff_only():

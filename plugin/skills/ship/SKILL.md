@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file. Lands it on main, asking only before a merge that must wait for a yes: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
+description: "Use when the user asks to ship a change, or asks for a code change in one of their own repos: a task in plain words or a brief file, or two or three working versions of a UI change to pick from. Lands it on main, asking only before a merge that must wait for a yes: worktree, test-first build, one review, PR, green CI, squash-merge, verify, clean up. --pr-only stops at a green PR."
 argument-hint: "[--pr-only] <task text | brief.md>"
 ---
 
@@ -25,7 +25,7 @@ trailing `-design`; for plain text, the task's first five words other than
 **Stop** only when the tests stay red after 3 fix attempts, a review finding
 needs a product decision the brief does not settle, the merge is refused
 (never bypass a branch protection or a required review) or waits for the
-user's yes (step 6), or merging would do something irreversible that the task
+user's yes (step 6), a pick is needed (`versions.md`), or merging would do something irreversible that the task
 does not name, such as deleting live data.
 Then write `.agent-kit/ship-stop/<slug>.md` in the main checkout (the reason,
 what you tried, the branch, the PR; add `.agent-kit/` to `.git/info/exclude`
@@ -54,7 +54,8 @@ Report or `Stopped:` line.
    red tests are the work to finish.
 2. **Build.** For each piece of the change: write the failing test that
    defines done, make it pass, run the full suite, commit. Never weaken or
-   delete a test to make it pass.
+   delete a test to make it pass. When the user or the brief asks for
+   options or versions of a UI change, follow `versions.md` in this skill's folder first.
 3. **Review.** Get one fresh review of `git diff origin/main...HEAD` against
    the brief or task: a subagent with no memory of this session if your
    agent has them, else a separate pass that rereads both from disk. Ask for
@@ -97,8 +98,8 @@ Report or `Stopped:` line.
    waits, add the evidence link and the commit it shows to the stop marker and
    stop with `Status: needs-user`. Only the user's own yes to this
    PR counts, given here, or quoted word for word by the session above or in
-   the stop marker. If `origin/main` moved, update as in step 5; after a
-   conflict or a change to what the evidence shows, capture and ask again.
+   the stop marker; a pick under `versions.md` is one. If `origin/main` moved,
+   update as in step 5; after a conflict or a change to what the evidence shows, capture and ask again.
 
    From the main checkout, never the worktree,
    `gh pr merge --squash --delete-branch` and confirm `MERGED` with
@@ -109,8 +110,9 @@ Report or `Stopped:` line.
    locally and on `origin`, delete the stop marker if present, and
    fast-forward local `main` if it is checked out and clean. Clean up anything
    else the task created (containers, images, volumes: only those it
-   labelled), but keep the evidence. For each check the brief marks as after
-   merge, open a GitHub issue that names the check, with the label
+   labelled), but keep the evidence. If `.agent-kit/versions/<slug>.md` exists,
+   finish with the last step of `versions.md`. For each check the brief marks as
+   after merge, open a GitHub issue that names the check, with the label
    `after-merge-check` (create it if missing) and a line `Due: YYYY-MM-DD` (for
    an event, the day to look for it).
 8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or

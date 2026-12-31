@@ -166,6 +166,13 @@ The skills keep the rules and leave out the reasons; the reasons are here.
 
 ## Scripts on Windows
 
+- Headless Edge (`--headless=new --window-size=W,H --screenshot`) never lays a
+  page out narrower than about 540 pixels: a smaller W cuts the right side off
+  the image. Capture at 640 or more, or with a browser tool that emulates a
+  phone.
+- Parallel sessions share `%TEMP%`: a helper script saved there under a short
+  name can be replaced by another session's before you run it. Keep helper
+  scripts in the session's own scratch folder.
 - Python's stdout is cp1252 when piped on Windows, so printing a path
   with characters outside cp1252 raises `UnicodeEncodeError`. A script
   that prints filesystem paths calls `sys.stdout.reconfigure(encoding="utf-8")`

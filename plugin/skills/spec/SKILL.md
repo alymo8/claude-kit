@@ -15,7 +15,9 @@ user's intent before an agent ships it without them.
 2. Ask the user only the decisions the change needs (scope, behaviour, data,
    anything irreversible), in one message, each with your recommended
    answer. Make the engineering choices yourself. Skip this step when
-   nothing is open.
+   nothing is open. For a large UI choice the user has to see to decide, one
+   answer may be "build two or three versions to pick from" (`ship` does it);
+   say what the extra builds cost.
 3. Write `docs/superpowers/specs/<YYYY-MM-DD>-<slug>.md`, about 10–30 lines:
 
    ```markdown
