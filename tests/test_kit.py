@@ -412,6 +412,8 @@ def test_rules_close_a_task_clearly():
     assert "(public repo: ask first, else report it)" in record
     link = "Link directly to whatever the user must open, sign in to or answer."
     assert link in lines
+
+
 def ship_step(name, following):
     flat = skill_text("ship")
     return flat[flat.index(f"**{name}.**") : flat.index(f"**{following}.**")]
