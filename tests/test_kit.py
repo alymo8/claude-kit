@@ -52,7 +52,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.10.0"
+    assert data["version"] == "4.11.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 
@@ -399,6 +399,19 @@ def test_parallel_does_not_message_on_every_wake():
     flat = skill_text("parallel")
     assert "When one waits or ended without merging, send the user one message" in flat
     assert "A wave ends when each child has ended, merged or not" in flat
+
+
+def test_rules_close_a_task_clearly():
+    """ADR 0084: a verdict, nothing lost, a link to act on."""
+    text = RULES.read_text(encoding="utf-8")
+    lines = [" ".join(line.split()) for line in text.split("\n- ")]
+    done = next(line for line in lines if line.startswith("A feature is done"))
+    assert "End a task with `Ready to archive.` or what is left and who does it" in done
+    record = next(line for line in lines if line.startswith("Record lasting"))
+    assert "Save parked work or research in an issue before ending" in record
+    assert "(public repo: ask first, else report it)" in record
+    link = "Link directly to whatever the user must open, sign in to or answer."
+    assert link in lines
 
 
 def test_word_budget():

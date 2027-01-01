@@ -22,7 +22,7 @@ Weekly: schedule a task that says `Use the learn-corrections skill`.
    - what happened, how often and in which sessions (title, repo, date);
    - the exact wording, old and new, and the file it goes in;
    - any conflict with an ADR or rule, by name, or `none found`;
-   - the time it saves: a rough estimate and its basis.
+   - the time it saves, roughly, and the basis.
 
    Then say whether accepted proposals worked. Never pad: with nothing that
    recurs, write `Nothing recurred this week.`
