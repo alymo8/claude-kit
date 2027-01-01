@@ -125,13 +125,14 @@ project-specific, and no secret, is ever committed here.
 ## Developing the kit
 
 ```
-pip install "pytest>=8" "ruff~=0.16"                     # once
+pip install "pytest>=8" "pytest-xdist>=3.6" "ruff~=0.16" # once
 pytest                                                   # full suite
+pytest -n auto                                           # same, faster: use it in a worktree
 ruff check plugin tests; ruff format --check plugin tests
 ```
 
 CI runs the lint, format check and full suite on Ubuntu, Windows and macOS for
-every push and PR. `bench/harness/` is the benchmark that compares a branch's
+every PR and every push to `main`. `bench/harness/` is the benchmark that compares a branch's
 `ship` with `main`'s (ADR 0072).
 
 ## License
