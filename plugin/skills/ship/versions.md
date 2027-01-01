@@ -17,7 +17,8 @@ only for a third real direction.
    someone else's: use another name. Per version, `git worktree add
    .worktrees/<slug>-a -b versions/<slug>-a feat/<slug>`, with its own port and
    its own copy of the data, seeded the same. Build each as in `ship` step 2,
-   in parallel where your agent can; the full suite waits for the pick. Commit. Never push these branches.
+   in parallel where your agent can, until its tests pass (full suite: after
+   the pick); commit. Never push these branches.
 3. **Page.** Capture today's screens and the same screens of every version as
    in `ship` step 5 (one size, seed or test data), but in
    `.agent-kit/evidence/<slug>-versions/`, and build one page with

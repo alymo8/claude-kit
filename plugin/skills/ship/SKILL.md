@@ -49,8 +49,8 @@ Report or `Stopped:` line.
    `git worktree add .worktrees/<slug> -b feat/<slug> origin/main`. On a
    resume, read the brief and `git log origin/main..HEAD` and continue from
    the first step not done. Commit the brief to the branch if it is not
-   there. A new branch starts green: CI passed on its commit, else run the
-   tests around your change (`AGENTS.md` or `CLAUDE.md` says how). On a
+   there. A new branch starts green: CI passed the tests on its commit, else
+   run those around your change (`AGENTS.md` or `CLAUDE.md` says how). On a
    resumed one, red tests are the work to finish.
 2. **Build.** For each piece of the change: write the failing test that
    defines done, make it pass, run the related tests (unsure which: the
@@ -62,17 +62,19 @@ Report or `Stopped:` line.
    agent has them, else a separate pass that rereads both from disk. Ask for
    bugs, mismatches with the brief and missing tests, each rated Critical,
    Important or Minor. Fix every finding you can confirm, Minor ones included,
-   run the related tests, commit. A finding you reject, or one outside the
-   task, goes in the PR body with the reason. Add one line for a non-obvious
-   gotcha to `AGENTS.md` or `knowledge/` now.
+   add one line to `AGENTS.md` or `knowledge/` for any non-obvious gotcha you
+   hit, run the related tests, commit. A finding you reject, or one outside the
+   task, goes in the PR body with the reason.
 4. **PR.** `git fetch origin`, `git merge origin/main` (never rebase),
-   `git push -u origin feat/<slug>`, then `gh pr create` titled `<title>`. Body: what changed, how it was verified, **Questions**,
-   findings left; with `--pr-only`, also the checks the brief marks as after
-   merge. **Full run**, once, on the commit to merge: `gh pr checks --watch`;
+   `git push -u origin feat/<slug>`, then `gh pr create` titled `<title>`.
+   Body: what changed, how it was verified, **Questions**, findings left;
+   with `--pr-only`, also the checks the brief marks as after merge.
+   **Full run**, once, on the commit to merge: `gh pr checks --watch`;
    on red, fix, push, repeat. With no CI that runs the tests (none set up, not
-   just none reported yet), run the full suite locally and say so in the PR.
-5. **Evidence.** `git fetch origin`; if `origin/main` moved, merge it, push and
-   repeat the full run. Then capture the same thing twice, from `origin/main`
+   just none reported yet), run the full suite locally and comment
+   `Full run: <commit>` on the PR.
+5. **Evidence.** `git fetch origin`; if `HEAD` lacks `origin/main`, merge it, push
+   and repeat the full run. Then capture the same thing twice, from `origin/main`
    and from the branch:
    - UI change: the same screens (the changed ones, four at most), at the
      same window size with the same seed data. Use a detached temporary
@@ -100,13 +102,14 @@ Report or `Stopped:` line.
    the stop marker; a pick under `versions.md` is one. If `origin/main` moved,
    update as in step 5; after a conflict or a change to what the evidence shows, capture and ask again.
 
-   From the main checkout, never the worktree,
-   `gh pr merge --squash --delete-branch` and confirm `MERGED` with
+   Merge only a `HEAD` that passed the full run. From the main checkout, never
+   the worktree, `gh pr merge --squash --delete-branch` and confirm `MERGED` with
    `gh pr view --json state`.
-7. **Verify and clean up.** `git fetch origin`. Only if
-   `git diff --quiet <commit that passed> origin/main` finds a difference, wait
-   for green CI on `main`, or without CI run the suite in a detached temporary
-   worktree of `origin/main` outside the repo, then remove it.
+7. **Verify and clean up.** `git fetch origin`. `main` is tested if the
+   merged PR's head passed the full run and
+   `git diff --quiet <that head> origin/main` succeeds. Otherwise wait for green
+   CI on `main` if it runs the tests there, else run the suite in a detached
+   temporary worktree of `origin/main` outside the repo, then remove it.
    Remove the feature worktree, `git worktree prune`, delete `feat/<slug>`
    locally and on `origin`, delete the stop marker if present, and
    fast-forward local `main` if it is checked out and clean. Clean up anything
@@ -118,7 +121,7 @@ Report or `Stopped:` line.
    an event, the day to look for it).
 8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
-   answered yourself, a visible change that waits for the release, the findings left, the suite result,
+   answered yourself, a visible change that waits for the release, the findings left, the full run's commit,
    any issue opened and any gotcha recorded. End a merged run with
    `Ready to archive.` Report to the coordinator when there is one (not the
    headless runner), its `Status:` lines first.

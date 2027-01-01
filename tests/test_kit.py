@@ -419,17 +419,29 @@ def test_ship_runs_the_full_suite_once_before_the_merge():
     assert "With no CI that runs the tests" in pr
     assert "run the full suite locally" in pr
     # A moved main is a new version, so it needs its own full run.
-    assert "repeat the full run" in ship_step("Evidence", "Merge")
+    evidence = ship_step("Evidence", "Merge")
+    assert (
+        "if `HEAD` lacks `origin/main`, merge it, push and repeat the full" in evidence
+    )
     assert "update as in step 5" in ship_step("Merge", "Verify and clean up")
 
 
 def test_ship_skips_the_run_after_the_merge_only_for_the_same_files():
     verify = ship_step("Verify and clean up", "Report")
-    assert "`git diff --quiet <commit that passed> origin/main`" in verify
-    assert "Only if `git diff --quiet" in verify
-    assert "run the suite in a detached temporary worktree" in verify
+    assert "the merged PR's head passed the full run and" in verify
+    assert "`git diff --quiet <that head> origin/main` succeeds" in verify
+    # CI that only lints, or never runs on main, does not stand in for the tests.
+    assert "green CI on `main` if it runs the tests there, else run the suite" in verify
     assert verify.index("git diff --quiet") < verify.index("delete `feat/<slug>`")
-    assert "as in `ship` step 7" in skill_text("parallel")
+    assert "as in `ship` step 7, from the last merged PR" in skill_text("parallel")
+
+
+def test_a_resumed_run_cannot_merge_without_the_full_run():
+    assert "comment `Full run: <commit>` on the PR" in ship_step("PR", "Evidence")
+    merge = ship_step("Merge", "Verify and clean up")
+    gate = "Merge only a `HEAD` that passed the full run"
+    assert merge.index(gate) < merge.index("gh pr merge")
+    assert "CI passed the tests on its commit" in ship_step("Worktree", "Build")
 
 
 def test_word_budget():

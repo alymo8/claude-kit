@@ -21,11 +21,13 @@ already passed.
   from. Otherwise the tests around the change run first.
 - **One full run, on the version that merges.** `ship` merges `origin/main`
   into the branch before it pushes, so the run covers the combined code. Green
-  CI is that run when CI runs the tests; else the suite runs locally. When
+  CI is that run when CI runs the tests; else the suite runs locally and the
+  PR names the commit, so a resumed run knows. Nothing else merges. When
   `main` moves again, that is a new version and it gets its own full run.
 - **After the merge, compare before running.** When `origin/main` holds exactly
-  the files that passed (`git diff --quiet`), nothing runs again. On any
-  difference CI on `main` must be green, or the suite runs as before.
+  the files of the merged PR's head, and that head passed, nothing runs again.
+  On any difference or doubt, CI on `main` must be green if it runs the tests
+  there; else the suite runs as before.
 - `parallel` checks the end of a batch the same way. Versions of a UI change
   run their related tests; the full suite waits for the one the user picks.
 
@@ -39,4 +41,4 @@ pass can still break each other, and the comparison costs nothing.
 - "Related" is the agent's judgement or the repo's own tool for it. The full
   run is what makes a wrong guess harmless.
 - The plugin's instruction text does not grow: the new wording was paid for
-  with cuts in the same files.
+  with cuts in those files and in the plugin's README.

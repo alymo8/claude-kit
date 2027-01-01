@@ -11,8 +11,8 @@ Things that cost time in past runs and are not obvious from the code.
   5 minutes and fits in the foreground; never use `-n auto` in the main
   checkout (see Main checkout). Tell subagents the same. A subagent that
   starts the serial suite in the background hands back before it ends,
-  its work uncommitted: give implementers `-n auto` or targeted tests, and
-  let the main session run the full suite after each task commit.
+  its work uncommitted: give implementers `-n auto` or targeted tests. The
+  full suite runs once, on the commit that merges (ADR 0085).
 - The root `.gitignore` ignores every top-level path (`/*`) and lists the
   kept ones (`!/CLAUDE.md`, ...). A new top-level file or folder (such as
   `.gitattributes` or `bench/`) stays untracked, and `git add` refuses it,

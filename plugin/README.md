@@ -1,17 +1,15 @@
 # agent-kit
 
-A thin, portable workflow kit for coding agents: short workspace rules and
-five skills.
+A thin, portable workflow kit for coding agents: short workspace
+[rules](rules.md) and five skills.
 
 | Skill | What it does |
 |---|---|
 | `spec` | Asks only the decisions a change needs, then writes a 10–30 line brief. |
-| `ship` | Lands a task (plain words or a brief) on `main`: worktree, test-first build, one fresh review, PR, green CI, before/after evidence, squash-merge, verify, clean up. `--pr-only` stops at a green PR. Asked for versions of a UI change, it builds two or three and ships the one you pick. |
-| `parallel` | Ships several briefs at once, one child `ship` each, in waves that touch disjoint files. |
-| `coordinate` | Links sessions in one chain: working sessions, one coordinator per repo, one manager that talks to you. |
+| `ship` | Lands a task (plain words or a brief) on `main`: worktree, test-first build, review, one full test run, before/after evidence, merge, clean up. `--pr-only` stops at a green PR. On request, builds two or three versions of a UI change to pick from. |
+| `parallel` | Ships several briefs at once, one child `ship` each. |
+| `coordinate` | Links working sessions, one coordinator per repo and one manager that talks to you. |
 | `handoff` | Writes the per-branch handoff file the next session continues from. |
-
-The rules ([rules.md](rules.md)) are about 20 lines.
 
 ## Install
 
@@ -43,10 +41,10 @@ Optional skills in [extras/](extras/), off by default:
 - `audit`, `audit-deep`: a read-only, cited audit of a repository or a
   Claude Code setup.
 - `new-project`: a new project, or the conventions added to an existing one
-  (`--adopt`), with CI, secret scan, PR template and pre-push hook.
+  (`--adopt`).
 - `pr-review-respond`: works through the review comments on your PR.
 - `eval-factory`: builds the eval for one AI feature.
-- `due-checks`: runs the after-merge checks `ship` left, once they are due.
+- `due-checks`: runs the after-merge checks `ship` left.
 - `learn-corrections` (Claude): proposes rule changes from what you repeat.
 - `present`: an animated, timed HTML deck from a repo, brief or plan.
 - `graphify-setup`, `supabase-cli`, `docker-compact`,
