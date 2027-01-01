@@ -11,7 +11,7 @@ project memory for the kit itself (last section).
 ```
 pip install "pytest>=8" "pytest-xdist>=3.6" "ruff~=0.16" # once per machine
 pytest                                                   # full suite
-pytest -n auto                                           # same, in parallel (worktree only)
+pytest -n auto                                           # same, faster: use it in a worktree
 pytest tests/test_kit.py::test_manifest_is_v4            # one test
 ruff check plugin tests; ruff format --check plugin tests
 ```

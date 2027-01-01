@@ -127,7 +127,7 @@ project-specific, and no secret, is ever committed here.
 ```
 pip install "pytest>=8" "pytest-xdist>=3.6" "ruff~=0.16" # once
 pytest                                                   # full suite
-pytest -n auto                                           # same, in parallel (worktree only)
+pytest -n auto                                           # same, faster: use it in a worktree
 ruff check plugin tests; ruff format --check plugin tests
 ```
 
