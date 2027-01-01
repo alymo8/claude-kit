@@ -87,7 +87,7 @@ reclaims space that has already built up.
 
 ## Contributing to the kit
 
-- Dev dependencies, once: `pip install "markdown~=3.10" "pytest>=8" "ruff~=0.16"`.
+- Dev dependencies, once: `pip install "markdown~=3.10" "pytest>=8" "pytest-xdist>=3.6" "ruff~=0.16"`.
 - Before pushing: `pytest`, `ruff check plugin tests`,
   `ruff format --check plugin tests`.
 - Changes go through a feature branch and a pull request

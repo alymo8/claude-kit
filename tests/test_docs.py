@@ -85,3 +85,14 @@ def test_readme_covers_install_per_agent_and_rollback():
             assert needle in text, (path, needle)
         for agent in ("Codex", "Cursor", "Pi", "Vibe"):
             assert agent in text, (path, agent)
+
+
+def test_ci_runs_once_per_pr_commit_and_in_parallel():
+    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    triggers = ci.split("jobs:")[0]
+    # An unfiltered push trigger runs the matrix a second time on every PR commit.
+    assert "  push:\n    branches: [main]\n" in triggers
+    # A paths filter here would leave a required check waiting forever.
+    assert triggers.rstrip().endswith("pull_request:")
+    assert "pytest-xdist" in ci
+    assert "- run: pytest -n auto" in ci
