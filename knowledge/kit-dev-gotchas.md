@@ -6,8 +6,8 @@ Things that cost time in past runs and are not obvious from the code.
 
 - The serial full `pytest` run takes 15 to 18 minutes on Windows, past the
   Bash tool's 600-second limit: run it with `run_in_background: true` and
-  wait for the completion notice. In a `/ship` worktree with
-  `pytest-xdist` installed, `pytest -n auto -o addopts="" -q` takes about
+  wait for the completion notice. In a `ship` worktree,
+  `pytest -n auto -o addopts="" -q` takes about
   5 minutes and fits in the foreground; never use `-n auto` in the main
   checkout (see Main checkout). Tell subagents the same. A subagent that
   starts the serial suite in the background hands back before it ends,
