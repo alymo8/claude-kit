@@ -14,7 +14,7 @@ the user's approval for every step below, the merge included unless step 6
 makes it wait: do not ask anything else. Use `--pr-only` when the user or the repo's rules want to merge
 themselves, or the repo is not the user's. Where the
 brief leaves a question open, take the simplest answer that keeps the change
-reversible, note it for the PR under **Questions**, and go on.
+reversible and note it for the PR under **Questions**.
 
 `<slug>`: the brief's file name without `.md`, a leading `YYYY-MM-DD-` and a
 trailing `-design`; for plain text, the task's first five words other than
@@ -49,32 +49,31 @@ Report or `Stopped:` line.
    `git worktree add .worktrees/<slug> -b feat/<slug> origin/main`. On a
    resume, read the brief and `git log origin/main..HEAD` and continue from
    the first step not done. Commit the brief to the branch if it is not
-   there. Run the project's test suite (its `AGENTS.md` or `CLAUDE.md` says
-   how): green before you change anything on a new branch; on a resumed one,
-   red tests are the work to finish.
+   there. A new branch starts green: CI passed on its commit, else run the
+   tests around your change (`AGENTS.md` or `CLAUDE.md` says how). On a
+   resumed one, red tests are the work to finish.
 2. **Build.** For each piece of the change: write the failing test that
-   defines done, make it pass, run the full suite, commit. Never weaken or
-   delete a test to make it pass. When the user or the brief asks for
-   options or versions of a UI change, follow `versions.md` in this skill's folder first.
+   defines done, make it pass, run the related tests (unsure which: the
+   full suite), commit. Never weaken or delete a test to make it pass. When the
+   user or the brief asks for options or versions of a UI change, follow
+   this skill's `versions.md` first.
 3. **Review.** Get one fresh review of `git diff origin/main...HEAD` against
    the brief or task: a subagent with no memory of this session if your
    agent has them, else a separate pass that rereads both from disk. Ask for
    bugs, mismatches with the brief and missing tests, each rated Critical,
    Important or Minor. Fix every finding you can confirm, Minor ones included,
-   run the suite, commit. A finding you reject, or one outside the task, goes
-   in the PR body with the reason. If you hit
-   a non-obvious gotcha, add one line for it to the repo's `AGENTS.md` or
-   `knowledge/` now, so it lands with the change.
-4. **PR.** `git push -u origin feat/<slug>`, then `gh pr create` titled
-   `<title>`. Body: what changed, how it was verified, **Questions**,
+   run the related tests, commit. A finding you reject, or one outside the
+   task, goes in the PR body with the reason. Add one line for a non-obvious
+   gotcha to `AGENTS.md` or `knowledge/` now.
+4. **PR.** `git fetch origin`, `git merge origin/main` (never rebase),
+   `git push -u origin feat/<slug>`, then `gh pr create` titled `<title>`. Body: what changed, how it was verified, **Questions**,
    findings left; with `--pr-only`, also the checks the brief marks as after
-   merge. `gh pr checks --watch`; on red, fix, push, repeat. When the repo has
-   no CI (no workflow or other check set up, not just none reported yet), the
-   full suite passing locally counts instead; say so in the PR.
-5. **Evidence.** `git fetch origin`; if `origin/main` is not an ancestor of
-   `HEAD`, `git merge origin/main` (never rebase), run the suite, push and
-   wait for green CI again. Then capture the same thing twice, from
-   `origin/main` and from the branch:
+   merge. **Full run**, once, on the commit to merge: `gh pr checks --watch`;
+   on red, fix, push, repeat. With no CI that runs the tests (none set up, not
+   just none reported yet), run the full suite locally and say so in the PR.
+5. **Evidence.** `git fetch origin`; if `origin/main` moved, merge it, push and
+   repeat the full run. Then capture the same thing twice, from `origin/main`
+   and from the branch:
    - UI change: the same screens (the changed ones, four at most), at the
      same window size with the same seed data. Use a detached temporary
      worktree, then remove it and stop what you started.
@@ -104,8 +103,10 @@ Report or `Stopped:` line.
    From the main checkout, never the worktree,
    `gh pr merge --squash --delete-branch` and confirm `MERGED` with
    `gh pr view --json state`.
-7. **Verify and clean up.** `git fetch origin`. In a detached temporary
-   worktree of `origin/main` outside the repo, run the suite, then remove it.
+7. **Verify and clean up.** `git fetch origin`. Only if
+   `git diff --quiet <commit that passed> origin/main` finds a difference, wait
+   for green CI on `main`, or without CI run the suite in a detached temporary
+   worktree of `origin/main` outside the repo, then remove it.
    Remove the feature worktree, `git worktree prune`, delete `feat/<slug>`
    locally and on `origin`, delete the stop marker if present, and
    fast-forward local `main` if it is checked out and clean. Clean up anything
@@ -117,8 +118,8 @@ Report or `Stopped:` line.
    an event, the day to look for it).
 8. **Report.** Start with `Done: merged #<PR> (<short sha>)` (or
    `Done: PR #<PR> is green` with `--pr-only`), then the questions you
-   answered yourself, a visible change that waits for the release, the findings left, the suite result, and any issue
-   opened, and name any gotcha you recorded. End a merged run with
+   answered yourself, a visible change that waits for the release, the findings left, the suite result,
+   any issue opened and any gotcha recorded. End a merged run with
    `Ready to archive.` Report to the coordinator when there is one (not the
    headless runner), its `Status:` lines first.
 

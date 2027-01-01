@@ -52,7 +52,7 @@ def words(paths):
 def test_manifest_is_v4():
     data = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))
     assert data["name"] == "agent-kit"
-    assert data["version"] == "4.10.0"
+    assert data["version"] == "4.12.0"
     assert data["author"] == {"name": "alymo8"}
     assert data["repository"] == "https://github.com/alymo8/claude-kit"
 
@@ -399,6 +399,37 @@ def test_parallel_does_not_message_on_every_wake():
     flat = skill_text("parallel")
     assert "When one waits or ended without merging, send the user one message" in flat
     assert "A wave ends when each child has ended, merged or not" in flat
+
+
+def ship_step(name, following):
+    flat = skill_text("ship")
+    return flat[flat.index(f"**{name}.**") : flat.index(f"**{following}.**")]
+
+
+def test_ship_runs_the_full_suite_once_before_the_merge():
+    """ADR 0085: related tests while building, one full run on what merges."""
+    for step in (ship_step("Build", "Review"), ship_step("Review", "PR")):
+        assert "run the related tests" in step
+        assert "run the full suite, commit" not in step
+        assert "run the suite, commit" not in step
+    assert "unsure which: the full suite" in ship_step("Build", "Review")
+    pr = ship_step("PR", "Evidence")
+    assert pr.index("git merge origin/main") < pr.index("git push")
+    assert "**Full run**" in pr and "once, on the commit to merge" in pr
+    assert "With no CI that runs the tests" in pr
+    assert "run the full suite locally" in pr
+    # A moved main is a new version, so it needs its own full run.
+    assert "repeat the full run" in ship_step("Evidence", "Merge")
+    assert "update as in step 5" in ship_step("Merge", "Verify and clean up")
+
+
+def test_ship_skips_the_run_after_the_merge_only_for_the_same_files():
+    verify = ship_step("Verify and clean up", "Report")
+    assert "`git diff --quiet <commit that passed> origin/main`" in verify
+    assert "Only if `git diff --quiet" in verify
+    assert "run the suite in a detached temporary worktree" in verify
+    assert verify.index("git diff --quiet") < verify.index("delete `feat/<slug>`")
+    assert "as in `ship` step 7" in skill_text("parallel")
 
 
 def test_word_budget():

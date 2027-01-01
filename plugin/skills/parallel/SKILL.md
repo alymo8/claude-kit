@@ -63,9 +63,8 @@ send the user (the `coordinate` skill); approvals stay the user's.
    the branch tip is the merged PR's head; else send the child back. Never
    delete a stopped child's worktree or branch. Report a finished session
    child as ready to archive; never archive it unasked.
-6. **Finish.** `git fetch origin`; run the suite in a detached temporary
-   worktree of `origin/main` outside the repo, then remove it; fast-forward
-   local `main` when it is checked out and clean.
+6. **Finish.** Check `origin/main` as in `ship` step 7; fast-forward local
+   `main` when it is checked out and clean.
 7. **Report.** `Done: <n> of <m> merged`, then one table: brief, wave,
    status (`merged`, `stopped`, `timed out`, `skipped`, `excluded`), PR,
    evidence (a headless child's is in its log), attempts. Then each stop's reason from `.agent-kit/ship-stop/<slug>.md`,
